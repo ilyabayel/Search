@@ -223,7 +223,7 @@ final class DownloadLifecycleTests: XCTestCase {
     /// zero KB (idea 1324). The first one asks where, once; the folder picked
     /// becomes the downloads folder; the next one goes there without asking.
     func testARefusedDownloadsFolderAsksOnceAndKeepsThePick() async throws {
-        let refused = downloadFolder!
+        let refused = (try XCTUnwrap(downloadFolder))
         let picked = refused.appendingPathComponent("picked", isDirectory: true)
         try FileManager.default.createDirectory(at: picked, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: refused.path)

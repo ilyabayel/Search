@@ -24,5 +24,5 @@ let items: [NSPasteboardItem] = saved.map { pairs in
 if !items.isEmpty {
     board.writeObjects(items)
 }
-FileHandle.standardError.write("pbguard: pasteboard put back (\(saved.count) item(s))\n".data(using: .utf8)!)
+FileHandle.standardError.write(Data("pbguard: pasteboard put back (\(saved.count) item(s))\n".utf8))
 exit(p.terminationStatus)

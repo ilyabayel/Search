@@ -145,7 +145,7 @@ func write(_ image: NSImage, to url: URL, pixels: Int) {
         return
     }
     // The bitmap is asked for at the pixel size, whatever the screen thinks.
-    let sized = NSBitmapImageRep(
+    guard let sized = NSBitmapImageRep(
         bitmapDataPlanes: nil,
         pixelsWide: pixels,
         pixelsHigh: pixels,
@@ -156,7 +156,9 @@ func write(_ image: NSImage, to url: URL, pixels: Int) {
         colorSpaceName: .deviceRGB,
         bytesPerRow: 0,
         bitsPerPixel: 0
-    )!
+    ) else {
+        fatalError("Could not allocate icon bitmap")
+    }
     sized.size = NSSize(width: pixels, height: pixels)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sized)

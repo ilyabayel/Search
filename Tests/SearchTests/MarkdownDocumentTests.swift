@@ -338,7 +338,7 @@ final class MarkdownDocumentTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: url)
         for invalid in [
             URL(string: "https://example.invalid/a.md")!,
-            URL(string: "file://example.invalid\(url.absoluteURL.path(percentEncoded: true))")!,
+            (try XCTUnwrap(URL(string: "file://example.invalid\(url.absoluteURL.path(percentEncoded: true))"))),
             parent,
             fifo,
             link,

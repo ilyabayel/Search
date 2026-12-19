@@ -109,7 +109,7 @@ struct LocalMarkdownPreview: NSViewRepresentable {
             displayedFile = nil
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             guard let restoreScroll, restoreScroll.navigation === navigation else {
                 return
             }
@@ -279,7 +279,7 @@ struct LocalPreviewDocument {
         return true
     }
 
-    private static let keywords = try! NSRegularExpression(
+    private static let keywords = NSRegularExpression.required(
         pattern: #"\b(?:actor|async|await|break|case|class|const|def|else|enum|false|for|func|function|if|import|in|let|nil|null|return|struct|switch|true|var|while)\b"#
     )
 

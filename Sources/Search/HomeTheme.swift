@@ -462,8 +462,7 @@ struct HomeBackground: View {
                     if let picture = HomeBackground.load(image) {
                         Image(nsImage: picture)
                             .resizable()
-                            .interpolation(.high)
-                            .aspectRatio(contentMode: .fill)
+                            .interpolation(.high).scaledToFill()
                             .frame(width: box.size.width, height: box.size.height)
                             .clipped()
                         Palette.ground.opacity(1 - shown.intensity)
@@ -478,8 +477,7 @@ struct HomeBackground: View {
                     ) {
                         Image(nsImage: made)
                             .resizable()
-                            .interpolation(.high)
-                            .aspectRatio(contentMode: .fill)
+                            .interpolation(.high).scaledToFill()
                             .frame(width: box.size.width, height: box.size.height)
                             .clipped()
                     }

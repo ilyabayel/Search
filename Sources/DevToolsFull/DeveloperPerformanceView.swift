@@ -694,7 +694,7 @@ struct DeveloperPerformanceView: View {
                 let height: CGFloat = 180
                 let width = height * image.size.width / max(image.size.height, 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).frame(width: width, height: height)
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: width, height: height)
                     Text(DeveloperPerformanceRuler.label(shot.time)).font(.system(size: 10)).monospacedDigit()
                         .foregroundStyle(.secondary)
                 }

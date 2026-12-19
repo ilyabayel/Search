@@ -8,6 +8,7 @@ enum Web { @MainActor static let world = WKContentWorld.world(name: "Search") }
 
 @MainActor
 private final class PageFindHarness: NSObject, NSApplicationDelegate {
+    // A find result reports a numeric match count independently of its found flag.
     private struct Spec: Equatable {
         let query: String
         let matchCase: Bool
@@ -224,6 +225,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         let shown = await update("shownchild")
         expect(shown, count: 1, index: 1, "A child that sets visibility: visible inside a hidden parent is found")
         let parent = await update("hiddenparent")
+        // swiftlint:disable:next empty_count
         check(!parent.found && parent.count == 0, "The hidden parent's own text stays excluded")
         let hyphen = await update("documentation")
         expect(hyphen, count: 1, index: 1, "A soft hyphen inside a word doesn't stop it matching, as WebKit's find")
@@ -233,6 +235,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         let literal = await update(#"A "quote" and path\segment"#)
         expect(literal, count: 1, index: 1, "Quotes and backslashes are passed as literal query text")
         let absent = await update("not-on-this-page")
+        // swiftlint:disable:next empty_count
         check(!absent.found && absent.count == 0 && absent.index == nil, "No matches reports zero and no current index")
 
         await checkSameQuerySelectionCleanup()
@@ -261,6 +264,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         let slotted = await update("slottedword")
         expect(slotted, count: 1, index: 1, "Light text slotted into a shadow tree is found once")
         let unslotted = await update("unslottedword")
+        // swiftlint:disable:next empty_count
         check(!unslotted.found && unslotted.count == 0, "Light text no slot takes isn't drawn, so isn't found")
         _ = await update("shadowword")
         // Read in Search's world: the page's own view of a highlight Search
@@ -372,6 +376,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         check(restoredFrame == "originalframe", "Moving out of the frame restores its prior selection")
         check(mainSelected == "farendword", "The new main-document hit is selected")
         let cleared = await clear()
+        // swiftlint:disable:next empty_count
         check(cleared.count == 0 && !cleared.found, "Clear returns the empty result")
         let mainAfterClear = (try? await evaluate("window.getSelection().toString()")) as? String
         let frameAfterClear =
@@ -455,6 +460,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
             ) as? [Int]
         check(inputSelection == [0, 10], "A found input value is selected without changing its DOM value")
         let clearedInput = await clear()
+        // swiftlint:disable:next empty_count
         check(clearedInput.count == 0, "Clearing after an input hit succeeds")
         let restoredInput =
             (
@@ -467,6 +473,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         let areaHit = await update("areapivot")
         expect(areaHit, count: 1, index: 1, "Visible textarea values participate in search")
         let clearedArea = await clear()
+        // swiftlint:disable:next empty_count
         check(clearedArea.count == 0, "Clearing after a textarea hit succeeds")
 
         _ = try? await evaluate("document.querySelector('#field').value = 'oldpivot'")
@@ -474,6 +481,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         expect(oldField, count: 1, index: 1, "Initial input value is indexed")
         _ = try? await evaluate("document.querySelector('#field').value = 'newpivot'")
         let oldAfterEdit = await update("oldpivot")
+        // swiftlint:disable:next empty_count
         check(!oldAfterEdit.found && oldAfterEdit.count == 0, "Next drops a match after a control value changes")
         let newAfterEdit = await update("newpivot")
         expect(newAfterEdit, count: 1, index: 1, "Next sees a newly entered control value")
@@ -1000,6 +1008,7 @@ private final class PageFindHarness: NSObject, NSApplicationDelegate {
         generation = pendingGeneration + 1
         spec = nil
         let cancelled = await pending.value
+        // swiftlint:disable:next empty_count
         check(cleared.count == 0 && !cleared.found, "Clear invalidates an in-flight find")
         check(cancelled.stale, "An in-flight result arriving after clear is marked stale")
         let mainSelection = (try? await evaluate("window.getSelection().toString()")) as? String

@@ -49,10 +49,13 @@ final class SelectedAddressTests: XCTestCase {
         XCTAssertNil(go("example.com or example.org"))
     }
 
-    func testTheItemsName() {
+    func testTheItemsName() throws {
         XCTAssertEqual(SelectedAddress.title(for: URL(string: "https://example.com/")!), "Go to example.com")
         XCTAssertEqual(SelectedAddress.title(for: URL(string: "https://example.com/docs")!), "Go to example.com/docs")
-        let long = SelectedAddress.title(for: URL(string: "https://example.com/" + String(repeating: "a", count: 80))!)
+        let long = SelectedAddress.title(for: (try XCTUnwrap(URL(string: "https://example.com/" + String(
+            repeating: "a",
+            count: 80
+        )))))
         XCTAssertTrue(long.contains("\u{2026}"))
         XCTAssertLessThanOrEqual(long.count, "Go to ".count + 40)
     }

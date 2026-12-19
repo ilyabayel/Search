@@ -778,12 +778,10 @@ final class Bench {
                 return
             }
             // With "hand", as Put to Sleep asks: a pin on screen's space too (#1900).
-            browser.sleep(tab, byHand: request["hand"] as? Bool == true) { said in
-                answer([
-                    "said": said,
-                    "asleep": tab.asleep,
-                ])
-            }
+            browser.sleep(tab, byHand: request["hand"] as? Bool == true) { said in answer([
+                "said": said,
+                "asleep": tab.asleep,
+            ]) }
 
         case "reload":
             // Every tab the bench opened, reloaded at once, as a run of ⌘R
@@ -908,16 +906,14 @@ final class Bench {
             }
             let marks = browser.bookmarks
             func list() -> [[String: Any]] {
-                marks.tiles.map {
-                    [
-                        "id": $0.id.uuidString,
-                        "name": $0.title,
-                        "label": HomeTiles.label($0),
-                        "url": $0.url ?? "",
-                        "shown": $0.address.map(TileAddress.shown) ?? "",
-                        "icon": Favicons.shared.cached(for: $0.address) != nil,
-                    ]
-                }
+                marks.tiles.map { [
+                    "id": $0.id.uuidString,
+                    "name": $0.title,
+                    "label": HomeTiles.label($0),
+                    "url": $0.url ?? "",
+                    "shown": $0.address.map(TileAddress.shown) ?? "",
+                    "icon": Favicons.shared.cached(for: $0.address) != nil,
+                ] }
             }
             func tile() -> Bookmark? {
                 if let at = request["at"] as? Int, marks.tiles.indices.contains(at) {
@@ -1342,16 +1338,14 @@ final class Bench {
             }
             var out = agents.state
             out["usable"] = AgentTrust.shared.usable
-            out["trusted"] = AgentTrust.shared.remembered.map {
-                [
-                    "client": $0.client,
-                    "requirement": $0.requirement,
-                    "team": $0.team,
-                    "suspended": $0.suspended ?? false,
-                    "expires": $0.expires.timeIntervalSince1970,
-                    "used": $0.used.timeIntervalSince1970,
-                ]
-            }
+            out["trusted"] = AgentTrust.shared.remembered.map { [
+                "client": $0.client,
+                "requirement": $0.requirement,
+                "team": $0.team,
+                "suspended": $0.suspended ?? false,
+                "expires": $0.expires.timeIntervalSince1970,
+                "used": $0.used.timeIntervalSince1970,
+            ] }
             answer(out)
 
         case "agent":
@@ -1700,12 +1694,10 @@ final class Bench {
             if let at = request["at"] as? [Double], at.count == 2 {
                 // Let go at a point of the screen, as a drag out of the row.
                 let taken = browser.dragOut(tab, at: NSPoint(x: at[0], y: at[1]))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    answer([
-                        "taken": taken,
-                        "windows": Browsers.all.count,
-                    ])
-                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { answer([
+                    "taken": taken,
+                    "windows": Browsers.all.count,
+                ]) }
                 return
             }
             let n = request["to"] as? Int
@@ -2450,13 +2442,11 @@ final class Bench {
                 let copies = NSApp.windows.flatMap { window in
                     (window.contentView.map(pages) ?? [])
                         .filter { $0 !== web && address != nil && $0.url?.absoluteString == address }
-                        .map {
-                            [
-                                "window": "\(type(of: window))",
-                                "hidden": $0.isHiddenOrHasHiddenAncestor,
-                                "sameWindow": window === web.window,
-                            ]
-                        }
+                        .map { [
+                            "window": "\(type(of: window))",
+                            "hidden": $0.isHiddenOrHasHiddenAncestor,
+                            "sameWindow": window === web.window,
+                        ] }
                 }
                 out["pageActivity"] = [
                     "inBrowserWindow": web.window != nil && web.window === browser.window,
@@ -3510,8 +3500,11 @@ final class Bench {
                     ) else {
                         return nil
                     }
-                    if inverted {
-                        cg.setIntegerValueField(CGEventField(rawValue: 137)!, value: 1)
+                    if inverted, let invertedField = CGEventField(rawValue: 137) {
+                        cg.setIntegerValueField(
+                            invertedField,
+                            value: 1
+                        )
                     }
                     return NSEvent(cgEvent: cg)
                 }
@@ -3531,8 +3524,11 @@ final class Bench {
                 cg.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: Int64(x))
                 cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: y)
                 cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: x)
-                if inverted {
-                    cg.setIntegerValueField(CGEventField(rawValue: 137)!, value: 1)
+                if inverted, let invertedField = CGEventField(rawValue: 137) {
+                    cg.setIntegerValueField(
+                        invertedField,
+                        value: 1
+                    )
                 }
                 return NSEvent(cgEvent: cg)
             }
@@ -5460,12 +5456,10 @@ final class Bench {
                 tabs: pages,
                 groups: side.openGroups(for: pages)
             )
-            let published = ICloudMerge.outgoing(record, over: nil, shape: .device).map {
-                String(
-                    decoding: $0,
-                    as: UTF8.self
-                )
-            } ?? ""
+            let published = ICloudMerge.outgoing(record, over: nil, shape: .device).map { String(
+                decoding: $0,
+                as: UTF8.self
+            ) } ?? ""
             answer([
                 "published": published,
                 "on": icloud.on,
@@ -5480,8 +5474,7 @@ final class Bench {
                 "summary": icloud.summary(otherwise: "off"),
                 "new": SyncDefault.isNew(Store.settings),
                 "welcoming": browser.welcoming,
-                "starts": {
-                    let now = SyncDefault.startsNow()
+                "starts": { let now = SyncDefault.startsNow()
                     return ["sync": now.sync, "handoff": now.handoff]
                 }(),
                 "handoff": browser.prefs.handoff,
@@ -5511,13 +5504,11 @@ final class Bench {
                 // ledger, and each other device's, by section: its group's
                 // name (null: in none) and its pages' addresses.
                 func sections(_ tabs: DeviceTabs) -> [[String: Any]] {
-                    tabs.sections.map {
-                        [
-                            "group": $0.group?.name ?? NSNull(),
-                            "colour": $0.group?.colour ?? NSNull(),
-                            "pages": $0.pages.map(\.url),
-                        ]
-                    }
+                    tabs.sections.map { [
+                        "group": $0.group?.name ?? NSNull(),
+                        "colour": $0.group?.colour ?? NSNull(),
+                        "pages": $0.pages.map(\.url),
+                    ] }
                 }
                 if let sync = Bench.pair?.sync {
                     out["mine"] = sync.ledger.values[sync.ledger.deviceKey]
@@ -6139,15 +6130,13 @@ final class Bench {
                     "trouble": assistant.trouble ?? "",
                     "addressed": assistant.addressed,
                     "place": assistant.place,
-                    "turns": assistant.turns.map {
-                        [
-                            "question": $0.question ?? "",
-                            "answer": $0.answer,
-                            "done": $0.done,
-                            "failed": $0.failed ?? "",
-                            "strays": $0.strays,
-                        ] as [String: Any]
-                    },
+                    "turns": assistant.turns.map { [
+                        "question": $0.question ?? "",
+                        "answer": $0.answer,
+                        "done": $0.done,
+                        "failed": $0.failed ?? "",
+                        "strays": $0.strays,
+                    ] as [String: Any] },
                 ])
             case "picture":
                 // The panel as it stands, and Settings › AI, drawn off screen
@@ -6392,13 +6381,11 @@ final class Bench {
                 // the login kept under no name.
                 Vault.all().filter { $0.user == user }.forEach { Vault.forget(host: $0.host, user: $0.user) }
             }
-            let offer: [String: Any] = browser.offering.map {
-                [
-                    "user": $0.login.user,
-                    "host": $0.login.host,
-                    "changed": $0.changed,
-                ]
-            } ?? [:]
+            let offer: [String: Any] = browser.offering.map { [
+                "user": $0.login.user,
+                "host": $0.login.host,
+                "changed": $0.changed,
+            ] } ?? [:]
             // Every account this world keeps, by name, without a secret.
             let users = Vault.all().map(\.user)
             let proofs: [String: Any] = [
@@ -6838,17 +6825,17 @@ final class Bench {
                     return
                 }
                 cg.location = over
-                cg.setIntegerValueField(CGEventField(rawValue: 88)!, value: 1) // kCGScrollWheelEventIsContinuous
-                cg.setIntegerValueField(CGEventField(rawValue: 99)!, value: phase) // kCGScrollWheelEventScrollPhase
+                cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) // kCGScrollWheelEventIsContinuous
+                cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase) // kCGScrollWheelEventScrollPhase
                 cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
                 cg
                     .setIntegerValueField(
-                        CGEventField(rawValue: 97)!,
+                        .scrollWheelEventPointDeltaAxis2,
                         value: Int64(delta)
                     ) // kCGScrollWheelEventPointDeltaAxis2
                 cg
                     .setIntegerValueField(
-                        CGEventField(rawValue: 96)!,
+                        .scrollWheelEventPointDeltaAxis1,
                         value: Int64(vertical)
                     ) // kCGScrollWheelEventPointDeltaAxis1
                 if let event = NSEvent(cgEvent: cg) {
@@ -7362,7 +7349,9 @@ final class Bench {
                 }
             }
             let view = NSApp.mainMenu?.items.first(where: { $0.title == "View" })?.submenu
-            view?.delegate?.menuNeedsUpdate?(view!)
+            if let view {
+                view.delegate?.menuNeedsUpdate?(view)
+            }
             view?.update()
             // ⌘[ and ⌘] as this keyboard types them, beside which the two sit.
             let tabsMenu = NSApp.mainMenu?.items.first(where: { $0.title == "Tabs" })?.submenu
@@ -9726,23 +9715,19 @@ final class Bench {
                     "registered": HotKey.isSet,
                     "up": launcher.up,
                     "typed": launcher.typed,
-                    "offers": launcher.offers.map {
-                        [
-                            "url": $0.url.absoluteString,
-                            "open": $0.tab != nil,
-                            "kind": "\($0.kind)",
-                        ]
-                    },
+                    "offers": launcher.offers.map { [
+                        "url": $0.url.absoluteString,
+                        "open": $0.tab != nil,
+                        "kind": "\($0.kind)",
+                    ] },
                     // The window's own field, which the launcher's never shows in.
                     "editing": front.editing,
                     "windows": Browsers.all.filter { $0.isOpen && !$0.isPopup }.count,
-                    "tabs": front.tabs.map {
-                        [
-                            "id": Bench.short($0),
-                            "address": $0.address?.absoluteString ?? "",
-                            "private": $0.shy,
-                        ]
-                    },
+                    "tabs": front.tabs.map { [
+                        "id": Bench.short($0),
+                        "address": $0.address?.absoluteString ?? "",
+                        "private": $0.shy,
+                    ] },
                     "active": front.active.map { Bench.short($0) } ?? "",
                 ])
             }
@@ -10013,18 +9998,16 @@ final class Bench {
                     "setting": browser.prefs.pinFolders,
                     "rows": browser.prefs.showsPinRows,
                     "drawsFolders": browser.showsPinFolderRows,
-                    "folders": now.map {
-                        [
-                            "id": $0.id.uuidString,
-                            "name": $0.name,
-                            "parent": name($0.parent),
-                            "collapsed": $0.collapsed,
-                            "depth": PinTree.depth(of: $0.id, in: now),
-                            "feed": $0.feed?.absoluteString ?? NSNull(),
-                            "items": ($0.items ?? []).map { [$0.title, $0.link.absoluteString] },
-                            "failed": LiveFolders.failed.contains($0.id),
-                        ] as [String: Any]
-                    },
+                    "folders": now.map { [
+                        "id": $0.id.uuidString,
+                        "name": $0.name,
+                        "parent": name($0.parent),
+                        "collapsed": $0.collapsed,
+                        "depth": PinTree.depth(of: $0.id, in: now),
+                        "feed": $0.feed?.absoluteString ?? NSNull(),
+                        "items": ($0.items ?? []).map { [$0.title, $0.link.absoluteString] },
+                        "failed": LiveFolders.failed.contains($0.id),
+                    ] as [String: Any] },
                     // kind, depth, title, folded: what the column draws.
                     "lines": browser.pinRowLines().map(\.described),
                     // The rows in the order the row (and pins.json) keeps them.
@@ -10336,11 +10319,9 @@ final class Bench {
                     if let place {
                         browser.movePinFolder(folder.id, to: place)
                     }
-                    let name = { (id: UUID?) -> Any in
-                        id.flatMap { id in
-                            browser.pinFolders.first { $0.id == id }?.name
-                        } ?? NSNull()
-                    }
+                    let name = { (id: UUID?) -> Any in id.flatMap { id in
+                        browser.pinFolders.first { $0.id == id }?.name
+                    } ?? NSNull() }
                     answer(state([
                         "place": place
                             .map { ["parent": name($0.parent), "before": name($0.before)] as [String: Any] } ??
@@ -10583,15 +10564,13 @@ final class Bench {
                 "on": browser.prefs.usesSpaces,
                 "current": browser.space.name,
                 "home": browser.homeSpaceID.uuidString,
-                "spaces": browser.spaces.map {
-                    [
-                        "name": $0.name,
-                        "id": $0.id.uuidString,
-                        "downloads": $0.downloads ?? "",
-                        "shared": $0.sharesSignIns == true,
-                        "own": Spaces.ownsStore($0.id),
-                    ]
-                },
+                "spaces": browser.spaces.map { [
+                    "name": $0.name,
+                    "id": $0.id.uuidString,
+                    "downloads": $0.downloads ?? "",
+                    "shared": $0.sharesSignIns == true,
+                    "own": Spaces.ownsStore($0.id),
+                ] },
                 "parked": browser.parked.map { [$0.key.uuidString: $0.value.tabs.count] },
                 // Another profile's space past either end, as a swipe draws
                 // it (PeekBeyond), read again now as a stroke would.
@@ -10731,13 +10710,11 @@ final class Bench {
                         "pins": row.tabs.filter { $0.pin != nil }.map {
                             ["id": Bench.short($0), "asleep": $0.asleep, "unread": $0.unread ?? ""] as [String: Any]
                         },
-                        "groups": groups.map {
-                            [
-                                "name": $0.group.name,
-                                "collapsed": $0.group.collapsed,
-                                "tabs": $0.tabs.map(Bench.short),
-                            ] as [String: Any]
-                        },
+                        "groups": groups.map { [
+                            "name": $0.group.name,
+                            "collapsed": $0.group.collapsed,
+                            "tabs": $0.tabs.map(Bench.short),
+                        ] as [String: Any] },
                         "loose": loose.map(Bench.short),
                         "active": row.active.map { id in row.tabs.first { $0.id == id }.map(Bench.short) ?? "" } ?? "",
                     ] as [String: Any])
@@ -12175,14 +12152,12 @@ final class Bench {
                     "tab": short(question.tab),
                     "host": question.host,
                     "message": question.message,
-                    "kind": {
-                        switch question.kind { case .alert:
-                            "alert"
-                        case .confirm:
-                            "confirm"
-                        case .prompt:
-                            "prompt" }
-                    }(),
+                    "kind": { switch question.kind { case .alert:
+                        "alert"
+                    case .confirm:
+                        "confirm"
+                    case .prompt:
+                        "prompt" } }(),
                 ]
             },
             "held": browser.heldDialogs.mapValues(\.count).reduce(into: [String: Int]()) { out, entry in
@@ -12546,16 +12521,12 @@ final class Bench {
                     }
                     // Whether the popover is up, and where its window stands
                     // beside the browser's, from their bottom-left corners.
-                    let frame = { (w: NSWindow?) in
-                        w.map {
-                            [
-                                Int($0.frame.minX),
-                                Int($0.frame.minY),
-                                Int($0.frame.width),
-                                Int($0.frame.height),
-                            ]
-                        } ?? []
-                    }
+                    let frame = { (w: NSWindow?) in w.map { [
+                        Int($0.frame.minX),
+                        Int($0.frame.minY),
+                        Int($0.frame.width),
+                        Int($0.frame.height),
+                    ] } ?? [] }
                     answer([
                         "value": Bench.plain(value),
                         "up": ExtensionPopup.shared.isUp,
@@ -12634,12 +12605,10 @@ final class Bench {
             // it says it now: the setting on, the tab you're on, not edited
             // (see AtRest.swift).
             "atRest": AtRest.of(tab.restAddress)?.text ?? "",
-            "atRestShown": browser.map {
-                tab.id == $0.activeID && $0.editingTab != tab.id && AtRest.said(
-                    tab.restAddress,
-                    always: $0.prefs.showsAddress
-                ) != nil
-            } ?? false,
+            "atRestShown": browser.map { tab.id == $0.activeID && $0.editingTab != tab.id && AtRest.said(
+                tab.restAddress,
+                always: $0.prefs.showsAddress
+            ) != nil } ?? false,
             "asleep": tab.asleep,
             "shy": tab.shy,
             "noisy": tab.noisy,

@@ -293,8 +293,7 @@ final class SplitLayoutTests: XCTestCase {
     func testAPinnedSplitIsOneSquareWithEachPagesIcon() throws {
         try withBrowser { browser, t in
             let rows = browser.prefs.listsPins, column = browser.prefs.sidebar
-            defer {
-                browser.prefs.listsPins = rows
+            defer { browser.prefs.listsPins = rows
                 browser.prefs.sidebar = column
             }
             browser.prefs.listsPins = false
@@ -533,7 +532,11 @@ final class SplitLayoutTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "http://127.0.0.1:9/\(number)")!, title: "Tab \(number)")
+            guard let url = URL(string: "http://127.0.0.1:9/\(number)")
+            else {
+                return XCTFail("Could not create tab fixture URL")
+            }
+            browser.tabs.last?.restore(url: url, title: "Tab \(number)")
         }
         try body(browser, browser.tabs)
     }

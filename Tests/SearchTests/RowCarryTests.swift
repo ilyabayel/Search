@@ -133,7 +133,7 @@ final class RowCarryTests: XCTestCase {
             try rep.representation(using: .png, properties: [:])?
                 .write(to: URL(fileURLWithPath: String(format: "%@/%03d.png", folder, n)))
         }
-        try await send(.leftMouseUp, at: point(y: path.last!, in: window), in: window)
+        try await send(.leftMouseUp, at: point(y: (try XCTUnwrap(path.last)), in: window), in: window)
         try await settle()
     }
 
@@ -283,7 +283,7 @@ final class RowCarryTests: XCTestCase {
         let carried = try XCTUnwrap(TabLift.shared.shown)
         // Let go over this window, not past its edge.
         TabDrag.testPointer = NSPoint(x: window.frame.midX, y: window.frame.midY)
-        XCTAssertFalse(browser.isPastEdge(TabDrag.testPointer!))
+        XCTAssertFalse(browser.isPastEdge((try XCTUnwrap(TabDrag.testPointer))))
         try await send(.leftMouseUp, at: NSPoint(x: 400, y: -40), in: window)
         try await settle()
         XCTAssertEqual(browser.tabs.count, count - 1, "gone from its row")
@@ -383,7 +383,7 @@ final class RowCarryTests: XCTestCase {
         let count = browser.tabs.count
         let (window, y) = try await liftOutOfTheColumn(browser)
         let carried = try XCTUnwrap(TabLift.shared.shown)
-        XCTAssertFalse(browser.isPastEdge(TabDrag.testPointer!), "over this window")
+        XCTAssertFalse(browser.isPastEdge((try XCTUnwrap(TabDrag.testPointer))), "over this window")
         try await send(.leftMouseUp, at: NSPoint(x: browser.prefs.columnWidth + 60, y: y), in: window)
         try await settle()
         XCTAssertEqual(browser.tabs.count, count - 1, "gone from the column")

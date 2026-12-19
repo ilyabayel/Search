@@ -23,8 +23,9 @@ final class ExtensionRuleRedirectTests: XCTestCase {
         XCTAssertEqual(target("/blocked.html?x=%23"), base + "/blocked.html?x=%23")
     }
 
-    func testRuleRedirectReachesOnlyExposedFiles() {
-        let blocked = ExtensionRedirectPolicy.ruleTarget(URL(string: base + "/blocked.html%23instagram.com")!)
+    func testRuleRedirectReachesOnlyExposedFiles() throws {
+        let blocked = ExtensionRedirectPolicy
+            .ruleTarget((try XCTUnwrap(URL(string: base + "/blocked.html%23instagram.com"))))
         let https = URL(string: "https://www.instagram.com/")!
         let http = URL(string: "http://example.com/")!
         XCTAssertTrue(ExtensionRedirectPolicy.allows(
@@ -43,7 +44,7 @@ final class ExtensionRuleRedirectTests: XCTestCase {
         XCTAssertFalse(ExtensionRedirectPolicy.allows(target: blocked, sourceOrigin: http, manifest: manifest))
         // A file the extension doesn't expose, or a way out of its folder.
         for path in ["/options.html", "/blocked.html%2F..%2Fsecret.html", "/../blocked.html"] {
-            let other = ExtensionRedirectPolicy.ruleTarget(URL(string: base + path)!)
+            let other = ExtensionRedirectPolicy.ruleTarget((try XCTUnwrap(URL(string: base + path))))
             XCTAssertFalse(
                 ExtensionRedirectPolicy.allows(target: other, sourceOrigin: https, manifest: manifest, fromRule: true),
                 path
@@ -71,8 +72,8 @@ final class ExtensionRuleRedirectTests: XCTestCase {
     /// The scheme of a web_accessible_resources origin is matched as
     /// written: an http pattern never lets an https site's own return in,
     /// and "*" covers both for a rule's redirect.
-    func testOriginSchemesMatchAsWritten() {
-        let blocked = URL(string: base + "/blocked.html")!
+    func testOriginSchemesMatchAsWritten() throws {
+        let blocked = (try XCTUnwrap(URL(string: base + "/blocked.html")))
         let https = URL(string: "https://example.com/")!
         let http = URL(string: "http://example.com/")!
         func exposed(_ match: String) -> [String: Any] {
@@ -112,7 +113,7 @@ final class ExtensionRuleRedirectTests: XCTestCase {
                 ExtensionRedirectPolicy
                     .allows(
                         target: blocked,
-                        sourceOrigin: URL(string: odd)!,
+                        sourceOrigin: (try XCTUnwrap(URL(string: odd))),
                         manifest: exposed("<all_urls>"),
                         fromRule: true
                     ),
@@ -129,7 +130,7 @@ final class ExtensionRuleRedirectTests: XCTestCase {
             XCTAssertFalse(
                 ExtensionRedirectPolicy
                     .allows(
-                        target: URL(string: odd)!,
+                        target: (try XCTUnwrap(URL(string: odd))),
                         sourceOrigin: https,
                         manifest: exposed("<all_urls>"),
                         fromRule: true
@@ -142,8 +143,8 @@ final class ExtensionRuleRedirectTests: XCTestCase {
     /// A file exposed with a dynamic URL (uBlock Origin Lite's
     /// strictblock.html): a site's own return never reaches it, the
     /// extension's own rule does, as in Chrome (#709).
-    func testDynamicURLFilesOnlyByARule() {
-        let page = URL(string: base + "/strictblock.html")!
+    func testDynamicURLFilesOnlyByARule() throws {
+        let page = (try XCTUnwrap(URL(string: base + "/strictblock.html")))
         let https = URL(string: "https://example.com/")!
         let dynamic: [String: Any] = [
             "manifest_version": 3,
@@ -162,7 +163,7 @@ final class ExtensionRuleRedirectTests: XCTestCase {
         ))
         // Still only the file it names, and never an odd value.
         XCTAssertFalse(ExtensionRedirectPolicy.allows(
-            target: URL(string: base + "/options.html")!,
+            target: (try XCTUnwrap(URL(string: base + "/options.html"))),
             sourceOrigin: https,
             manifest: dynamic,
             fromRule: true

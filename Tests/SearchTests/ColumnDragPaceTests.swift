@@ -136,7 +136,7 @@ final class ColumnDragPaceTests: XCTestCase {
             if browser.tabs.last?.isBlank == false || browser.tabs.isEmpty {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(n)")!, title: "tab\(n)")
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "about:blank#\(n)"))), title: "tab\(n)")
         }
         browser.select(browser.tabs[0])
         browser.welcoming = false

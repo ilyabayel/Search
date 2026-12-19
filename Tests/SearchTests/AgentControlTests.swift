@@ -111,9 +111,9 @@ final class AgentControlTests: XCTestCase {
         XCTAssertNil(AgentRules.address(InternalPage.scheme + "://settings"))
     }
 
-    func testWhereItsPagesMayGoByThemselves() {
+    func testWhereItsPagesMayGoByThemselves() throws {
         for allowed in ["https://a.com", "http://a.com", "about:blank", "blob:https://a.com/x", "data:text/plain,x"] {
-            XCTAssertTrue(AgentRules.mayLoad(URL(string: allowed)!), allowed)
+            XCTAssertTrue(AgentRules.mayLoad((try XCTUnwrap(URL(string: allowed)))), allowed)
         }
         for refused in [
             "file:///tmp/x",
@@ -123,7 +123,7 @@ final class AgentControlTests: XCTestCase {
             "zoommtg://x",
             "x-apple.systempreferences:x",
         ] {
-            XCTAssertFalse(AgentRules.mayLoad(URL(string: refused)!), refused)
+            XCTAssertFalse(AgentRules.mayLoad((try XCTUnwrap(URL(string: refused)))), refused)
         }
     }
 
@@ -212,13 +212,14 @@ final class AgentControlTests: XCTestCase {
         XCTAssertTrue(yours.page.isEmpty)
         XCTAssertTrue(yours.met(page: true, url: "https://a.test/done?pw=hunter2", title: "done"))
         // The address's secret is never something to wait on.
-        guard case .success(let probing) = AgentRules.condition(["url": "pw=h"], own: false) else {
-            return XCTFail()
+        guard case .success(let probing) = AgentRules.condition(["url": "pw=h"], own: false)
+        else {
+            return XCTFail("Expected a successful probing condition")
         }
         XCTAssertFalse(probing.met(page: true, url: "https://a.test/done?pw=hunter2", title: ""))
         guard case .success(let gone) = AgentRules.condition(["title": "Loading", "gone": true], own: false)
         else {
-            return XCTFail()
+            return XCTFail("Expected a successful own-page condition")
         }
         XCTAssertTrue(gone.met(page: true, url: "", title: "Done"))
     }

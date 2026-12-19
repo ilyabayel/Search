@@ -410,7 +410,7 @@ private final class ImageMenuItem: NSMenuItem {
     }
 
     required init(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     @objc private func run() {

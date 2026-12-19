@@ -187,10 +187,11 @@ final class IncreasedContrast: ObservableObject {
     nonisolated(unsafe) static var testOverride: Bool?
 
     @Published private(set) var on: Bool
+    private var accessibilityObserver: NSObjectProtocol?
 
     private init() {
         on = Self.system
-        NSWorkspace.shared.notificationCenter.addObserver(
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil,
             queue: .main

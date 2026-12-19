@@ -700,8 +700,7 @@ final class MeetPiPWebView: WKWebView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer {
-            grab = nil
+        defer { grab = nil
             moving = false
         }
         guard moving,
@@ -764,7 +763,7 @@ final class MeetPiPContainerView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     private func positionControls() {

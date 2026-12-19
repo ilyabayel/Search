@@ -557,8 +557,7 @@ struct DeveloperRequestDetailsView: View {
                 VStack(spacing: DeveloperToolsStyle.gutter) {
                     Image(nsImage: image)
                         .resizable()
-                        .interpolation(.none)
-                        .aspectRatio(contentMode: .fit)
+                        .interpolation(.none).scaledToFit()
                         .frame(maxWidth: min(image.size.width, 480), maxHeight: min(image.size.height, 320))
                         .background(DeveloperToolsStyle.raised)
                     Text(

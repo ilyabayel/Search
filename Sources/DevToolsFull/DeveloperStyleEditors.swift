@@ -35,15 +35,17 @@ enum DeveloperColorFormats {
         let alphaByte = Int((alpha * 255).rounded()).clamped(0, 255)
         if opaque,
            let name = DeveloperColor.names
-               .first(where: {
-                   Int($0.value.0) == bytes[0] && Int($0.value.1) == bytes[1] && Int($0.value.2) == bytes[2]
+               .first(where: { Int($0.value.0) == bytes[0] && Int($0.value.1) == bytes[1] && Int($0.value.2) == bytes[2]
                })?
                .key {
             add(name, 0)
         }
         let hexDigits = bytes.map { String(format: "%02x", $0) } + (opaque ? [] : [String(format: "%02x", alphaByte)])
         if hexDigits.allSatisfy({ $0.first == $0.last }) {
-            add("#" + hexDigits.map { String($0.first!) }.joined(), 0)
+            add(
+                "#" + hexDigits.compactMap(\.first).map(String.init).joined(),
+                0
+            )
         }
         add("#" + hexDigits.joined(), 0)
         let slash = opaque ? "" : " / " + number(alpha)
@@ -479,7 +481,9 @@ struct DeveloperShadowSwatch: View {
     @State private var shown = false
 
     var body: some View {
-        if ["box-shadow", "text-shadow"].contains(property), DeveloperShadow(developerSplitLayers(value)[0]) != nil {
+        if ["box-shadow", "text-shadow"].contains(property),
+           let first = developerSplitLayers(value).first,
+           let shadow = DeveloperShadow(first) {
             Button {
                 if onChange != nil {
                     shown = true
@@ -492,7 +496,7 @@ struct DeveloperShadowSwatch: View {
             .accessibilityLabel("Open shadow editor")
             .popover(isPresented: $shown, arrowEdge: .bottom) {
                 DeveloperShadowEditor(
-                    shadow: DeveloperShadow(developerSplitLayers(value)[0])!,
+                    shadow: shadow,
                     spread: property == "box-shadow"
                 ) { layer in
                     var layers = developerSplitLayers(value)
@@ -514,8 +518,7 @@ struct DeveloperShadowEditor: View {
             if spread {
                 GridRow {
                     Text("Type")
-                    Picker("Type", selection: Binding(get: { shadow.inset }, set: {
-                        shadow.inset = $0
+                    Picker("Type", selection: Binding(get: { shadow.inset }, set: { shadow.inset = $0
                         commit()
                     })) {
                         Text("Outset").tag(false)
@@ -649,12 +652,10 @@ struct DeveloperLayoutEditorButton: View {
                                 Button(value) {
                                     onSet(
                                         name,
-                                        flow.map {
-                                            DeveloperLayoutEditor.autoFlow(
-                                                direction: on ? nil : value,
-                                                dense: $0.dense
-                                            )
-                                        }
+                                        flow.map { DeveloperLayoutEditor.autoFlow(
+                                            direction: on ? nil : value,
+                                            dense: $0.dense
+                                        ) }
                                             ?? (on ? nil : value)
                                     )
                                 }
@@ -756,14 +757,12 @@ struct DeveloperPropertiesPane: View {
                     if shown.isEmpty, !items.isEmpty {
                         Text("No matching property").foregroundStyle(.secondary)
                     }
-                    ForEach(shown) { item in
-                        DeveloperPropertyRow(
-                            session: session,
-                            node: node,
-                            item: item,
-                            showAll: showAll
-                        )
-                    }
+                    ForEach(shown) { item in DeveloperPropertyRow(
+                        session: session,
+                        node: node,
+                        item: item,
+                        showAll: showAll
+                    ) }
                 }
                 .padding(8)
             }

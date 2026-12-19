@@ -182,7 +182,7 @@ final class PinStuckTests: XCTestCase {
     /// (CarryGuard runs the same callOff), so what is checked after —
     /// put down where it is, nothing dropped by the late release — stays.
     private func callOffIfStillHeld() {
-        if CarryGuard.count > 0 {
+        if !CarryGuard.isEmpty {
             CarryGuard.endAll()
         }
     }

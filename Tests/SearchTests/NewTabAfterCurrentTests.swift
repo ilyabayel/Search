@@ -58,7 +58,11 @@ final class NewTabAfterCurrentTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(number)")!, title: "Tab \(number)")
+            guard let url = URL(string: "about:blank#\(number)")
+            else {
+                return XCTFail("Could not create tab fixture URL")
+            }
+            browser.tabs.last?.restore(url: url, title: "Tab \(number)")
         }
         prefs.newTabAfterCurrent = afterCurrent
         prefs.newTabPlace = place
@@ -122,7 +126,7 @@ final class NewTabAfterCurrentTests: XCTestCase {
     }
 
     func testFromAPinItGoesFirstAfterThePins() {
-        withBrowser(afterCurrent: true) { browser, tabs in
+        withBrowser(afterCurrent: true) { browser, _ in
             let pin = Tab()
             pin.pin = "P"
             pin.home = URL(string: "https://pin.example")

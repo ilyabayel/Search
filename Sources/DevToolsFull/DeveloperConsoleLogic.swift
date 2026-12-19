@@ -123,13 +123,13 @@ struct ConsoleLink: Equatable {
 }
 
 enum ConsoleLinks {
-    private static let pattern = try! NSRegularExpression(
+    private static let pattern = try? NSRegularExpression(
         pattern: #"\b(?:https?|file|wss?|ftp|chrome-extension|safari-web-extension|webkit-masked-url)://[^\s"'<>`{}|\\^]+"#,
         options: [.caseInsensitive]
     )
 
     static func find(in text: String) -> [ConsoleLink] {
-        guard text.contains("://") else {
+        guard let pattern, text.contains("://") else {
             return []
         }
         let whole = NSRange(text.startIndex..., in: text)
@@ -330,11 +330,9 @@ enum ConsolePropertyPath {
             } else {
                 let data = (try? JSONSerialization.data(withJSONObject: [name], options: [.withoutEscapingSlashes])) ??
                     Data()
-                let quoted = String(data: data, encoding: .utf8).map {
-                    String(
-                        $0.dropFirst().dropLast()
-                    )
-                } ?? "\"\(name)\""
+                let quoted = String(data: data, encoding: .utf8).map { String(
+                    $0.dropFirst().dropLast()
+                ) } ?? "\"\(name)\""
                 output += "[" + quoted + "]"
             }
         }

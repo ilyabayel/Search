@@ -15,6 +15,9 @@ extension DeveloperToolsSession {
         var attributes: [String]
         var children: [Int]
         var count: Int
+        var hasChildren: Bool {
+            count > 0
+        }
         /// "before", "after" or "marker" for a pseudo-element.
         var pseudoType: String? = nil
         /// "open" or "closed" (or "user-agent") for a shadow root.

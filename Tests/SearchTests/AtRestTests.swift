@@ -113,7 +113,10 @@ final class AtRestTests: XCTestCase {
         XCTAssertEqual(Hosts.display(Hosts.ascii("例え.jp")), "例え.jp")
         XCTAssertEqual(Hosts.display(Hosts.ascii("한국.kr")), "한국.kr")
         XCTAssertEqual(Hosts.display(Hosts.ascii("bücher.example")), "bücher.example")
-        let japanese = try XCTUnwrap(AtRest.make(URL(string: "https://www." + Hosts.ascii("例え.jp") + "/")!))
+        let japanese = try XCTUnwrap(
+            AtRest
+                .make((try XCTUnwrap(URL(string: "https://www." + Hosts.ascii("例え.jp") + "/"))))
+        )
         XCTAssertEqual(japanese.text, "例え.jp")
         // Arabic beside Latin is a mix that is shown as punycode.
         let mixed = Hosts.ascii("aمثال.example")

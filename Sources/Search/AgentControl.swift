@@ -444,8 +444,7 @@ enum AgentRules {
             inner.query = fragment
             if let items = inner.queryItems {
                 let kept = hidden(items)
-                if kept != items, let query = {
-                    var c = URLComponents()
+                if kept != items, let query = { var c = URLComponents()
                     c.queryItems = kept
                     return c.query
                 }() {
@@ -1024,7 +1023,7 @@ final class AgentControl: ObservableObject {
     /// As much as the socket takes now; the rest when it takes more.
     private func flush(_ session: AgentSession) {
         while !session.outbox.isEmpty {
-            let sent = session.outbox.withUnsafeBytes { Darwin.write(session.fd, $0.baseAddress!, $0.count) }
+            let sent = session.outbox.withUnsafeBytes { Darwin.write(session.fd, $0.baseAddress, $0.count) }
             if sent > 0 {
                 session.outbox.removeFirst(sent)
                 continue
@@ -1061,7 +1060,7 @@ final class AgentControl: ObservableObject {
             return
         }
         out.append(0x0A)
-        _ = out.withUnsafeBytes { Darwin.write(fd, $0.baseAddress!, $0.count) }
+        _ = out.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
     }
 
     /// The next request, once the one before has its answer, at the pace.
@@ -1696,15 +1695,13 @@ final class AgentControl: ObservableObject {
             "pillDrawn": session.stopButton?.window != nil,
             "overPage": stopOverPage(session),
             "workingOn": session.workingOn.map { Bench.short($0) } ?? "",
-            "launcher": session.launcher.map {
-                [
-                    "path": $0.path,
-                    "identifier": $0.identifier,
-                    "team": $0.team,
-                    "adhoc": $0.adhoc,
-                    "signed": $0.signed,
-                ]
-            } ?? [:],
+            "launcher": session.launcher.map { [
+                "path": $0.path,
+                "identifier": $0.identifier,
+                "team": $0.team,
+                "adhoc": $0.adhoc,
+                "signed": $0.signed,
+            ] } ?? [:],
         ]
     }
 
@@ -1747,12 +1744,10 @@ final class AgentControl: ObservableObject {
                 ?? Browsers.front.flatMap { front in
                     Browsers.all.contains { $0 === front } && front.isOpen && !front.isPopup ? front : nil
                 }
-            session.browser = key.map {
-                $0.privateWindow ? Browsers.regularWindow(
-                    profile: $0.profileID,
-                    foreground: true
-                ) : $0
-            }
+            session.browser = key.map { $0.privateWindow ? Browsers.regularWindow(
+                profile: $0.profileID,
+                foreground: true
+            ) : $0 }
                 ?? Browsers.primary
             guard session.browser != nil else {
                 refuse(AgentRefusal(code: "no_window", message: "Search has no window open"))
@@ -1915,19 +1910,20 @@ final class AgentControl: ObservableObject {
     ) throws -> Tab {
         let handle = request["page"] as? String ?? ""
         let found = session.pages[handle].flatMap { id in browser.tabs.first { $0.id == id && !theirs($0, session) } }
-        let refusal = found.map {
-            AgentRules.refusal(
-                for: $0,
-                own: session.own.contains($0.id),
-                consent: session.consent,
-                use: use
-            )
-        }
+        let refusal = found.map { AgentRules.refusal(
+            for: $0,
+            own: session.own.contains($0.id),
+            consent: session.consent,
+            use: use
+        ) }
             ?? "stale_page"
         switch refusal {
         case nil:
+            guard let found else {
+                throw AgentRefusal(code: "stale_page", message: "That page is no longer open.")
+            }
             work(on: found, session)
-            return found!
+            return found
         case "not_yours":
             throw AgentRefusal(
                 code: "not_yours",
@@ -2385,7 +2381,8 @@ final class AgentControl: ObservableObject {
     ) throws {
         let tab = try self.tab(request, session, browser, .read)
         let handle = session.handle(for: tab)
-        let mode = ["see", "read", "seek"].contains(request["mode"] as? String ?? "") ? request["mode"] as! String : "see"
+        let requestedMode = request["mode"] as? String ?? "see"
+        let mode = ["see", "read", "seek"].contains(requestedMode) ? requestedMode : "see"
         let numbered = mode != "read"
         let snap = (session.snaps[handle] ?? 0) + (numbered ? 1 : 0)
         func int(_ key: String, _ otherwise: Int, _ range: ClosedRange<Int>) -> Int {

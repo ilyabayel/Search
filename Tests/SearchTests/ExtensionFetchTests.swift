@@ -8,7 +8,7 @@ import XCTest
 final class ExtensionFetchTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func testEmbeddedXHRSchemesAndDowngrades() {
+    func testEmbeddedXHRSchemesAndDowngrades() throws {
         let tls = URL(string: "https://api.example.test/account")!
         let local = URL(string: "http://127.0.0.1:8080/account")!
         XCTAssertTrue(ExtensionFetch.allowsEmbeddedXHR(tls))
@@ -22,7 +22,7 @@ final class ExtensionFetchTests: XCTestCase {
             "file:///account",
             "data:text/plain,account",
         ] {
-            XCTAssertFalse(ExtensionFetch.allowsEmbeddedXHR(URL(string: address)!), address)
+            XCTAssertFalse(ExtensionFetch.allowsEmbeddedXHR((try XCTUnwrap(URL(string: address)))), address)
         }
     }
 
@@ -503,7 +503,7 @@ final class ExtensionFetchTests: XCTestCase {
 
     /// A request to an app on this Mac keeps its Origin and Sec-* headers:
     /// local apps go by Origin.
-    func testLoopbackKeepsOrigin() {
+    func testLoopbackKeepsOrigin() throws {
         let headers: [[String: Any]] = [
             ["header": "Origin", "operation": "set", "value": "https://evil.example"],
             ["header": "Sec-Fetch-Site", "operation": "set", "value": "same-origin"],
@@ -512,7 +512,7 @@ final class ExtensionFetchTests: XCTestCase {
         for address in ["http://localhost:41595/api", "http://127.0.0.1:41595/api", "http://[::1]:41595/api"] {
             let changes = ExtensionFetch.headerChanges(
                 [rule(1, 1, "modifyHeaders", headers)],
-                url: URL(string: address)!,
+                url: (try XCTUnwrap(URL(string: address))),
                 method: "GET"
             )
             XCTAssertEqual(changes?.map(\.name), ["X-Fine"], address)
@@ -529,7 +529,7 @@ final class ExtensionFetchTests: XCTestCase {
     }
 
     /// regexFilter as Chrome takes it, and never a match without end.
-    func testRegexFilterLimits() {
+    func testRegexFilterLimits() throws {
         XCTAssertTrue(ExtensionFetch.regexAllowed("^https://api\\.example\\.com/(v1|v2)/.*$"))
         XCTAssertTrue(ExtensionFetch.regexAllowed("a{2,3}b+"))
         XCTAssertFalse(ExtensionFetch.regexAllowed("(a+)+$"), "a quantifier on a group with one")
@@ -556,7 +556,7 @@ final class ExtensionFetchTests: XCTestCase {
                     [["header": "X-A", "operation": "set", "value": "1"]],
                     ["regexFilter": "a"]
                 )],
-                url: URL(string: long)!,
+                url: (try XCTUnwrap(URL(string: long))),
                 method: "GET"
             )?.isEmpty,
             true,
@@ -567,8 +567,8 @@ final class ExtensionFetchTests: XCTestCase {
     /// The worst a pattern within the limits can be on the longest address
     /// tried stays well under the budget; and one found slow isn't tried
     /// again.
-    func testRegexWorstCaseAndSlow() {
-        let url = URL(string: "https://x.example/" + String(repeating: "a", count: 2000))!
+    func testRegexWorstCaseAndSlow() throws {
+        let url = (try XCTUnwrap(URL(string: "https://x.example/" + String(repeating: "a", count: 2000))))
         for source in ["^.*a.*b", ".*b", "^(ab|a)+b?.*c"] where ExtensionFetch.regexAllowed(source) {
             let rules: [[String: Any]] = [rule(
                 1,
@@ -603,8 +603,7 @@ final class ExtensionFetchTests: XCTestCase {
     /// Whatever the work, the request waits no longer than it was given.
     func testWithin() async {
         let started = Date()
-        let late = await ExtensionFetch.within(0.1, lane: "test-within") {
-            Thread.sleep(forTimeInterval: 1)
+        let late = await ExtensionFetch.within(0.1, lane: "test-within") { Thread.sleep(forTimeInterval: 1)
             return 1
         }
         XCTAssertNil(late)
@@ -671,17 +670,15 @@ final class ExtensionFetchTests: XCTestCase {
 
     /// urlFilter over a huge address isn't tried; a slow one stops at the
     /// deadline and isn't tried again.
-    func testURLFilterBounds() {
-        let huge = URL(string: "https://x.example/" + String(repeating: "a", count: 1_000_000))!
-        let rules = (1...500).map {
-            rule(
-                $0,
-                1,
-                "modifyHeaders",
-                [["header": "X-A", "operation": "set", "value": "1"]],
-                ["urlFilter": String(repeating: "*a", count: 2000) + "b"]
-            )
-        }
+    func testURLFilterBounds() throws {
+        let huge = (try XCTUnwrap(URL(string: "https://x.example/" + String(repeating: "a", count: 1_000_000))))
+        let rules = (1...500).map { rule(
+            $0,
+            1,
+            "modifyHeaders",
+            [["header": "X-A", "operation": "set", "value": "1"]],
+            ["urlFilter": String(repeating: "*a", count: 2000) + "b"]
+        ) }
         var started = Date()
         XCTAssertEqual(ExtensionFetch.headerChanges(rules, url: huge, method: "GET")?.isEmpty, true)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1, "over 8 KB: not tried")
@@ -708,13 +705,16 @@ final class ExtensionFetchTests: XCTestCase {
         )]
         XCTAssertNil(ExtensionFetch.headerChanges(
             one,
-            url: URL(string: address)!,
+            url: (try XCTUnwrap(URL(string: address))),
             method: "GET",
             deadline: Date().addingTimeInterval(0.05)
         ))
         XCTAssertTrue(ExtensionFetch.tooSlow("url:" + filter))
         started = Date()
-        XCTAssertEqual(ExtensionFetch.headerChanges(one, url: URL(string: address)!, method: "GET")?.isEmpty, true)
+        XCTAssertEqual(
+            ExtensionFetch.headerChanges(one, url: (try XCTUnwrap(URL(string: address))), method: "GET")?.isEmpty,
+            true
+        )
         XCTAssertLessThan(Date().timeIntervalSince(started), 0.05, "not tried again")
     }
 
@@ -752,12 +752,9 @@ final class ExtensionFetchTests: XCTestCase {
         XCTAssertEqual(peak, 1, "never two at once")
         // A full lane takes nothing more.
         for _ in 0..<4 {
-            Task {
-                _ = await ExtensionFetch.within(0.01, lane: id) {
-                    Thread.sleep(forTimeInterval: 0.5)
-                    return 0
-                }
-            }
+            Task { _ = await ExtensionFetch.within(0.01, lane: id) { Thread.sleep(forTimeInterval: 0.5)
+                return 0
+            } }
         }
         try? await Task.sleep(for: .milliseconds(50))
         let refused = Date()

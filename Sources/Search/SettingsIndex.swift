@@ -4632,7 +4632,7 @@ enum SettingsIndex {
         return sought
             .filter { row in
                 zip(words, bytes).allSatisfy { word, bytes in
-                    word.count == 1 ? row.starts.contains(word.first!) : Self.holds(row.hay, bytes)
+                    word.count == 1 ? word.first.map(row.starts.contains) ?? false : Self.holds(row.hay, bytes)
                 }
             }
             .map(\.item)
@@ -4674,13 +4674,11 @@ enum SettingsIndex {
             }
             // Stable: rows of one group keep the order they are written in.
             .enumerated()
-            .sorted {
-                ($0.element.rank.0, $0.element.rank.1, $0.offset) < (
-                    $1.element.rank.0,
-                    $1.element.rank.1,
-                    $1.offset
-                )
-            }
+            .sorted { ($0.element.rank.0, $0.element.rank.1, $0.offset) < (
+                $1.element.rank.0,
+                $1.element.rank.1,
+                $1.offset
+            ) }
             .map { ($0.element.item, Array($0.element.hay.utf8), $0.element.starts) }
     }()
 
@@ -4988,7 +4986,7 @@ enum SleepChoice: String, CaseIterable, Identifiable {
         rawValue
     }
     var title: String {
-        self == .never ? "Never" : pace!.title
+        pace?.title ?? "Never"
     }
     var pace: SleepPace? {
         SleepPace(rawValue: rawValue)
@@ -5045,7 +5043,7 @@ enum PeekChoice: String, CaseIterable, Identifiable {
         rawValue
     }
     var title: String {
-        self == .off ? "Off" : click!.title
+        click?.title ?? "Off"
     }
     var click: PeekClick? {
         PeekClick(rawValue: rawValue)
@@ -5094,8 +5092,7 @@ extension Preferences {
 
     var pinsKeepSite: Bool {
         get { pinsGoHome || pinsPeek }
-        set {
-            pinsGoHome = newValue
+        set { pinsGoHome = newValue
             pinsPeek = newValue
         }
     }

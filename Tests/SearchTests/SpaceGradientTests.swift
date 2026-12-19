@@ -45,7 +45,7 @@ final class SpaceGradientTests: XCTestCase {
         let back = try JSONDecoder().decode(Space.self, from: JSONEncoder().encode(space))
         XCTAssertEqual(back, space)
         XCTAssertEqual(back.colour, 3, "the colour is kept beside it")
-        XCTAssertEqual(back.look, .gradient(space.gradient!))
+        XCTAssertEqual(back.look, .gradient((try XCTUnwrap(space.gradient))))
     }
 
     func testMissingFieldsTakeTheirDefaults() throws {
@@ -153,16 +153,16 @@ final class SpaceGradientTests: XCTestCase {
 
     /// Whatever is picked, what is drawn sits in the band of the plain
     /// colours' lightness, with no more chroma than they have.
-    func testEveryColourIsHeldToTheWashsBand() {
+    func testEveryColourIsHeldToTheWashsBand() throws {
         let extremes = ["#000000", "#FFFFFF", "#FF0000", "#00FF00", "#0000FF", "#FFFF00", "#00FFFF", "#FF00FF"]
         for hex in extremes + SpaceGradient.swatches.map(\.hex) {
-            let held = OKLab(hex: hex)!.held
+            let held = (try XCTUnwrap(OKLab(hex: hex))).held
             XCTAssertTrue(OKLab.lightnessBand.contains(held.L), hex)
             XCTAssertLessThanOrEqual(held.chroma, OKLab.mostChroma + 1e-9, hex)
         }
         // The plain colours are already in it: the band is theirs.
         for colour in Spaces.colours.dropFirst() {
-            let c = NSColor(colour).usingColorSpace(.sRGB)!
+            let c = (try XCTUnwrap(NSColor(colour).usingColorSpace(.sRGB)))
             let lab = OKLab(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
             XCTAssertTrue(OKLab.lightnessBand.contains(lab.L), "\(lab.L)")
         }
@@ -173,7 +173,7 @@ final class SpaceGradientTests: XCTestCase {
     /// grey and the one under the pointer stay as far from the ground as
     /// with the plain colours, and the ink keeps far more than AA, in the
     /// light and the dark, on the column's ground and on the white.
-    func testTheGreysAndTheInkKeepTheirContrast() {
+    func testTheGreysAndTheInkKeepTheirContrast() throws {
         func luminance(_ c: (Double, Double, Double)) -> Double {
             func lin(_ v: Double) -> Double {
                 v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
@@ -216,9 +216,9 @@ final class SpaceGradientTests: XCTestCase {
             func step(_ colour: (Double, Double, Double), _ grey: Double) -> Double {
                 ratio(luminance(over(ground, colour, alpha)), luminance((grey, grey, grey)))
             }
-            let worstPlainLive = plain.map { step($0, live) }.min()!
-            let worstPlainHover = plain.map { step($0, hover) }.min()!
-            let worstPlainInk = plain.map { step($0, ink) }.min()!
+            let worstPlainLive = (try XCTUnwrap(plain.map { step($0, live) }.min()))
+            let worstPlainHover = (try XCTUnwrap(plain.map { step($0, hover) }.min()))
+            let worstPlainInk = (try XCTUnwrap(plain.map { step($0, ink) }.min()))
             for colour in picked {
                 XCTAssertGreaterThanOrEqual(
                     step(colour, live),
@@ -409,14 +409,14 @@ final class SpaceGradientTests: XCTestCase {
 
     /// Stronger is richer: Vivid's ground carries more colour than Subtle's
     /// in both appearances, so the choice is worth having.
-    func testVividIsRicherThanSubtle() {
+    func testVividIsRicherThanSubtle() throws {
         func washed(_ strength: SpaceStrength, _ lab: OKLab, dark: Bool) -> OKLab {
             let ground = dark ? 0.075 : 0.955, (r, g, b) = strength.tone(lab, dark: dark).srgb,
                 a = strength.opacity(dark: dark)
             return OKLab(r: ground * (1 - a) + r * a, g: ground * (1 - a) + g * a, b: ground * (1 - a) + b * a)
         }
         for swatch in SpaceGradient.swatches.prefix(12) {
-            let lab = OKLab(hex: swatch.hex)!.held
+            let lab = (try XCTUnwrap(OKLab(hex: swatch.hex))).held
             for dark in [false, true] {
                 XCTAssertGreaterThan(
                     washed(.vivid, lab, dark: dark).chroma,
@@ -707,7 +707,7 @@ final class SpaceGradientTests: XCTestCase {
     /// A Search from before gradients doesn't read the item: it neither
     /// deletes it nor writes the space back without it, so the gradient
     /// outlives a pass there.
-    func testAnOlderSearchCarriesTheGradientAlong() {
+    func testAnOlderSearchCarriesTheGradientAlong() throws {
         var studio = Space(id: UUID(), name: "Studio", colour: 2, sharesSignIns: true)
         studio.gradient = SpaceGradient(colours: [blue, orange])
         let newer = SyncMerge.pass(
@@ -735,7 +735,7 @@ final class SpaceGradientTests: XCTestCase {
         XCTAssertEqual(after[SyncItems.spaceKey(studio.id)], newer[SyncItems.spaceKey(studio.id)], "nothing restamped")
         XCTAssertTrue(SyncItems.understood(
             SyncItems.gradientKey(studio.id),
-            newer[SyncItems.gradientKey(studio.id)]!.v!
+            (try XCTUnwrap(newer[SyncItems.gradientKey(studio.id)])).v!
         ))
     }
 }

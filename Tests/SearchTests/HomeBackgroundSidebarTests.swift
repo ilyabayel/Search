@@ -115,7 +115,7 @@ final class HomeBackgroundSidebarTests: XCTestCase {
             prefs.glass,
             prefs.splitView
         )
-        restorePrefs = {
+        restorePrefs = { () in
             (
                 prefs.homeTheme,
                 prefs.homeThemeImage,

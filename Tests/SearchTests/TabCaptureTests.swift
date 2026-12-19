@@ -272,7 +272,7 @@ final class TabCaptureTests: XCTestCase {
             throw XCTSkip("WebKit mock capture devices are unavailable")
         }
         let tab = Tab(shy: shy, configuration: configuration)
-        let targetBrowser = owner ?? browser!
+        let targetBrowser = try owner ?? XCTUnwrap(browser)
         targetBrowser.prepare(tab)
         targetBrowser.insert(tab, at: targetBrowser.tabs.count)
         let web = tab.web

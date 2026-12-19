@@ -1115,12 +1115,10 @@ final class Extensions: NSObject, ObservableObject {
             }
         }
         let generation = recovery.generation(for: item.id)
-        try? await Task.detached(priority: .userInitiated) {
-            try ExtensionShims.prepare(
-                folder,
-                workerGeneration: generation
-            )
-        }.value
+        try? await Task.detached(priority: .userInitiated) { try ExtensionShims.prepare(
+            folder,
+            workerGeneration: generation
+        ) }.value
         do {
             let found = try await WKWebExtension(resourceBaseURL: package(item.id))
             // Switched off, removed, or loaded again while this one waited
@@ -2281,11 +2279,9 @@ final class Extensions: NSObject, ObservableObject {
             guard let self else {
                 return
             }
-            let checks = items.map { item in
-                Task {
-                    await self.update(item)
-                }
-            }
+            let checks = items.map { item in Task {
+                await self.update(item)
+            } }
             var failed = false
             for check in checks where !(await check.value) {
                 failed = true
@@ -3423,8 +3419,7 @@ extension Extensions: WKWebExtensionControllerDelegate {
         // With no window to take it from: the first space, as before; with
         // separate extensions, this profile's home, never another profile's.
         let fallback: UUID? = Self.separate
-            ? {
-                let home = Spaces.home(of: profile)
+            ? { let home = Spaces.home(of: profile)
                 return Spaces.profile(of: home) == profile ? home : nil
             }()
             : Space.firstID
@@ -3622,10 +3617,10 @@ extension Extensions: WKWebExtensionControllerDelegate {
         toApplicationWithIdentifier applicationIdentifier: String?,
         for extensionContext: WKWebExtensionContext
     ) async throws -> Any? {
-        if applicationIdentifier == nil || applicationIdentifier == ExtensionShims.application {
+        guard let host = applicationIdentifier, host != ExtensionShims.application else {
             return try await ExtensionShims.answer(message, from: extensionContext, owner: self)
         }
-        let id = extensionContext.uniqueIdentifier, host = applicationIdentifier!
+        let id = extensionContext.uniqueIdentifier
         // WebKit's nativeMessaging is granted to every extension, for the
         // line to Search above; an app on this Mac only to one whose
         // manifest asks for it, as in Chrome.
@@ -4073,14 +4068,12 @@ struct ExtensionsAtAddress: View {
         let fits = min(most, max(1, Int(((width + gap) / (narrowest + gap)).rounded(.down))))
         return SideBar.pinRows(count, most: fits).enumerated().flatMap { row, n in
             let cell = (width - CGFloat(n - 1) * gap) / CGFloat(n)
-            return (0..<n).map {
-                CGRect(
-                    x: CGFloat($0) * (cell + gap),
-                    y: CGFloat(row) * (height + gap),
-                    width: cell,
-                    height: height
-                )
-            }
+            return (0..<n).map { CGRect(
+                x: CGFloat($0) * (cell + gap),
+                y: CGFloat(row) * (height + gap),
+                width: cell,
+                height: height
+            ) }
         }
     }
 
@@ -4236,20 +4229,16 @@ private struct ExtensionButtons: View {
                         plated: plated
                     ) { extensions.press(button.id, in: browser) }
                         .background(Anchor(id: button.id, browser: browser))
-                        .contextMenu {
-                            ExtensionActions(
-                                id: button.id,
-                                name: button.name,
-                                browser: browser,
-                                extensions: extensions
-                            )
-                        }
-                        .modifier(PinCarried(index: index, cells: cells, button: true) {
-                            extensions.movePinned(
-                                button.id,
-                                to: $0
-                            )
-                        })
+                        .contextMenu { ExtensionActions(
+                            id: button.id,
+                            name: button.name,
+                            browser: browser,
+                            extensions: extensions
+                        ) }
+                        .modifier(PinCarried(index: index, cells: cells, button: true) { extensions.movePinned(
+                            button.id,
+                            to: $0
+                        ) })
                 }
             }
             .coordinateSpace(name: "pins")
@@ -4504,8 +4493,7 @@ private struct ExtensionMenu: View {
             }
             .onHover { hovering = $0 }
             .help(button.label)
-            .contextMenu {
-                ExtensionActions(id: button.id, name: button.name, browser: browser, extensions: extensions)
+            .contextMenu { ExtensionActions(id: button.id, name: button.name, browser: browser, extensions: extensions)
             }
         }
     }
@@ -4599,13 +4587,13 @@ private final class HiddenPage: NSObject, WKNavigationDelegate {
         loaded = nil
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         finish(true)
     }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         finish(false)
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         finish(false)
     }
 }

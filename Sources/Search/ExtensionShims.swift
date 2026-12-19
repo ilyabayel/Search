@@ -85,12 +85,10 @@ enum ExtensionShims {
     /// extensions prepared before are prepared again.
     private nonisolated static let preparation = "12"
     nonisolated static let version: String = {
-        SHA256.hash(data: Data((script + PasskeyRelay.page + pageIdle + preparation).utf8)).prefix(8).map {
-            String(
-                format: "%02x",
-                $0
-            )
-        }.joined() + (Store.testing ? "-test" : "")
+        SHA256.hash(data: Data((script + PasskeyRelay.page + pageIdle + preparation).utf8)).prefix(8).map { String(
+            format: "%02x",
+            $0
+        ) }.joined() + (Store.testing ? "-test" : "")
     }()
 
     /// Chrome's least for a Manifest V3 extension's own pages, whatever its
@@ -514,12 +512,10 @@ enum ExtensionShims {
         var pastHTML = false
         while at < html.endIndex {
             let rest = html[at...]
-            if let found = prolog.lazy.compactMap({
-                rest.range(
-                    of: $0,
-                    options: [.regularExpression, .caseInsensitive, .anchored]
-                )
-            }).first {
+            if let found = prolog.lazy.compactMap({ rest.range(
+                of: $0,
+                options: [.regularExpression, .caseInsensitive, .anchored]
+            ) }).first {
                 at = found.upperBound
             } else if !pastHTML, let found = rest.range(
                 of: #"<html(\s[^>]*)?>"#,
@@ -692,19 +688,19 @@ enum ExtensionShims {
     /// staticHeaderRules for each extension, read once per version.
     private static var staticHeaders: [String: (version: String, sets: [String: [[String: Any]]])] = [:]
 
-    private nonisolated static let scriptTagExpression = try! NSRegularExpression(
+    private nonisolated static let scriptTagExpression = NSRegularExpression.required(
         pattern: #"<script\b([^>]*)>\s*</script>"#,
         options: [.caseInsensitive]
     )
-    private nonisolated static let moduleTypeExpression = try! NSRegularExpression(
+    private nonisolated static let moduleTypeExpression = NSRegularExpression.required(
         pattern: #"\btype\s*=\s*["']?module\b"#,
         options: [.caseInsensitive]
     )
-    private nonisolated static let srcExpression = try! NSRegularExpression(
+    private nonisolated static let srcExpression = NSRegularExpression.required(
         pattern: #"\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#,
         options: [.caseInsensitive]
     )
-    private nonisolated static let asyncExpression = try! NSRegularExpression(
+    private nonisolated static let asyncExpression = NSRegularExpression.required(
         pattern: #"(^|\s)async(\s|=|$)"#,
         options: [.caseInsensitive]
     )
@@ -847,7 +843,7 @@ enum ExtensionShims {
     }
 
     private nonisolated static let eventExpression =
-        try! NSRegularExpression(pattern: #"\.([a-zA-Z]+)\.(on[A-Z][A-Za-z]+)\b"#)
+        NSRegularExpression.required(pattern: #"\.([a-zA-Z]+)\.(on[A-Z][A-Za-z]+)\b"#)
 
     /// The shim as this extension gets it: with the events its code mentions
     /// — `chrome.tabs.onUpdated`, `e.runtime.onInstalled` — so its worker
@@ -880,12 +876,10 @@ enum ExtensionShims {
                 found.insert("\(text[a]).\(text[b])")
             }
         }
-        let list = (try? JSONSerialization.data(withJSONObject: found.sorted())).flatMap {
-            String(
-                data: $0,
-                encoding: .utf8
-            )
-        } ?? "[]"
+        let list = (try? JSONSerialization.data(withJSONObject: found.sorted())).flatMap { String(
+            data: $0,
+            encoding: .utf8
+        ) } ?? "[]"
         // And the scripts it ships, so its worker can be told at once that
         // one isn't there (see importScripts in the script).
         var scripts: [String] = []
@@ -900,12 +894,10 @@ enum ExtensionShims {
                 .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             scripts.append((empty ? "-" : "") + path)
         }
-        let shipped = (try? JSONSerialization.data(withJSONObject: scripts.sorted())).flatMap {
-            String(
-                data: $0,
-                encoding: .utf8
-            )
-        } ?? "[]"
+        let shipped = (try? JSONSerialization.data(withJSONObject: scripts.sorted())).flatMap { String(
+            data: $0,
+            encoding: .utf8
+        ) } ?? "[]"
         return script.replacingOccurrences(of: "__SEARCH_EVENTS__", with: list)
             .replacingOccurrences(of: "__SEARCH_SCRIPTS__", with: shipped)
             .replacingOccurrences(of: "__SEARCH_CHROME__", with: Crx.chromeVersion)
@@ -7737,14 +7729,12 @@ enum ExtensionShims {
             if key == "1" {
                 return [bar(browser.bookmarks.roots)]
             }
-            return find(key, in: browser.bookmarks.roots).map {
-                [node(
-                    $0.node,
-                    parent: $0.parent,
-                    index: $0.index,
-                    deep: true
-                )]
-            } ?? []
+            return find(key, in: browser.bookmarks.roots).map { [node(
+                $0.node,
+                parent: $0.parent,
+                index: $0.index,
+                deep: true
+            )] } ?? []
         case "bookmarks.getChildren":
             let key = first as? String ?? "1"
             if key == "0" {
@@ -7804,14 +7794,12 @@ enum ExtensionShims {
             } else {
                 made = browser.bookmarks.insert(.folder(title, []), into: parent, at: index)
             }
-            return find(made.id.uuidString, in: browser.bookmarks.roots).map {
-                node(
-                    $0.node,
-                    parent: $0.parent,
-                    index: $0.index,
-                    deep: false
-                )
-            }
+            return find(made.id.uuidString, in: browser.bookmarks.roots).map { node(
+                $0.node,
+                parent: $0.parent,
+                index: $0.index,
+                deep: false
+            ) }
         case "bookmarks.update":
             guard let key = first as? String,
                   let uuid = UUID(uuidString: key) else {
@@ -7819,14 +7807,12 @@ enum ExtensionShims {
             }
             let changes = args.count > 1 ? args[1] as? [String: Any] ?? [:] : [:]
             browser.bookmarks.update(uuid, title: changes["title"] as? String, url: changes["url"] as? String)
-            return find(key, in: browser.bookmarks.roots).map {
-                node(
-                    $0.node,
-                    parent: $0.parent,
-                    index: $0.index,
-                    deep: false
-                )
-            }
+            return find(key, in: browser.bookmarks.roots).map { node(
+                $0.node,
+                parent: $0.parent,
+                index: $0.index,
+                deep: false
+            ) }
         case "bookmarks.move":
             guard let key = first as? String,
                   let uuid = UUID(uuidString: key) else {
@@ -7837,14 +7823,12 @@ enum ExtensionShims {
             // "1", the bar, is the top level.
             let target = (spec["parentId"] as? String).map(UUID.init(uuidString:)) ?? browser.bookmarks.parent(of: uuid)
             browser.bookmarks.move(uuid, into: target, at: spec["index"] as? Int)
-            return find(key, in: browser.bookmarks.roots).map {
-                node(
-                    $0.node,
-                    parent: $0.parent,
-                    index: $0.index,
-                    deep: false
-                )
-            }
+            return find(key, in: browser.bookmarks.roots).map { node(
+                $0.node,
+                parent: $0.parent,
+                index: $0.index,
+                deep: false
+            ) }
         case "bookmarks.remove", "bookmarks.removeTree":
             guard let key = first as? String,
                   let uuid = UUID(uuidString: key) else {
@@ -8141,12 +8125,10 @@ enum ExtensionShims {
             let guesses = recognizer.languageHypotheses(withMaximum: 3)
             return [
                 "isReliable": (guesses.values.max() ?? 0) > 0.6,
-                "languages": guesses.sorted { $0.value > $1.value }.map {
-                    [
-                        "language": $0.key.rawValue,
-                        "percentage": Int($0.value * 100),
-                    ]
-                },
+                "languages": guesses.sorted { $0.value > $1.value }.map { [
+                    "language": $0.key.rawValue,
+                    "percentage": Int($0.value * 100),
+                ] },
             ]
         case "runtime.getContexts":
             // The extension's own pages that Chrome would list: its worker,
@@ -8157,11 +8139,11 @@ enum ExtensionShims {
             let urls = filter["documentUrls"] as? [String]
             var found: [[String: Any]] = []
             func add(_ type: String, _ url: URL?) {
-                guard types == nil || types!.contains(type) else {
+                guard types?.contains(type) != false else {
                     return
                 }
                 let address = url?.absoluteString ?? ""
-                guard urls == nil || urls!.contains(address) else {
+                guard urls?.contains(address) != false else {
                     return
                 }
                 found.append([
@@ -9161,12 +9143,10 @@ enum ExtensionShims {
         \#(code)
         }
         """#
-        let name = "us-" + SHA256.hash(data: Data(text.utf8)).prefix(8).map {
-            String(
-                format: "%02x",
-                $0
-            )
-        }.joined() + ".js"
+        let name = "us-" + SHA256.hash(data: Data(text.utf8)).prefix(8).map { String(
+            format: "%02x",
+            $0
+        ) }.joined() + ".js"
         let dir = folder.appendingPathComponent("_search", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent(name)
@@ -9404,14 +9384,12 @@ enum ExtensionShims {
         if n.isFolder {
             out["dateGroupModified"] = 0
             if deep {
-                out["children"] = (n.children ?? []).enumerated().map {
-                    node(
-                        $1,
-                        parent: n.id.uuidString,
-                        index: $0,
-                        deep: true
-                    )
-                }
+                out["children"] = (n.children ?? []).enumerated().map { node(
+                    $1,
+                    parent: n.id.uuidString,
+                    index: $0,
+                    deep: true
+                ) }
             }
         }
         return out
@@ -9688,7 +9666,7 @@ enum ExtensionAuth {
             decisionHandler(response.canShowMIMEType ? .allow : .cancel)
         }
 
-        func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?) {
             if answer(webView.url) {
                 webView.stopLoading()
                 return
@@ -9798,7 +9776,7 @@ enum ExtensionAuth {
             decisionHandler(false)
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             // A page meant to be seen: Chrome's non-interactive flow ends
             // here unless the extension asked to wait for a script to move on.
             if abortOnLoad {
@@ -9808,13 +9786,13 @@ enum ExtensionAuth {
 
         func webView(
             _ webView: WKWebView,
-            didFailProvisionalNavigation navigation: WKNavigation!,
+            didFailProvisionalNavigation navigation: WKNavigation?,
             withError error: Error
         ) {
             failed(error)
         }
 
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
             failed(error)
         }
 

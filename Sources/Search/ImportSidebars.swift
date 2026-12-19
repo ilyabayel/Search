@@ -42,6 +42,9 @@ struct PinnedTree {
     private var boxes: [String: Box] = [:]
     private var top: [Entry] = []
     private(set) var count = 0
+    var isEmpty: Bool {
+        count == 0
+    }
 
     mutating func insert(_ item: ArcSidebar.Item, path: [(id: String, name: String)]) {
         guard count < 5000 else {
@@ -255,7 +258,7 @@ enum Ardia {
                 }
             }
             // A profile no window is open in keeps its pins parked.
-            if favorites.isEmpty && tree.count == 0, let park = parked[id] as? [String: Any] {
+            if favorites.isEmpty && tree.isEmpty, let park = parked[id] as? [String: Any] {
                 var parkedGroups: [String: [String: Any]] = [:]
                 for case let group as [String: Any] in (park["groups"] as? [Any]) ?? [] {
                     if let groupID = group["id"] as? String {

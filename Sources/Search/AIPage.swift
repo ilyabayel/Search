@@ -236,12 +236,12 @@ enum AIPage {
     }
 
     private static let emailExpression =
-        try! NSRegularExpression(pattern: #"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#)
+        NSRegularExpression.required(pattern: #"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#)
     private static let placeExpression =
-        try! NSRegularExpression(
+        NSRegularExpression.required(
             pattern: #"(?:https?://|www\.)[^\s<>()\[\]"']+|\b(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?:/[^\s<>()\[\]"']*)?"#
         )
-    private static let phoneExpression = try! NSRegularExpression(pattern: #"\+?\d[\d\s().\-]{6,}\d"#)
+    private static let phoneExpression = NSRegularExpression.required(pattern: #"\+?\d[\d\s().\-]{6,}\d"#)
 
     /// Look-alikes made plain: full-width letters and digits, and the dots a
     /// name can be written with instead of ".".

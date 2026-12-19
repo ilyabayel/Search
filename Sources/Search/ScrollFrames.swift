@@ -240,10 +240,10 @@ enum ScrollFrames {
                 return
             }
             cg.location = over
-            cg.setIntegerValueField(CGEventField(rawValue: 88)!, value: 1) // continuous
-            cg.setIntegerValueField(CGEventField(rawValue: 99)!, value: phase)
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) // continuous
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
             cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
-            cg.setIntegerValueField(CGEventField(rawValue: 96)!, value: Int64(dy.rounded()))
+            cg.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(dy.rounded()))
             cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: dy)
             if let event = NSEvent(cgEvent: cg) {
                 web.scrollWheel(with: event)
@@ -437,7 +437,7 @@ enum ScrollFrames {
         let frameMs = pct(tickGaps, 0.5)
         let median = pct(gaps, 0.5)
         let long = gaps.filter { $0 > max(median, frameMs) * 1.5 }.count
-        let movingSecs = moves.count > 1 ? (moves.last! - moves.first!) : 0
+        let movingSecs = moves.count > 1 ? (moves.last ?? 0) - (moves.first ?? 0) : 0
         web
             .evaluateJavaScript(
                 "(function(){var s=window.__sf;if(!s)return '';s.on=false;return JSON.stringify(s);})()"

@@ -91,7 +91,7 @@ final class FindStageTests: XCTestCase {
         XCTAssertEqual(highlighted as? Int, 3)
 
         let point = bar.convert(closePoint(in: bar), to: nil)
-        let target = try XCTUnwrap(stage.hitTest(stage.superview!.convert(point, from: nil)))
+        let target = try XCTUnwrap(stage.hitTest((try XCTUnwrap(stage.superview)).convert(point, from: nil)))
         XCTAssertTrue(target === bar || target.isDescendant(of: bar), "X must receive the press before the page")
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try XCTUnwrap(NSEvent.mouseEvent(

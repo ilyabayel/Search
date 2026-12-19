@@ -138,13 +138,13 @@ final class MovePickedTests: XCTestCase {
         XCTAssertEqual(browser.pickedTabs.map(\.id), picked.map(\.id))
     }
 
-    func testDraggingPickedUnpinnedTabsIntoAPinFolderPinsAndMovesAllInOrder() {
+    func testDraggingPickedUnpinnedTabsIntoAPinFolderPinsAndMovesAllInOrder() throws {
         let browser = makeBrowser()
         browser.prefs.listsPins = true
         let t = browser.tabs
         // Restore real web URLs so canEnterFolder / pin treat them as web tabs.
         for (i, tab) in t.enumerated() {
-            tab.restore(url: URL(string: "https://example.com/page\(i)")!, title: "Page \(i)")
+            tab.restore(url: (try XCTUnwrap(URL(string: "https://example.com/page\(i)"))), title: "Page \(i)")
         }
         guard let folder = browser.newPinFolder(named: "Reading", rename: false) else {
             return XCTFail("no pin folder")
@@ -172,12 +172,12 @@ final class MovePickedTests: XCTestCase {
         XCTAssertEqual(inFolder, picked.map(\.id))
     }
 
-    func testNewFolderAndMoveToFolderWorkForPickedUnpinnedTabs() {
+    func testNewFolderAndMoveToFolderWorkForPickedUnpinnedTabs() throws {
         let browser = makeBrowser()
         browser.prefs.listsPins = true
         let t = browser.tabs
         for (i, tab) in t.enumerated() {
-            tab.restore(url: URL(string: "https://example.com/site\(i)")!, title: "Site \(i)")
+            tab.restore(url: (try XCTUnwrap(URL(string: "https://example.com/site\(i)"))), title: "Site \(i)")
         }
         let firstBatch = [t[1], t[2]]
         let secondBatch = [t[4], t[5]]

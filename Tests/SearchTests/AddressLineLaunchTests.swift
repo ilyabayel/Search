@@ -81,7 +81,7 @@ final class AddressLineLaunchTests: XCTestCase {
         let host = "tube-\(UUID().uuidString.prefix(8).lowercased()).example.com"
         let below = try XCTUnwrap(browser.active)
         let open = browser.newTab()
-        open.restore(url: URL(string: "https://\(host)/watch?v=1")!, title: "a video")
+        open.restore(url: (try XCTUnwrap(URL(string: "https://\(host)/watch?v=1"))), title: "a video")
         browser.select(below)
         let count = browser.tabs.count
 

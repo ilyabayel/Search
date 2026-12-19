@@ -193,7 +193,7 @@ final class FoldIconsEdgeTests: XCTestCase {
             if browser.tabs.last?.isBlank == false {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://example.com/\(word)")!, title: word)
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "https://example.com/\(word)"))), title: word)
         }
         browser.pin(browser.tabs[0])
         browser.pin(browser.tabs[1], listed: true)

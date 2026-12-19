@@ -22,7 +22,7 @@ final class PinNumberBackTests: XCTestCase {
         XCTAssertTrue(Preferences().pinNumberGoesBack)
     }
 
-    func testSecondPressGoesBackOnlyWhenOn() {
+    func testSecondPressGoesBackOnlyWhenOn() throws {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         let prefs = browser.prefs
@@ -37,12 +37,15 @@ final class PinNumberBackTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(number)")!, title: "Tab \(number)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "about:blank#\(number)"))),
+                title: "Tab \(number)"
+            )
         }
         let pin = browser.tabs[0]
         browser.pin(pin)
         defer { browser.unpin(pin) }
-        let reading = browser.tabs.first { $0.pin == nil && $0.title == "Tab 3" }!
+        let reading = (try XCTUnwrap(browser.tabs.first { $0.pin == nil && $0.title == "Tab 3" }))
         XCTAssertEqual(browser.tabShortcutTargets.first?.tab.id, pin.id, "The pin is ⌘1")
 
         prefs.pinNumberGoesBack = false
@@ -71,7 +74,7 @@ final class PinNumberBackTests: XCTestCase {
 
     /// Settings › Tabs › Advanced › ⌘1–9 always stay on the tab (#2604):
     /// off unless turned on, and on, a pin's number pressed twice stays.
-    func testNumberStaysWhenTurnedOn() {
+    func testNumberStaysWhenTurnedOn() throws {
         _ = NSApplication.shared
         let saved = Store.settings.object(forKey: "tabs.numberStays")
         defer { Store.settings.set(saved, forKey: "tabs.numberStays") }
@@ -90,12 +93,15 @@ final class PinNumberBackTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(number)")!, title: "Tab \(number)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "about:blank#\(number)"))),
+                title: "Tab \(number)"
+            )
         }
         let pin = browser.tabs[0]
         browser.pin(pin)
         defer { browser.unpin(pin) }
-        let reading = browser.tabs.first { $0.pin == nil && $0.title == "Tab 3" }!
+        let reading = (try XCTUnwrap(browser.tabs.first { $0.pin == nil && $0.title == "Tab 3" }))
         XCTAssertTrue(SettingsIndex.apply("tabs.numberStays", true, to: prefs))
         XCTAssertTrue(Preferences().tabNumberStays, "Kept")
         XCTAssertTrue(SettingsIndex.find("cmd 1 toggle").contains { $0.id == "tabs.numberStays" })

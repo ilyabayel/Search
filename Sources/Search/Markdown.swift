@@ -1324,7 +1324,7 @@ private struct Inline {
     }
 
     private static let attributeExpression =
-        try! NSRegularExpression(pattern: #"([^\s=>/"']+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`{}]+))"#)
+        NSRegularExpression.required(pattern: #"([^\s=>/"']+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`{}]+))"#)
 
     private static func attributes(_ source: String) -> [String: String] {
         var found: [String: String] = [:]

@@ -31,9 +31,9 @@ final class ExtensionKeyWebKitTakesTests: XCTestCase {
 
     /// A manifest's key as WebKit read it ("Ctrl+Shift+Left", "Home") comes
     /// back as its character, and is handed back as it was.
-    func testWebKitsOwnFunctionKeysAreKept() {
+    func testWebKitsOwnFunctionKeysAreKept() throws {
         for scalar: UInt32 in [0xF702, 0xF704, 0xF729, 0xF72B, 0xF72D] {
-            let key = String(Character(Unicode.Scalar(scalar)!))
+            let key = String(Character((try XCTUnwrap(Unicode.Scalar(scalar)))))
             XCTAssertEqual(KeyCombo(activation: key, flags: [.command])?.webKitKey, key)
         }
         XCTAssertNil(KeyCombo(activation: "\u{F72A}", flags: [.command])?.webKitKey, "Begin, not WebKit's")

@@ -349,7 +349,7 @@ final class GlassPanes: NSView {
     }
 
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     override var isFlipped: Bool {
@@ -374,16 +374,13 @@ final class GlassPanes: NSView {
     }
 
     static func hasPanes(in window: NSWindow?) -> Bool {
-        guard all.count > 0, let window else {
+        guard let window else {
             return false
         }
         return all.allObjects.contains { $0.window === window }
     }
 
     static func unsettle(_ window: NSWindow?) {
-        guard all.count > 0 else {
-            return
-        }
         for glass in all.allObjects where glass.window === window {
             glass.unsettle()
         }

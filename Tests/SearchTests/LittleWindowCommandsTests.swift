@@ -20,7 +20,7 @@ final class LittleWindowCommandsTests: XCTestCase {
 
     private func little(over browser: Browser, at address: String) throws -> (LittleWindow, Tab) {
         let tab = Tab()
-        tab.restore(url: URL(string: address)!, title: "Aside")
+        tab.restore(url: (try XCTUnwrap(URL(string: address))), title: "Aside")
         LittleWindow.show(tab, for: browser, front: false)
         return (try XCTUnwrap(LittleWindow.holding(tab.id)), tab)
     }

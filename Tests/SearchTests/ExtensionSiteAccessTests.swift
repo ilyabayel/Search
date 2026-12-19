@@ -165,7 +165,7 @@ final class ExtensionSiteAccessTests: XCTestCase {
             ("https://example.com.evil.test/", false),
             ("https://other.test/", false),
         ] {
-            XCTAssertEqual(context.hasAccess(to: URL(string: text)!), reached, text)
+            XCTAssertEqual(context.hasAccess(to: (try XCTUnwrap(URL(string: text)))), reached, text)
         }
         XCTAssertFalse(context.hasAccessToAllURLs)
     }

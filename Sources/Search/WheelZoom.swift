@@ -38,7 +38,7 @@ extension NSEvent {
         let flags = modifierFlags.intersection(.deviceIndependentFlagsMask)
         return WheelZoom.Notch(
             command: flags.contains(.command),
-            otherModifiers: !flags.intersection([.shift, .option, .control]).isEmpty,
+            otherModifiers: !flags.isDisjoint(with: [.shift, .option, .control]),
             precise: hasPreciseScrollingDeltas,
             phased: phase != [] || momentumPhase != [],
             deltaY: scrollingDeltaY

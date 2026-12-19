@@ -84,7 +84,11 @@ final class EmptyHalfOpenTabsTests: XCTestCase {
             if number > 0 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://example.invalid/\(number + 1)")!, title: title)
+            guard let url = URL(string: "https://example.invalid/\(number + 1)")
+            else {
+                return XCTFail("Could not create tab fixture URL")
+            }
+            browser.tabs.last?.restore(url: url, title: title)
         }
         // Looked at from the last to the first: "Notes" longest ago.
         for tab in browser.tabs.reversed() {

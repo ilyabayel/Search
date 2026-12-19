@@ -534,7 +534,7 @@ final class PageTranslator {
     nonisolated static func mark(_ index: Int) -> String {
         "[\(index)]"
     }
-    private nonisolated static let marks = try! NSRegularExpression(pattern: #"\[\d+\]"#)
+    private nonisolated static let marks = NSRegularExpression.required(pattern: #"\[\d+\]"#)
 
     nonisolated static func letters(_ text: String) -> Bool {
         text.unicodeScalars.contains { CharacterSet.letters.contains($0) }
@@ -695,19 +695,20 @@ final class PageTranslator {
             lease.close()
             throw CancellationError()
         }
+        guard let session = lease.session else {
+            lease.close()
+            throw CancellationError()
+        }
         leases.append(lease)
-        let session: TranslationSession = lease.session
         return { strings in try await PageTranslator.translate(strings, with: session) }
     }
 
     @available(macOS 15, *)
     private static func translate(_ strings: [String], with session: TranslationSession) async throws -> [String] {
-        let requests = strings.enumerated().map {
-            TranslationSession.Request(
-                sourceText: $0.element,
-                clientIdentifier: String($0.offset)
-            )
-        }
+        let requests = strings.enumerated().map { TranslationSession.Request(
+            sourceText: $0.element,
+            clientIdentifier: String($0.offset)
+        ) }
         var out = strings
         for response in try await session.translations(from: requests) {
             if let index = response.clientIdentifier.flatMap(Int.init),
@@ -1002,7 +1003,7 @@ private protocol Closable: AnyObject { func close() }
 @available(macOS 15, *)
 @MainActor
 private final class SessionLease: Closable {
-    private(set) var session: TranslationSession!
+    private(set) var session: TranslationSession?
     private var host: NSView?
     private var hold: CheckedContinuation<Void, Never>?
     private var closed = false

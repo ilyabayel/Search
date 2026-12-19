@@ -28,12 +28,14 @@ enum Trim {
 
     /// Started once, at launch: the background is one moment to look.
     static func start() {
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification,
-            object: nil,
-            queue: nil
-        ) { _ in look() }
+        _ = observer
     }
+
+    private static let observer = NotificationCenter.default.addObserver(
+        forName: NSApplication.didResignActiveNotification,
+        object: nil,
+        queue: nil
+    ) { _ in look() }
 
     /// An extension's rules were just built; what building them took can go.
     /// A moment later, for the last of the work WebKit does after answering.

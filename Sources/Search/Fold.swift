@@ -646,7 +646,7 @@ enum OpenMenus {
     /// Menus tracking now. A submenu begins and ends within its menu's
     /// tracking, hence a count rather than a flag.
     private static var open = 0
-    private static var watching = false
+    private static var observers: [NSObjectProtocol] = []
 
     static var isOpen: Bool {
         open > 0
@@ -654,22 +654,26 @@ enum OpenMenus {
 
     /// Hears every menu begin and end, once, the first time a column asks.
     static func watch() {
-        guard !watching else {
+        guard observers.isEmpty else {
             return
         }
-        watching = true
         let centre = NotificationCenter.default
-        centre.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in
-            MainActor.assumeIsolated { open += 1 }
-        }
-        centre.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { _ in
+        observers
+            .append(centre.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated { open += 1 }
+            })
+        observers.append(centre.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { _ in
             MainActor.assumeIsolated { open = max(0, open - 1) }
-        }
+        })
         // A menu is let go as the app goes behind, and one that doesn't say
         // so would keep the column out for good.
-        centre.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in
+        observers.append(centre.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: nil
+        ) { _ in
             MainActor.assumeIsolated { open = 0 }
-        }
+        })
     }
 }
 
@@ -1009,8 +1013,7 @@ struct Fold: View {
         // (LightsRide): placed here as well, they stood at the slide's end
         // for its first frame.
         .onChange(of: lightsOff ? nil : lightsInset) {
-            _, _ in
-            if !ridesLights {
+            _, _ in if !ridesLights {
                 hideLights()
             }
         }
@@ -1691,8 +1694,7 @@ private struct LightsRide: ViewModifier, Animatable {
 
     var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
         get { AnimatablePair(offset, inset.animatableData) }
-        set {
-            offset = newValue.first
+        set { offset = newValue.first
             inset.animatableData = newValue.second
         }
     }

@@ -119,13 +119,11 @@ enum Web {
         // proxy is put on it here too, or a private tab alone would go direct.
         if shy {
             let own = config.websiteDataStore
-            MainActor.assumeIsolated {
-                BrowserProxy.shared.attach(
-                    own,
-                    profile: Spaces.profile(of: space ?? Spaces.current),
-                    private: true
-                )
-            }
+            MainActor.assumeIsolated { BrowserProxy.shared.attach(
+                own,
+                profile: Spaces.profile(of: space ?? Spaces.current),
+                private: true
+            ) }
         }
         // Web notifications go through the store (see Notifications.swift);
         // a private tab's is left without, and a page there is refused.
@@ -562,8 +560,10 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             built?.uiDelegate = uiDelegate(delegate)
         }
     }
-    /// An extension's page answers WebKit's question about recording the
-    /// screen itself (see ExtensionCapture); held here, as WebKit doesn't.
+    // An extension's page answers WebKit's question about recording the
+    // screen itself (see ExtensionCapture); held here, as WebKit doesn't.
+    // WebKit holds its delegate weakly.
+    // swiftlint:disable:next weak_delegate
     private var pageDelegate: NSObject?
 
     private func uiDelegate(_ delegate: (WKNavigationDelegate & WKUIDelegate)?) -> WKUIDelegate? {
@@ -2099,23 +2099,20 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         web.onWheelZoom = { [weak self] factor in self?.magnify(by: factor) }
         web.onMenuClosed = { [weak self] in self?.popupGesture.menuClosed() }
         web.onKeys = {
-            [weak self] in
-            if let self {
+            [weak self] in if let self {
                 self.onKeys?(self)
             }
         }
         web.searchName = { [weak self] in self?.searchName?() }
         web.bookmarked = { [weak self] in self.flatMap { $0.isKept?($0) } ?? false }
         web.onBookmark = {
-            [weak self] in
-            if let self {
+            [weak self] in if let self {
                 self.onBookmark?(self)
             }
         }
         web.groundTitle = { [weak self] in self.flatMap { $0.groundTitle?($0) } }
         web.onGround = {
-            [weak self] in
-            if let self {
+            [weak self] in if let self {
                 self.onGround?(self)
             }
         }
@@ -2904,9 +2901,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // The same frame, told by its origin and address (a message brings a
         // new WKFrameInfo each time).
         let same: (WKFrameInfo)
-            -> Bool = {
-                $0.securityOrigin.host == origin.host && $0.securityOrigin.port == origin.port
-                    && $0.securityOrigin.protocol == origin.protocol && $0.request.url == frame.request.url
+            -> Bool = { $0.securityOrigin.host == origin.host && $0.securityOrigin.port == origin.port
+                && $0.securityOrigin.protocol == origin.protocol && $0.request.url == frame.request.url
             }
         cardFrames = Array((cardFrames.filter { !same($0) } + [frame]).suffix(4))
         let box = body["box"] as? Int ?? 0
@@ -4820,6 +4816,9 @@ final class AudioWatch: NSObject {
         self.web = nil
     }
 
+    // Observes dynamic Objective-C key paths.
+
+    // swiftlint:disable:next block_based_kvo
     override func observeValue(
         forKeyPath path: String?,
         of object: Any?,
@@ -5049,7 +5048,7 @@ final class PageView: WKWebView, NSTextContent {
     func handleMessageCodeEscape(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown,
               event.keyCode == 53,
-              event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]),
               event.window === window,
               hasCodeFocus else {
             return false
@@ -5725,12 +5724,10 @@ final class PageView: WKWebView, NSTextContent {
     /// it's gone, and pages clear their selection as before.
     private static let keepSelection: (@convention(c) (UnsafeRawPointer, Bool) -> Void)? = {
         let webkit = dlopen("/System/Library/Frameworks/WebKit.framework/WebKit", RTLD_NOW)
-        return dlsym(webkit, "WKPageSetMaintainsInactiveSelection").map {
-            unsafeBitCast(
-                $0,
-                to: (@convention(c) (UnsafeRawPointer, Bool) -> Void).self
-            )
-        }
+        return dlsym(webkit, "WKPageSetMaintainsInactiveSelection").map { unsafeBitCast(
+            $0,
+            to: (@convention(c) (UnsafeRawPointer, Bool) -> Void).self
+        ) }
     }()
 
     static func pageRef(of web: WKWebView) -> UnsafeRawPointer? {

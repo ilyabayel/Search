@@ -266,8 +266,24 @@ enum Store {
                 hash = (hash ^ UInt32(byte)) &* 16_777_619
             }
         }
-        let text = String(format: "5E4C%04X-%04X-4000-8000-%012X", hash >> 16, hash & 0xFFFF, kind)
-        return UUID(uuidString: text)!
+        return UUID(uuid: (
+            0x5E,
+            0x4C,
+            UInt8(truncatingIfNeeded: hash >> 24),
+            UInt8(truncatingIfNeeded: hash >> 16),
+            UInt8(truncatingIfNeeded: hash >> 8),
+            UInt8(truncatingIfNeeded: hash),
+            0x40,
+            0,
+            0x80,
+            0,
+            0,
+            0,
+            UInt8(truncatingIfNeeded: kind >> 24),
+            UInt8(truncatingIfNeeded: kind >> 16),
+            UInt8(truncatingIfNeeded: kind >> 8),
+            UInt8(truncatingIfNeeded: kind)
+        ))
     }
 
     /// The app was called Office Browser until September 2026. Everything it

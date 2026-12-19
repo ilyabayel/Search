@@ -258,7 +258,10 @@ struct KeyCombo: Codable, Hashable {
         guard key.count == 1, ("1"..."9").contains(key), !option, !shift else {
             return false
         }
-        return self == KeyCombo.tabNumber(Int(key)!)
+        guard let number = Int(key) else {
+            return false
+        }
+        return self == KeyCombo.tabNumber(number)
     }
 
     /// Keys an extension never has, wherever Search's own commands are:
@@ -383,8 +386,7 @@ struct Command: Identifiable {
         // Every tab group of the space at once, as Arc's folders (⌥⌘[ and ⌥⌘],
         // beside ⌘[ and ⌘], which go back and forward).
         Command("view.foldGroups", "Fold All Groups", .view, KeyCombo("[", option: true)) { $0.foldAllGroups(true) },
-        Command("view.unfoldGroups", "Unfold All Groups", .view, KeyCombo("]", option: true)) {
-            $0.foldAllGroups(false)
+        Command("view.unfoldGroups", "Unfold All Groups", .view, KeyCombo("]", option: true)) { $0.foldAllGroups(false)
         },
         Command("view.reload", "Reload Page", .view, KeyCombo("r")) { $0.reload() },
         Command("view.reloadOrigin", "Reload Page From Origin", .view, KeyCombo("r", option: true)) {
@@ -399,8 +401,7 @@ struct Command: Identifiable {
         Command("view.alwaysOnTop", "Keep Window on Top", .view, nil) { $0.toggleAlwaysOnTop() },
         Command("view.sitePanel", "Show Side Panel", .view, nil) { $0.toggleSitePanel() },
         Command("view.dusk", "Darken This Site", .view, KeyCombo("d", shift: true)) { $0.toggleDusk() },
-        Command("view.duskPause", "Pause Darkening", .view, KeyCombo("d", shift: true, option: true)) {
-            $0.pauseDusk()
+        Command("view.duskPause", "Pause Darkening", .view, KeyCombo("d", shift: true, option: true)) { $0.pauseDusk()
         },
         Command("view.summarize", "Summarize Page", .view, nil) { $0.summarizePage() },
         Command("view.ask", "Ask About This Page…", .view, nil) { $0.askAboutPage() },
@@ -667,8 +668,7 @@ final class ShortcutStore: ObservableObject {
                 return nil
             }
             if manifest
-                .contains(where: {
-                    $0.key != id && ($0.value.key == control || ($0.value.key == combo && $0.key < id))
+                .contains(where: { $0.key != id && ($0.value.key == control || ($0.value.key == combo && $0.key < id))
                 }) {
                 return nil
             }
@@ -720,7 +720,7 @@ final class ShortcutStore: ObservableObject {
     }
 
     /// A key as menus write it: its modifiers, then the key (see KeyCombo.display).
-    private static let keyWords = try! NSRegularExpression(pattern: "[⌃⌥⇧⌘]+(?:Space|[^\\s⌃⌥⇧⌘])")
+    private static let keyWords = NSRegularExpression.required(pattern: "[⌃⌥⇧⌘]+(?:Space|[^\\s⌃⌥⇧⌘])")
 
     /// A press of the recent-tabs switcher's key, and whether it walks back:
     /// its key as set, or the same with ⇧ added. Nil for any other key.

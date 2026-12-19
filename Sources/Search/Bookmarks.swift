@@ -455,10 +455,9 @@ final class Bookmarks {
             if nodes[i].id == id {
                 return nodes.remove(at: i)
             }
-            guard nodes[i].children != nil else {
+            guard var kids = nodes[i].children else {
                 continue
             }
-            var kids = nodes[i].children!
             if let found = detach(id, from: &kids) {
                 nodes[i].children = kids
                 return found
@@ -2560,11 +2559,11 @@ final class BookmarkMenu: NSObject, NSMenuDelegate {
             inner?.menu?(menu, willHighlight: item)
         }
 
-        override func responds(to selector: Selector!) -> Bool {
+        override func responds(to selector: Selector?) -> Bool {
             super.responds(to: selector) || (inner?.responds(to: selector) ?? false)
         }
 
-        override func forwardingTarget(for selector: Selector!) -> Any? {
+        override func forwardingTarget(for selector: Selector?) -> Any? {
             inner
         }
     }

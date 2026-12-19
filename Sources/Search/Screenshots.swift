@@ -106,7 +106,7 @@ final class Screenshots: ObservableObject {
                 }
                 // The folder itself moved or went: watched again from where
                 // the Mac now says screenshots go.
-                if !source.data.intersection([.rename, .delete]).isEmpty {
+                if !source.data.isDisjoint(with: [.rename, .delete]) {
                     self.watch(true)
                     return
                 }

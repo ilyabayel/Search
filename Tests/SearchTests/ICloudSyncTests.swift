@@ -442,8 +442,8 @@ final class ICloudSyncTests: XCTestCase {
 
         let settings = try JSONDecoder().decode(SharedSettings.self, from: get("settings"))
         XCTAssertEqual(settings, SharedSettings(engine: "duckduckgo", custom: "", suggest: "", look: "system"))
-        XCTAssertNotNil(Engine(rawValue: settings.engine!))
-        XCTAssertNotNil(Look(rawValue: settings.look!))
+        XCTAssertNotNil(Engine(rawValue: (try XCTUnwrap(settings.engine))))
+        XCTAssertNotNil(Look(rawValue: (try XCTUnwrap(settings.look))))
     }
 
     /// SYNC.md's engine and look values are exactly the Mac's.
@@ -462,7 +462,7 @@ final class ICloudSyncTests: XCTestCase {
     /// be mistaken for someone else's.
     func testKnownFieldsAreTheTypesOwn() throws {
         func keys<T: Encodable>(_ value: T) throws -> Set<String> {
-            let object = try JSONSerialization.jsonObject(with: ICloudMerge.encode(value)!)
+            let object = try JSONSerialization.jsonObject(with: (try XCTUnwrap(ICloudMerge.encode(value))))
             return Set(((object as? [String: Any]) ?? [:]).keys)
         }
         let pin = PinDef(
@@ -515,14 +515,16 @@ final class ICloudSyncTests: XCTestCase {
         sync.publish()
         XCTAssertEqual(engine.saved, [], "read and unchanged: nothing goes up, unknown field and all")
         // The Mac renames it: its own field changes, the other rides along.
-        mac.pinList[first]![0].name = "Alpha"
+        _ = try XCTUnwrap(mac.pinList[first])
+        mac.pinList[first]?[0].name = "Alpha"
         sync.publish()
         XCTAssertEqual(engine.saved, ["pins.\(first.uuidString)"])
         let sent = try XCTUnwrap(object(sync.outgoing("pins.\(first.uuidString)")?.data) as? [[String: Any]])
         XCTAssertEqual(sent.first?["name"] as? String, "Alpha")
         XCTAssertEqual((sent.first?["glow"] as? [String: Any])?["hue"] as? Int, 3)
         // A field the Mac owns, cleared here, is cleared there.
-        mac.pinList[first]![0].name = nil
+        _ = try XCTUnwrap(mac.pinList[first])
+        mac.pinList[first]?[0].name = nil
         sync.publish()
         let again = try XCTUnwrap(object(sync.outgoing("pins.\(first.uuidString)")?.data) as? [[String: Any]])
         XCTAssertNil(again.first?["name"])
@@ -533,7 +535,8 @@ final class ICloudSyncTests: XCTestCase {
         let folder = UUID(), site = UUID(), space = UUID()
         let marks = #"[{"id":"\#(folder.uuidString)","title":"F","colour":"red","children":[{"id":"\#(site.uuidString)","title":"S","url":"https://s.example/","tags":["x"]}]}]"#
         var tree = try JSONDecoder().decode([Bookmark].self, from: Data(marks.utf8))
-        tree[0].children![0].title = "Site"
+        _ = try XCTUnwrap(tree[0].children)
+        tree[0].children?[0].title = "Site"
         let outMarks = try XCTUnwrap(object(ICloudMerge.outgoing(
             tree,
             over: ICloudMerge.canonical(Data(marks.utf8)),
@@ -820,7 +823,7 @@ final class ICloudSyncTests: XCTestCase {
 
     // MARK: - after joining
 
-    func testLatestWinsRecordByRecord() async {
+    func testLatestWinsRecordByRecord() async throws {
         let mac = FakeMac(), engine = FakeEngine()
         let sync = await joined(mac, engine)
         engine.saved = []
@@ -828,7 +831,7 @@ final class ICloudSyncTests: XCTestCase {
         sync.publish()
         XCTAssertEqual(engine.saved, ["bookmarks"])
         engine.saved = []
-        let ourAt = sync.ledger.at["bookmarks"]!
+        let ourAt = (try XCTUnwrap(sync.ledger.at["bookmarks"]))
 
         // Older than ours: ignored, and ours goes up again.
         sync.arrived(
@@ -983,7 +986,7 @@ final class ICloudSyncTests: XCTestCase {
     }
 
     /// A server version the Mac lost a conflict to, empty: refused the same.
-    func testAnEmptyPinsListThatWinsAConflictIsStillRefused() async {
+    func testAnEmptyPinsListThatWinsAConflictIsStillRefused() async throws {
         let mac = FakeMac(), engine = FakeEngine()
         mac.pinList[first] = [pin("m", "https://mail.example/")]
         let sync = await joined(mac, engine)
@@ -991,11 +994,11 @@ final class ICloudSyncTests: XCTestCase {
         mac.pinList[first]?.append(pin("n", "https://notes.example/"))
         sync.publish()
         engine.saved = []
-        let serverAt = sync.ledger.at[key]!.addingTimeInterval(5)
+        let serverAt = (try XCTUnwrap(sync.ledger.at[key])).addingTimeInterval(5)
         sync.conflict(key, serverData: Data("[]".utf8), serverAt: serverAt, fields: nil)
         XCTAssertEqual(mac.pins(first).map(\.letter), ["m", "n"])
         XCTAssertEqual(engine.saved, [key])
-        XCTAssertGreaterThan(sync.ledger.at[key]!, serverAt)
+        XCTAssertGreaterThan((try XCTUnwrap(sync.ledger.at[key])), serverAt)
     }
 
     /// Unpinning some still carries; only an empty list is refused.
@@ -1358,13 +1361,13 @@ final class ICloudSyncTests: XCTestCase {
         )
     }
 
-    func testAConflictKeepsTheNewer() async {
+    func testAConflictKeepsTheNewer() async throws {
         let mac = FakeMac(), engine = FakeEngine()
         let sync = await joined(mac, engine)
         mac.shared.look = "light"
         sync.publish()
         engine.saved = []
-        let ours = sync.ledger.at["settings"]!
+        let ours = (try XCTUnwrap(sync.ledger.at["settings"]))
         sync.conflict(
             "settings",
             serverData: json(SharedSettings(engine: nil, custom: nil, look: "dark")),
@@ -1561,7 +1564,7 @@ final class ICloudSyncTests: XCTestCase {
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: other) }
         let sb = make(b, eb, defaults: UserDefaults(suiteName: other))
         sb.turnOn()
-        for key in Array(NSOrderedSet(array: ea.saved)) as! [String] {
+        for key in NSOrderedSet(array: ea.saved).array.compactMap { $0 as? String } {
             if let out = sa.outgoing(key) {
                 eb.cloud.append((key, out.data, out.at))
             }
@@ -1832,7 +1835,7 @@ final class ICloudSyncTests: XCTestCase {
         only: String? = nil,
         at: Date = Date()
     ) async throws {
-        let keys = Array(NSOrderedSet(array: sent.saved)) as! [String]
+        let keys = NSOrderedSet(array: sent.saved).array.compactMap { $0 as? String }
         var held: [String] = []
         for key in keys {
             if let only, !key.hasPrefix(only) {
@@ -1875,11 +1878,11 @@ final class ICloudSyncTests: XCTestCase {
         a.pinList[first] = [row("w", in: work), row("l", in: nil)]
         let sa = await joined(a, ea)
         // The other Mac's own settings.
-        let other = "\(suite!)-b"
+        let other = "\((try XCTUnwrap(suite)))-b"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: other) }
         let sb = make(b, eb, defaults: UserDefaults(suiteName: other))
         sb.turnOn()
-        for key in Array(NSOrderedSet(array: ea.saved)) as! [String] {
+        for key in NSOrderedSet(array: ea.saved).array.compactMap { $0 as? String } {
             if let out = sa.outgoing(key) {
                 eb.cloud.append((key, out.data, out.at))
             }
@@ -1904,9 +1907,11 @@ final class ICloudSyncTests: XCTestCase {
 
     func testFolderColorAndNoneFollowWithoutChangingTheOtherMacsFold() async throws {
         let m = try await twoMacs()
-        m.b.folderList[first]![0].collapsed = true
+        _ = try XCTUnwrap(m.b.folderList[first])
+        m.b.folderList[first]?[0].collapsed = true
         for color in [2, 5, nil] {
-            m.a.folderList[first]![0].color = color
+            _ = try XCTUnwrap(m.a.folderList[first])
+            m.a.folderList[first]?[0].color = color
             m.sa.publish()
             XCTAssertEqual(m.ea.saved, [ICloudMerge.foldersKey(first)])
             try await relay(m.sa, m.ea, to: m.eb)
@@ -1919,31 +1924,40 @@ final class ICloudSyncTests: XCTestCase {
     func testRenamedNestedAndDeletedFoldersFollow() async throws {
         let m = try await twoMacs()
         // Renamed on A.
-        m.a.folderList[first]![0].name = "Office"
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?[0].name = "Office"
         m.sa.publish()
         XCTAssertEqual(m.ea.saved, [ICloudMerge.foldersKey(first)], "a rename is the folders record alone")
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertEqual(names(m.b), ["Office"])
         // A folder made inside it, a pin moved into that, on A.
         let inner = UUID()
-        m.a.folderList[first]!.append(PinFolder(id: inner, name: "Docs", parent: m.work))
-        m.a.pinList[first]![1].folder = inner
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?.append(PinFolder(id: inner, name: "Docs", parent: m.work))
+        _ = try XCTUnwrap(m.a.pinList[first])
+        m.a.pinList[first]?[1].folder = inner
         m.sa.publish()
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertEqual(m.b.pinFolders(first).first { $0.id == inner }?.parent, m.work, "nested as on A")
         XCTAssertEqual(folderOf(m.b, "l"), "Docs", "a pin moved into a folder")
         // Docs taken out to the top.
-        m.a.folderList[first]![1].parent = nil
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?[1].parent = nil
         m.sa.publish()
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertNil(m.b.pinFolders(first).first { $0.id == inner }?.parent)
         // A pin moved out of its folder.
-        m.a.pinList[first]![0].folder = nil
+        _ = try XCTUnwrap(m.a.pinList[first])
+        m.a.pinList[first]?[0].folder = nil
         m.sa.publish()
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertNil(folderOf(m.b, "w"), "a pin moved out of a folder")
         // Docs deleted on A: what it held goes up to the top, as Delete Folder does.
-        let gone = PinTree.removing(inner, folders: m.a.folderList[first]!, pins: m.a.pinList[first]!)
+        let gone = PinTree.removing(
+            inner,
+            folders: (try XCTUnwrap(m.a.folderList[first])),
+            pins: (try XCTUnwrap(m.a.pinList[first]))
+        )
         m.a.folderList[first] = gone.folders
         m.a.pinList[first] = gone.pins
         m.sa.publish()
@@ -1960,7 +1974,8 @@ final class ICloudSyncTests: XCTestCase {
         try await relay(m.sb, m.eb, to: m.ea)
         XCTAssertEqual(names(m.a), ["Office"])
         // And B's own change goes the other way.
-        m.b.folderList[first]!.append(PinFolder(id: UUID(), name: "From B"))
+        _ = try XCTUnwrap(m.b.folderList[first])
+        m.b.folderList[first]?.append(PinFolder(id: UUID(), name: "From B"))
         m.sb.publish()
         // Later than the put-back's stamp, which may be a millisecond ahead.
         try await relay(m.sb, m.eb, to: m.ea, at: Date().addingTimeInterval(1))
@@ -1988,12 +2003,12 @@ final class ICloudSyncTests: XCTestCase {
         mini.pinList[first] = [pin("I", "https://instagram.example/")] + pins
         let sm = await joined(mini, em)
         let book = FakeMac(), eb = FakeEngine()
-        for key in Array(NSOrderedSet(array: em.saved)) as! [String] {
+        for key in NSOrderedSet(array: em.saved).array.compactMap { $0 as? String } {
             if let out = sm.outgoing(key) {
                 eb.cloud.append((key, out.data, out.at))
             }
         }
-        let other = "\(suite!)-book"
+        let other = "\((try XCTUnwrap(suite)))-book"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: other) }
         let sb = make(book, eb, defaults: UserDefaults(suiteName: other))
         sb.turnOn()
@@ -2056,7 +2071,8 @@ final class ICloudSyncTests: XCTestCase {
     func testSeveralFoldersGoneAtOnceAreKeptButOneDeletedStillCarries() async throws {
         let m = try await twoMacs()
         let more = [PinFolder(id: UUID(), name: "Two"), PinFolder(id: UUID(), name: "Three")]
-        m.a.folderList[first]! += more
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?.append(contentsOf: more)
         m.sa.publish()
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertEqual(names(m.b), ["Work", "Two", "Three"])
@@ -2068,7 +2084,8 @@ final class ICloudSyncTests: XCTestCase {
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertEqual(names(m.b), ["Work", "Two", "Three"], "and B has them back")
         // One deleted on B: carried.
-        m.b.folderList[first]!.removeAll { $0.name == "Two" }
+        _ = try XCTUnwrap(m.b.folderList[first])
+        m.b.folderList[first]?.removeAll { $0.name == "Two" }
         m.sb.publish()
         try await relay(m.sb, m.eb, to: m.ea, at: Date().addingTimeInterval(1))
         XCTAssertEqual(names(m.a), ["Work", "Three"])
@@ -2112,8 +2129,10 @@ final class ICloudSyncTests: XCTestCase {
     func testPinsThatComeBeforeTheirFolderWaitForIt() async throws {
         let m = try await twoMacs()
         let later = UUID()
-        m.a.folderList[first]!.append(PinFolder(id: later, name: "Later"))
-        m.a.pinList[first]!.append(row("x", in: later))
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?.append(PinFolder(id: later, name: "Later"))
+        _ = try XCTUnwrap(m.a.pinList[first])
+        m.a.pinList[first]?.append(row("x", in: later))
         m.sa.publish()
         // The pins first, the folder held back.
         try await relay(m.sa, m.ea, to: m.eb, only: "pins.")
@@ -2121,7 +2140,8 @@ final class ICloudSyncTests: XCTestCase {
         XCTAssertEqual(m.b.pins(first).last?.folder, later, "and keeps its folder's id")
         XCTAssertEqual(folderOf(m.b, "x"), "unknown", "a folder not here yet: drawn at the top")
         // B writes its pins meanwhile: the folder's id goes with them.
-        m.b.pinList[first]![0].name = "Renamed on B"
+        _ = try XCTUnwrap(m.b.pinList[first])
+        m.b.pinList[first]?[0].name = "Renamed on B"
         m.sb.publish()
         let up = try XCTUnwrap(object(m.sb.outgoing("pins.\(first.uuidString)")?.data) as? [[String: Any]])
         XCTAssertEqual(up.last?["folder"] as? String, later.uuidString, "never stripped for a folder B doesn't have")
@@ -2134,11 +2154,14 @@ final class ICloudSyncTests: XCTestCase {
 
     func testFoldingStaysOnEachMac() async throws {
         let m = try await twoMacs()
-        m.a.folderList[first]![0].collapsed = true
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?[0].collapsed = true
         m.sa.publish()
         XCTAssertEqual(m.ea.saved, [], "folding a folder sends nothing")
-        m.b.folderList[first]![0].collapsed = true
-        m.a.folderList[first]![0].name = "Renamed"
+        _ = try XCTUnwrap(m.b.folderList[first])
+        m.b.folderList[first]?[0].collapsed = true
+        _ = try XCTUnwrap(m.a.folderList[first])
+        m.a.folderList[first]?[0].name = "Renamed"
         m.sa.publish()
         try await relay(m.sa, m.ea, to: m.eb)
         XCTAssertEqual(m.b.pinFolders(first).first?.name, "Renamed")
@@ -2418,7 +2441,7 @@ final class ICloudSyncTests: XCTestCase {
         again.turnOff()
     }
 
-    func testICloudStartsBesideTheFolderSync() {
+    func testICloudStartsBesideTheFolderSync() throws {
         // Both on make this Mac a bridge: nothing about the
         // folder sync keeps iCloud from starting or turning on.
         defaults.set(true, forKey: ICloudSync.onKey)
@@ -2426,7 +2449,11 @@ final class ICloudSyncTests: XCTestCase {
         sync.start()
         XCTAssertNotNil(sync.engine, "started")
         XCTAssertEqual(sync.summary(otherwise: "off"), "Checking iCloud…")
-        let fresh = make(FakeMac(), FakeEngine(), defaults: UserDefaults(suiteName: "bridge-\(UUID().uuidString)")!)
+        let fresh = make(
+            FakeMac(),
+            FakeEngine(),
+            defaults: (try XCTUnwrap(UserDefaults(suiteName: "bridge-\(UUID().uuidString)")))
+        )
         fresh.turnOn()
         XCTAssertTrue(fresh.on)
         XCTAssertNotNil(fresh.engine)
@@ -2525,7 +2552,7 @@ final class ICloudSyncTests: XCTestCase {
         // No echo here either.
         engine.saved = []
         sync.publish()
-        XCTAssertTrue(engine.saved.filter { ICloudMerge.bookmarksPart($0) != nil }.isEmpty)
+        XCTAssertTrue(!engine.saved.contains { ICloudMerge.bookmarksPart($0) != nil })
     }
 
     func testBookmarksThatShrinkDeleteTheirLaterParts() async throws {
@@ -2560,8 +2587,7 @@ final class ICloudSyncTests: XCTestCase {
         engine.saved = []
         var posted = 0
         let token = NotificationCenter.default.addObserver(forName: Bookmarks.saved, object: store, queue: nil) { _ in
-            MainActor.assumeIsolated {
-                posted += 1
+            MainActor.assumeIsolated { posted += 1
                 mac.marks = store.roots
             }
         }

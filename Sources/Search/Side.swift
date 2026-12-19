@@ -1168,8 +1168,7 @@ struct SideBar: View {
                                     }
                                     // How far it is scrolled, for its rows
                                     // in the map to be drawn the same (mapPage).
-                                    .onGeometryChange(for: CGFloat.self) {
-                                        -$0.frame(in: .named("scroll")).minY
+                                    .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .named("scroll")).minY
                                     } action: {
                                         browser.columnScrolled = (browser.spaceID, $0)
                                     }
@@ -1390,12 +1389,10 @@ struct SideBar: View {
                                 pill: pill,
                                 width: cells[index].width,
                                 height: cells[index].height,
-                                pair: pair.map { pair in
-                                    (
-                                        pair,
-                                        pair.tabs.compactMap { id in row.tabs.first { $0.id == id } }
-                                    )
-                                }
+                                pair: pair.map { pair in (
+                                    pair,
+                                    pair.tabs.compactMap { id in row.tabs.first { $0.id == id } }
+                                ) }
                             )
                             if let held, index < max(held.before, held.after) {
                                 square.modifier(SwipeHold(
@@ -2021,47 +2018,45 @@ struct SideBar: View {
         // has just been moved to a new cell would otherwise report the drag
         // from where it now is, the target would jump back, and the square
         // would shuttle between two cells for as long as the finger stayed.
-        return VStack(spacing: 0) {
-            PinGrid(cells: placed) {
-                ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                    PinSquare(
-                        browser: browser,
-                        prefs: prefs,
-                        tab: tab,
-                        live: tab.id == browser.activeID || browser.split(for: tab)?
-                            .contains(browser.activeID ?? UUID()) == true,
-                        pill: pill,
-                        width: cells[index].width,
-                        height: cells[index].height,
-                        // In the opened pill, while no square is being carried
-                        // (its name is gone then, ground and all).
-                        titled: titled && ghostSquare == nil && prefs.openedIconPills
-                    )
-                    // The hand's travel is the square's own, as a row's is
-                    // (Carried): a move redraws the one square being carried,
-                    // not the column (idea 31).
-                    .modifier(
-                        PinCarried(
-                            index: index,
-                            cells: cells,
-                            cross: { cross(tab, $0, from: .pins) },
-                            land: { land(tab, $0) }
-                        ) { slot in
-                            // The grid's places are the squares', and a split pinned
-                            // whole is one of them.
-                            guard tabs.indices.contains(slot),
-                                  let index = browser.tabs.firstIndex(where: { $0.id == tabs[slot].id }) else {
-                                return
-                            }
-                            browser.move(tab, to: index)
+        return VStack(spacing: 0) { PinGrid(cells: placed) {
+            ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                PinSquare(
+                    browser: browser,
+                    prefs: prefs,
+                    tab: tab,
+                    live: tab.id == browser.activeID || browser.split(for: tab)?
+                        .contains(browser.activeID ?? UUID()) == true,
+                    pill: pill,
+                    width: cells[index].width,
+                    height: cells[index].height,
+                    // In the opened pill, while no square is being carried
+                    // (its name is gone then, ground and all).
+                    titled: titled && ghostSquare == nil && prefs.openedIconPills
+                )
+                // The hand's travel is the square's own, as a row's is
+                // (Carried): a move redraws the one square being carried,
+                // not the column (idea 31).
+                .modifier(
+                    PinCarried(
+                        index: index,
+                        cells: cells,
+                        cross: { cross(tab, $0, from: .pins) },
+                        land: { land(tab, $0) }
+                    ) { slot in
+                        // The grid's places are the squares', and a split pinned
+                        // whole is one of them.
+                        guard tabs.indices.contains(slot),
+                              let index = browser.tabs.firstIndex(where: { $0.id == tabs[slot].id }) else {
+                            return
                         }
-                    )
-                }
-                if let ghost, let tab = crossingTab {
-                    PinGhost(tab: tab, width: all[ghost].width, height: all[ghost].height)
-                }
+                        browser.move(tab, to: index)
+                    }
+                )
             }
-        }
+            if let ghost, let tab = crossingTab {
+                PinGhost(tab: tab, width: all[ghost].width, height: all[ghost].height)
+            }
+        } }
         .overlay(alignment: .topLeading) {
             // Opened from icons, a square's name in the room beside it: the
             // cells, and so the squares, stay where the icons leave them. The
@@ -2377,31 +2372,29 @@ struct SideBar: View {
         let all = listedCells(pins.count + (ghost == nil ? 0 : 1))
         let cells = ghost.map { open in all.indices.filter { $0 != open }.map { all[$0] } } ?? all
         let placed = cells + (ghost.map { [all[$0]] } ?? [])
-        return VStack(spacing: 0) {
-            PinGrid(cells: placed) {
-                ForEach(Array(pins.enumerated()), id: \.element.id) { index, tab in
-                    PinSquare(
-                        browser: browser,
-                        prefs: prefs,
-                        tab: tab,
-                        live: tab.id == browser.activeID || browser.split(for: tab)?
-                            .contains(browser.activeID ?? UUID()) == true,
-                        pill: pill,
-                        width: cells[index].width,
-                        height: cells[index].height
-                    )
-                    .modifier(PinCarried(
-                        index: index,
-                        cells: cells,
-                        cross: { cross(tab, $0, from: .listed) },
-                        land: { land(tab, $0) }
-                    ) { browser.moveDisplayedTab(tab, to: $0 + squares) })
-                }
-                if let ghost, let tab = crossingTab {
-                    PinGhost(tab: tab, width: all[ghost].width, height: all[ghost].height)
-                }
+        return VStack(spacing: 0) { PinGrid(cells: placed) {
+            ForEach(Array(pins.enumerated()), id: \.element.id) { index, tab in
+                PinSquare(
+                    browser: browser,
+                    prefs: prefs,
+                    tab: tab,
+                    live: tab.id == browser.activeID || browser.split(for: tab)?
+                        .contains(browser.activeID ?? UUID()) == true,
+                    pill: pill,
+                    width: cells[index].width,
+                    height: cells[index].height
+                )
+                .modifier(PinCarried(
+                    index: index,
+                    cells: cells,
+                    cross: { cross(tab, $0, from: .listed) },
+                    land: { land(tab, $0) }
+                ) { browser.moveDisplayedTab(tab, to: $0 + squares) })
             }
-        }
+            if let ghost, let tab = crossingTab {
+                PinGhost(tab: tab, width: all[ghost].width, height: all[ghost].height)
+            }
+        } }
         .environment(\.pinBare, true)
         .coordinateSpace(name: "pins")
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named("column")) }) { [frames] in frames.listed = $0 }
@@ -2818,13 +2811,11 @@ struct SideBar: View {
                 space: "rows",
                 onDropTab: { source, point in drop(source, at: point) },
                 groupDestination: { source, point in destination(source, at: point) },
-                outside: { lifted in
-                    browser.dragOut(
-                        tab,
-                        at: TabDrag.shared.pointer(in: browser),
-                        tearing: lifted
-                    )
-                },
+                outside: { lifted in browser.dragOut(
+                    tab,
+                    at: TabDrag.shared.pointer(in: browser),
+                    tearing: lifted
+                ) },
                 browser: browser,
                 tab: tab,
                 cross: { cross(tab, $0, from: .rows) },
@@ -2987,13 +2978,11 @@ struct SideBar: View {
                         space: "rows",
                         onDropTab: { source, point in drop(source, at: point) },
                         groupDestination: { source, point in destination(source, at: point) },
-                        outside: { lifted in
-                            browser.dragOut(
-                                tab,
-                                at: TabDrag.shared.pointer(in: browser),
-                                tearing: lifted
-                            )
-                        },
+                        outside: { lifted in browser.dragOut(
+                            tab,
+                            at: TabDrag.shared.pointer(in: browser),
+                            tearing: lifted
+                        ) },
                         browser: browser,
                         tab: tab,
                         cross: { cross(tab, $0, from: .rows) },
@@ -4304,7 +4293,7 @@ private struct PinSquare: View, Equatable {
             browser.select(tab, taking: true)
         })
         .modifier(OneClick(double: false) {
-            guard !selectedOnPress, TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+            guard !selectedOnPress, TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                 return
             }
             // The pin you're on, its video full screen elsewhere: the video
@@ -4870,7 +4859,7 @@ private struct SideRow: View, Equatable {
             .modifier(Give(pressed: pressed && prefs.tabsGive))
             .contentShape(RoundedRectangle(cornerRadius: rowCorner, style: .continuous))
             .modifier(OneClick(double: false, standsAside: { CornerSpeaker.hovered.contains(tab.id) }) {
-                guard !selectedOnPress, TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+                guard !selectedOnPress, TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                     return
                 }
                 browser.clearTabSelection()
@@ -5378,8 +5367,7 @@ struct PinCarried: ViewModifier {
             .gesture(carry, including: button ? .subviews : .all)
             .highPriorityGesture(carry, including: button ? .all : .subviews)
             .onChange(of: carrying) {
-                _, now in
-                if !now {
+                _, now in if !now {
                     callOff()
                 }
             }
@@ -5466,8 +5454,7 @@ struct PinCarried: ViewModifier {
 private struct EndInset: ViewModifier, Animatable {
     var bottom: CGFloat
     var animatableData: CGFloat {
-        get { bottom }
-        set { bottom = newValue }
+        get { bottom } set { bottom = newValue }
     }
     func body(content: Content) -> some View {
         content.padding(.bottom, bottom)

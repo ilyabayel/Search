@@ -620,17 +620,15 @@ final class Favicons {
                 // A failed probe can still fall back to the requested site's favicon.ico.
                 let declared = (result?["icons"] as? [[String: String]]) ?? []
                 let candidates = Favicons.rank(declared, page: url, dark: dark)
-                Task {
-                    await self.download(
-                        candidates,
-                        site: site,
-                        page: page,
-                        dark: dark,
-                        shy: shy,
-                        store: store,
-                        live: live
-                    )
-                }
+                Task { await self.download(
+                    candidates,
+                    site: site,
+                    page: page,
+                    dark: dark,
+                    shy: shy,
+                    store: store,
+                    live: live
+                ) }
             }
         }
     }
@@ -728,17 +726,15 @@ final class Favicons {
             if !shy, Favicons.fresh(other) {
                 kept = try? Data(contentsOf: Favicons.svg(other))
             }
-            var answer = kept.map {
-                (
-                    $0,
-                    URLResponse(
-                        url: candidate,
-                        mimeType: "image/svg+xml",
-                        expectedContentLength: $0.count,
-                        textEncodingName: nil
-                    )
+            var answer = kept.map { (
+                $0,
+                URLResponse(
+                    url: candidate,
+                    mimeType: "image/svg+xml",
+                    expectedContentLength: $0.count,
+                    textEncodingName: nil
                 )
-            }
+            ) }
             asked = true
             if answer == nil {
                 answer = try? await Favicons.readIcon(candidate, session: session)
@@ -1112,8 +1108,7 @@ struct Mark: View {
                 // in the row's ink, light or dark.
                 Image(nsImage: icon)
                     .renderingMode(.template)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .resizable().scaledToFit()
                     .foregroundStyle(Palette.ink.opacity(0.75))
                     .padding(size * 0.06)
                     .frame(width: size, height: size)
@@ -1391,21 +1386,21 @@ final class SVGIcons: NSObject, WKNavigationDelegate {
         decisionHandler(action.request.url?.absoluteString == "about:blank" ? .allow : .cancel)
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         guard webView === web else {
             return
         }
         ready(true)
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         guard webView === web else {
             return
         }
         letGo()
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         guard webView === web else {
             return
         }

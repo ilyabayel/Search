@@ -87,11 +87,11 @@ final class SnapGeometryTests: XCTestCase {
         XCTAssertEqual(plan?.cropped, true)
     }
 
-    func testAPictureTooBigToHoldIsMadeSmaller() {
+    func testAPictureTooBigToHoldIsMadeSmaller() throws {
         let choice = SnapGeometry.Choice(kind: .page, document: CGSize(width: 2000, height: 20_000))
         // 2000 × 20000 × 2² = 160 M pixels, past the 64 M budget.
         let plan = SnapGeometry.plan(choice, zoom: 1, backing: 2)
-        let width = try! XCTUnwrap(plan?.width)
+        let width = try XCTUnwrap(plan?.width)
         XCTAssertLessThan(width, 2000)
         let pixels = width * (width / 2000 * 20_000) * 4
         XCTAssertLessThanOrEqual(pixels, SnapGeometry.budget)
@@ -138,10 +138,10 @@ final class SnapGeometryTests: XCTestCase {
         XCTAssertNil(SnapGeometry.Choice(["kind": "screen"]))
     }
 
-    func testTheFileIsNamedForTheTimeNotTheSite() {
+    func testTheFileIsNamedForTheTimeNotTheSite() throws {
         let date = Date(timeIntervalSince1970: 1_795_000_000)
         XCTAssertEqual(
-            SnapGeometry.fileName(date, in: TimeZone(identifier: "UTC")!),
+            SnapGeometry.fileName(date, in: (try XCTUnwrap(TimeZone(identifier: "UTC")))),
             "Capture 2026-11-18 at 11.06.40.png"
         )
     }
@@ -173,11 +173,11 @@ final class SnapGeometryTests: XCTestCase {
         XCTAssertEqual(drawn?.cropped, false)
     }
 
-    func testAWholePagePastTheCapsIsItsTopAndSmaller() {
+    func testAWholePagePastTheCapsIsItsTopAndSmaller() throws {
         let long = SnapGeometry.raster(CGSize(width: 800, height: 100_000), backing: 1)
         XCTAssertEqual(long?.size, CGSize(width: 800, height: SnapGeometry.tallest))
         XCTAssertEqual(long?.cropped, true)
-        let big = try! XCTUnwrap(SnapGeometry.raster(CGSize(width: 2000, height: 20_000), backing: 2))
+        let big = try XCTUnwrap(SnapGeometry.raster(CGSize(width: 2000, height: 20_000), backing: 2))
         XCTAssertLessThan(big.scale, 2)
         XCTAssertLessThanOrEqual(2000 * big.scale * 20_000 * big.scale, SnapGeometry.budget * 1.0001)
         XCTAssertNil(SnapGeometry.raster(.zero, backing: 2))

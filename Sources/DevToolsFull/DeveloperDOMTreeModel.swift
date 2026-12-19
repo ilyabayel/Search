@@ -24,7 +24,7 @@ final class DeveloperDOMTreeModel: ObservableObject {
         }
         /// Has children to open: not one already shown inline.
         var expandable: Bool {
-            sheet.map { $0.index == nil } ?? (node.count > 0 && inline == nil)
+            sheet.map { $0.index == nil } ?? (node.hasChildren && inline == nil)
         }
     }
 
@@ -653,7 +653,7 @@ struct DeveloperDOMPlainRow<Menu: View>: View, Equatable {
         // Wrapped, the "…</tag>" ends the text itself, after its last
         // word, as Chrome sets it; beside a wrapped block it stood
         // apart at the first line's end.
-        let shown: AttributedString = wraps && closing != nil ? line + Self.closingText(closing!) : line
+        let shown: AttributedString = wraps ? closing.map { line + Self.closingText($0) } ?? line : line
         Text(shown)
             .font(DeveloperToolsStyle.code)
             .lineLimit(wraps ? nil : 1)
@@ -745,8 +745,7 @@ struct DeveloperDOMIssueWave: View {
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(marks, id: \.self) { mark in
-                    Button(mark.title) {
-                        shown = false
+                    Button(mark.title) { shown = false
                         open(mark.group)
                     }.buttonStyle(.link)
                 }

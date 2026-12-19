@@ -11,7 +11,7 @@ final class SpaceCardTests: XCTestCase {
 
     /// ⌃1–⌃9 or the dot menu, with the card for a new space up: the card goes,
     /// and what it was asked to do with the space it would have made goes too.
-    func testGoingToAnotherSpacePutsTheNewSpaceCardAway() {
+    func testGoingToAnotherSpacePutsTheNewSpaceCardAway() throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         let browser = Browser(record: WindowRecord())
@@ -42,7 +42,7 @@ final class SpaceCardTests: XCTestCase {
 
         // A later Create makes the space and goes there, as a fresh one does.
         browser.addSpace(named: "Third")
-        let third = browser.spaces.last!
+        let third = (try XCTUnwrap(browser.spaces.last))
         XCTAssertEqual(third.name, "Third")
         XCTAssertEqual(browser.spaceID, third.id)
         XCTAssertNil(stale)

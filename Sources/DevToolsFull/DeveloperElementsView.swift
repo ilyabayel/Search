@@ -214,12 +214,10 @@ struct DeveloperDOMTreeView: View {
                     .background {
                         GeometryReader { proxy in
                             Color.clear
-                                .onAppear {
-                                    viewport = proxy.size.height
+                                .onAppear { viewport = proxy.size.height
                                     viewportWidth = proxy.size.width
                                 }
-                                .onChange(of: proxy.size) { _, size in
-                                    viewport = size.height
+                                .onChange(of: proxy.size) { _, size in viewport = size.height
                                     viewportWidth = size.width
                                 }
                         }
@@ -838,12 +836,10 @@ struct DeveloperDOMTreeView: View {
                             + Text("=\"").foregroundStyle(Color.secondary)
                             + Text(value).foregroundStyle(Color.purple)
                             + Text("\"").foregroundStyle(Color.secondary))
-                            .onEditClick(select: { clickSelect(node.id) }) {
-                                start(
-                                    .attribute(node.id, name),
-                                    "\(name)=\"\(value)\""
-                                )
-                            }
+                            .onEditClick(select: { clickSelect(node.id) }) { start(
+                                .attribute(node.id, name),
+                                "\(name)=\"\(value)\""
+                            ) }
                     }
                 }
                 if editing == .newAttribute(node.id) {
@@ -866,7 +862,7 @@ struct DeveloperDOMTreeView: View {
                             }
                     }
                     Text("</\(node.name)>").foregroundStyle(DeveloperToolsStyle.tint)
-                } else if node.count > 0, !session.expanded.contains(node.id) {
+                } else if node.hasChildren, !session.expanded.contains(node.id) {
                     // As in Chrome, a click on the ellipsis opens the node.
                     Text("…").foregroundStyle(.secondary)
                         .onTapGesture { session.expand(node) }
@@ -1213,7 +1209,7 @@ struct DeveloperDOMTreeView: View {
         if option {
             switch press.key {
             case .rightArrow:
-                if node.count > 0 {
+                if node.hasChildren {
                     session.expandRecursively(selected)
                 }
                 return .handled
@@ -1231,14 +1227,14 @@ struct DeveloperDOMTreeView: View {
         }
         switch press.key {
         case .leftArrow:
-            if session.expanded.contains(selected), node.count > 0 {
+            if session.expanded.contains(selected), node.hasChildren {
                 session.expand(node)
             } else if let parent = node.parent, parent != session.root {
                 session.selectNode(parent)
             }
             return .handled
         case .rightArrow:
-            if node.count > 0, !session.expanded.contains(selected) {
+            if node.hasChildren, !session.expanded.contains(selected) {
                 session.expand(node)
             } else if let child = node.children.first(where: { !(session.nodes[$0]?.display.isEmpty ?? true) }) {
                 session.selectNode(child)

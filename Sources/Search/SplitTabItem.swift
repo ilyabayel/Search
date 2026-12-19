@@ -280,12 +280,10 @@ private struct SplitTabHalf: View {
             .padding(.trailing, stacked ? 7 : 4)
             .frame(height: stacked ? height : Self.pillHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ground.animation(Motion.quick, value: stacked && focused).animation(
-                    Motion.quick,
-                    value: joined
-                )
-            }
+            .background { ground.animation(Motion.quick, value: stacked && focused).animation(
+                Motion.quick,
+                value: joined
+            ) }
             .frame(height: height)
             .contentShape(Rectangle())
     }
@@ -295,7 +293,7 @@ private struct SplitTabHalf: View {
             .modifier(OneClick(double: false) {
                 guard interactive,
                       !stacked || !selectedOnPress,
-                      TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+                      TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                     return
                 }
                 browser.clearTabSelection()

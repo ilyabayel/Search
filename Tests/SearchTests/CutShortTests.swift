@@ -102,7 +102,7 @@ final class CutShortTests: XCTestCase {
         let ended = expectation(description: "load ended")
         let watch = Watch(ended)
         web.navigationDelegate = watch
-        web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!))
+        web.load(URLRequest(url: (try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/")))))
         wait(for: [ended], timeout: 15)
         let failed = try XCTUnwrap(watch.failed, "the cut load should fail")
         XCTAssertFalse(failed.provisional, "a document cut short has arrived: didFail, not didFailProvisional")

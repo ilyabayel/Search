@@ -40,8 +40,8 @@ final class CardFullScreenTests: XCTestCase {
         XCTAssertFalse(browser.asCards, "Tabs across the top: never a card")
     }
 
-    func testOffByDefault() {
-        let store = UserDefaults(suiteName: "card-fullscreen-\(UUID().uuidString)")!
+    func testOffByDefault() throws {
+        let store = (try XCTUnwrap(UserDefaults(suiteName: "card-fullscreen-\(UUID().uuidString)")))
         XCTAssertFalse(store.bool(forKey: "layout.cardsFullScreen"))
         XCTAssertNotNil(SettingsIndex.items.first { $0.id == "layout.cardsFullScreen" })
     }

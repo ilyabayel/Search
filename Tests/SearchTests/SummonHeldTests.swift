@@ -46,7 +46,7 @@ final class SummonHeldTests: XCTestCase {
         browser.newsShowing = false
         for path in ["a", "b"] {
             browser.newTab()
-            try XCTUnwrap(browser.active).go(to: URL(string: "http://127.0.0.1:9/\(path)")!)
+            try XCTUnwrap(browser.active).go(to: (try XCTUnwrap(URL(string: "http://127.0.0.1:9/\(path)"))))
         }
         return browser
     }

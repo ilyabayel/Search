@@ -25,7 +25,7 @@ final class SleepShutOrderTests: XCTestCase {
             let configuration = WKWebViewConfiguration()
             configuration.websiteDataStore = .nonPersistent()
             let tab = Tab(configuration: configuration)
-            tab.setAddressOptimistically(URL(string: "https://site\(n).example/")!)
+            tab.setAddressOptimistically((try XCTUnwrap(URL(string: "https://site\(n).example/"))))
             _ = tab.web
             browser.prepare(tab)
             browser.insert(tab, at: browser.tabs.count)

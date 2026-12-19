@@ -46,8 +46,8 @@ final class TypedPasswordTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: Host(typed: typed, shown: shown))
-        host.frame = window.contentView!.bounds
-        window.contentView!.addSubview(host)
+        host.frame = (try XCTUnwrap(window.contentView)).bounds
+        (try XCTUnwrap(window.contentView)).addSubview(host)
         self.window = window
         host.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 150_000_000)
@@ -82,8 +82,8 @@ final class TypedPasswordTests: XCTestCase {
         let field = try XCTUnwrap(clear(in: host).first, "shown")
         XCTAssertEqual(Array(field.stringValue.unicodeScalars), Array(typed.password.unicodeScalars))
         XCTAssertTrue(all(NSSecureTextField.self, in: host).isEmpty)
-        XCTAssertTrue(window!.makeFirstResponder(field))
-        let editor = try XCTUnwrap(window!.firstResponder as? NSTextView)
+        XCTAssertTrue((try XCTUnwrap(window)).makeFirstResponder(field))
+        let editor = try XCTUnwrap((try XCTUnwrap(window)).firstResponder as? NSTextView)
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         editor.insertText("!", replacementRange: NSRange(location: NSNotFound, length: 0))
         try await Task.sleep(nanoseconds: 100_000_000)
@@ -113,8 +113,8 @@ final class TypedPasswordTests: XCTestCase {
             let host = try await render(typed, shown: shown)
             let field: NSTextField = shown ? try XCTUnwrap(clear(in: host).first)
                 : try XCTUnwrap(all(NSSecureTextField.self, in: host).first)
-            XCTAssertTrue(window!.makeFirstResponder(field))
-            let editor = try XCTUnwrap(window!.firstResponder as? NSTextView)
+            XCTAssertTrue((try XCTUnwrap(window)).makeFirstResponder(field))
+            let editor = try XCTUnwrap((try XCTUnwrap(window)).firstResponder as? NSTextView)
             for piece in ["M", "\u{FC}", "ller-", "e\u{308}", "\u{EF}\u{E9}"] {
                 editor.insertText(piece, replacementRange: NSRange(location: NSNotFound, length: 0))
             }
@@ -124,11 +124,11 @@ final class TypedPasswordTests: XCTestCase {
                 Array("M\u{FC}ller-e\u{308}\u{EF}\u{E9}".unicodeScalars),
                 shown ? "in clear" : "in dots"
             )
-            window!.makeFirstResponder(nil)
+            (try XCTUnwrap(window)).makeFirstResponder(nil)
         }
     }
 
-    func testAKeptPasswordIsTheSameOnlyScalarForScalar() {
+    func testAKeptPasswordIsTheSameOnlyScalarForScalar() throws {
         XCTAssertTrue(Vault.same("Mötörhëäd", "Mötörhëäd"))
         XCTAssertFalse(
             Vault.same("\u{E9}t\u{E9}", "e\u{301}te\u{301}"),
@@ -140,7 +140,7 @@ final class TypedPasswordTests: XCTestCase {
             "naïve çà ñ ß œ Ł ø €",
             "🔑 pässwörd",
         ] {
-            let data = try! XCTUnwrap(Vault.encoded(password))
+            let data = try XCTUnwrap(Vault.encoded(password))
             XCTAssertEqual(Array(data), Array(password.utf8))
             XCTAssertEqual(Vault.decoded(data).map { Array($0.unicodeScalars) }, Array(password.unicodeScalars))
         }

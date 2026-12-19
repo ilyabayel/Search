@@ -193,8 +193,8 @@ enum SelectedAddress {
                 }
             }
             if let first = s.first,
-               ["(", "[", "<", "{", "\"", "'", "\u{201C}", "\u{2018}", "\u{00AB}"].contains(first) {
-                let close = pairs[first]!
+               ["(", "[", "<", "{", "\"", "'", "\u{201C}", "\u{2018}", "\u{00AB}"].contains(first),
+               let close = pairs[first] {
                 let opens = s.filter { $0 == first }.count
                 let closes = s.filter { $0 == close }.count
                 if close == first ? opens % 2 == 1 : opens > closes {
@@ -241,7 +241,7 @@ enum SelectedAddress {
         if let range = shown.range(of: "://") {
             shown = String(shown[range.upperBound...])
         }
-        if shown.hasSuffix("/"), shown.dropLast().firstIndex(of: "/") == nil {
+        if shown.hasSuffix("/"), !shown.dropLast().contains("/") {
             shown.removeLast()
         }
         let limit = 40

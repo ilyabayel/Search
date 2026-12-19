@@ -374,7 +374,7 @@ final class GroundedMenuTests: XCTestCase {
         }
 
         let call = browser.benchOpen(try XCTUnwrap(URL(string: "about:blank")))
-        call.setAddressOptimistically(URL(string: "https://\(host)/call")!)
+        call.setAddressOptimistically((try XCTUnwrap(URL(string: "https://\(host)/call"))))
         call.arm(hiding: "")
         owner.contentView = call.web
         await withCheckedContinuation { (ready: CheckedContinuation<Void, Never>) in

@@ -291,8 +291,7 @@ final class CloseTabsBelowTests: XCTestCase {
             let method = try XCTUnwrap(class_getInstanceMethod(NSAlert.self, #selector(NSAlert.runModal)))
             let reply = imp_implementationWithBlock(cancel)
             let original = method_setImplementation(method, reply)
-            defer {
-                method_setImplementation(method, original)
+            defer { method_setImplementation(method, original)
                 imp_removeBlock(reply)
             }
 
@@ -423,7 +422,11 @@ final class CloseTabsBelowTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(number)")!, title: "Tab \(number)")
+            guard let url = URL(string: "about:blank#\(number)")
+            else {
+                return XCTFail("Could not create tab fixture URL")
+            }
+            browser.tabs.last?.restore(url: url, title: "Tab \(number)")
         }
         try body(browser, browser.tabs)
     }

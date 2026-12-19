@@ -25,7 +25,7 @@ final class ApplePasswordsRowTests: XCTestCase {
         return (watch, { seen })
     }
 
-    func testRepeatedConnectOnAHelperKilledAtLaunchKeepsTheRowStill() async {
+    func testRepeatedConnectOnAHelperKilledAtLaunchKeepsTheRowStill() async throws {
         let apple = ApplePasswords(makeLink: { KilledHelper() }, entitled: false)
         await apple.connect()
         let first = apple.trouble
@@ -37,7 +37,7 @@ final class ApplePasswordsRowTests: XCTestCase {
         }
         try? await Task.sleep(nanoseconds: 50_000_000)
         watch.cancel()
-        XCTAssertEqual(Set(seen()), [first!], "row titles seen: \(seen())")
+        XCTAssertEqual(Set(seen()), [(try XCTUnwrap(first))], "row titles seen: \(seen())")
     }
 
     func testAnEntitledCopyStoppedAtLaunchSaysSoAndIsNotRetried() async {

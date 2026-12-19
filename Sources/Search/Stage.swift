@@ -81,8 +81,7 @@ struct Page: View {
                     // it covers is not fit to be seen (a page waking up, or one
                     // landing from the floating window); off with a fade.
                     Image(nsImage: cover)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
+                        .resizable().scaledToFill()
                         // No smaller than nothing: a picture taken in a window of
                         // another shape would otherwise ask for its own size, and
                         // push the column aside until the page woke (#664).
@@ -1209,6 +1208,9 @@ final class CallWatch: NSObject {
 
     deinit { stop() }
 
+    // Observes dynamic Objective-C key paths.
+
+    // swiftlint:disable:next block_based_kvo
     override func observeValue(
         forKeyPath keyPath: String?,
         of object: Any?,
@@ -1239,7 +1241,7 @@ struct WindowSetup: NSViewRepresentable {
 
         @available(*, unavailable)
         required init?(coder: NSCoder) {
-            fatalError()
+            fatalError("init(coder:) is not supported")
         }
 
         /// Here only to learn the window, never to be clicked: set behind or

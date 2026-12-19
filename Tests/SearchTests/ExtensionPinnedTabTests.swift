@@ -48,7 +48,10 @@ final class ExtensionPinnedTabTests: XCTestCase {
             if count > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://example.com/\(count)")!, title: "Tab \(count)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "https://example.com/\(count)"))),
+                title: "Tab \(count)"
+            )
         }
         let yours = browser.tabs[0]
         browser.pin(yours)

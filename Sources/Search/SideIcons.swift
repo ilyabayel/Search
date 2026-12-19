@@ -644,7 +644,7 @@ struct IconTile: View {
         .modifier(OneClick(double: live) {
             guard interactive,
                   !selectedOnPress,
-                  TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+                  TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                 return
             }
             browser.clearTabSelection()

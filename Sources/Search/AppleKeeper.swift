@@ -149,8 +149,7 @@ final class AppleKeeper {
         waitsForSearch: TimeInterval = AppleKeeper.waitsForSearch,
         nudgeEvery: TimeInterval = ApplePasswords.keepAliveEvery,
         installed: @escaping () -> Bool = { true },
-        onEnd: @escaping () -> Void = {
-            HostPipe.stopAll(within: HostPipe.killGrace)
+        onEnd: @escaping () -> Void = { HostPipe.stopAll(within: HostPipe.killGrace)
             exit(0)
         }
     ) {
@@ -758,11 +757,14 @@ final class KeeperChannel {
         var frame = Data(bytes: &length, count: 4)
         frame.append(json)
         return frame.withUnsafeBytes { raw -> Bool in
+            guard let address = raw.baseAddress else {
+                return false
+            }
             var sent = 0
             // A peer that reads nothing for this long is taken as gone.
             var stalled = 0
             while sent < raw.count {
-                let wrote = Darwin.send(fd, raw.baseAddress! + sent, raw.count - sent, 0)
+                let wrote = Darwin.send(fd, address + sent, raw.count - sent, 0)
                 if wrote > 0 {
                     sent += wrote
                     continue

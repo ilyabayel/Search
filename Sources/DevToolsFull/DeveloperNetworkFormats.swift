@@ -223,7 +223,7 @@ enum DeveloperRequestCopy {
             }
             headers[name] = headers[name].map { $0 + ", " + header.value } ?? header.value
         }
-        var headerList: [(String, String)] = headers.keys.sorted().map { ($0, headers[$0]!) }
+        var headerList: [(String, String)] = headers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
         let hasCredentials = request.requestHeaders.contains {
             ["cookie", "authorization"].contains($0.name.lowercased())
         }

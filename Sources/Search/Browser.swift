@@ -791,8 +791,7 @@ final class Browser: NSObject, ObservableObject {
     /// window again — every row, every pin — and the menu bar with it.
     var typed: String {
         get { typing.typed }
-        set {
-            typing.typed = newValue
+        set { typing.typed = newValue
             guess()
             warmBlank()
         }
@@ -2537,13 +2536,11 @@ final class Browser: NSObject, ObservableObject {
         let frame = list.frame
         guard ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
               ApplePasswords.belongs(apple.sites, to: appleHost),
-              frame.map({
-                  FormRelay.sameSiteFrame(
-                      scheme: $0.securityOrigin.protocol,
-                      host: $0.securityOrigin.host,
-                      as: tab.pageAddress
-                  )
-              }) ?? true
+              frame.map({ FormRelay.sameSiteFrame(
+                  scheme: $0.securityOrigin.protocol,
+                  host: $0.securityOrigin.host,
+                  as: tab.pageAddress
+              ) }) ?? true
         else {
             return
         }
@@ -2574,13 +2571,11 @@ final class Browser: NSObject, ObservableObject {
                   tab.id == activeID,
                   ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
                   ApplePasswords.belongs(found.sites, to: appleHost),
-                  frame.map({
-                      FormRelay.sameSiteFrame(
-                          scheme: $0.securityOrigin.protocol,
-                          host: $0.securityOrigin.host,
-                          as: tab.pageAddress
-                      )
-                  }) ?? true
+                  frame.map({ FormRelay.sameSiteFrame(
+                      scheme: $0.securityOrigin.protocol,
+                      host: $0.securityOrigin.host,
+                      as: tab.pageAddress
+                  ) }) ?? true
             else {
                 return
             }
@@ -2619,13 +2614,11 @@ final class Browser: NSObject, ObservableObject {
         let frame = list.frame
         guard ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
               ApplePasswords.codeBelongs(code.domain, to: appleHost, wide: list.wide),
-              frame.map({
-                  FormRelay.sameSiteFrame(
-                      scheme: $0.securityOrigin.protocol,
-                      host: $0.securityOrigin.host,
-                      as: tab.pageAddress
-                  )
-              }) ?? true
+              frame.map({ FormRelay.sameSiteFrame(
+                  scheme: $0.securityOrigin.protocol,
+                  host: $0.securityOrigin.host,
+                  as: tab.pageAddress
+              ) }) ?? true
         else {
             return
         }
@@ -2647,13 +2640,11 @@ final class Browser: NSObject, ObservableObject {
             guard tabs.contains(where: { $0 === tab }),
                   tab.id == activeID,
                   ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
-                  frame.map({
-                      FormRelay.sameSiteFrame(
-                          scheme: $0.securityOrigin.protocol,
-                          host: $0.securityOrigin.host,
-                          as: tab.pageAddress
-                      )
-                  }) ?? true,
+                  frame.map({ FormRelay.sameSiteFrame(
+                      scheme: $0.securityOrigin.protocol,
+                      host: $0.securityOrigin.host,
+                      as: tab.pageAddress
+                  ) }) ?? true,
                   let page = tab.pageAddress
             else {
                 return
@@ -2843,13 +2834,11 @@ final class Browser: NSObject, ObservableObject {
         let frame = list.frame
         guard curtain.host(of: tab.pageAddress) == list.host,
               (tab.pageAddress?.scheme?.lowercased() == "http") == list.clear,
-              frame.map({
-                  FormRelay.sameSiteFrame(
-                      scheme: $0.securityOrigin.protocol,
-                      host: $0.securityOrigin.host,
-                      as: tab.pageAddress
-                  )
-              }) ?? true
+              frame.map({ FormRelay.sameSiteFrame(
+                  scheme: $0.securityOrigin.protocol,
+                  host: $0.securityOrigin.host,
+                  as: tab.pageAddress
+              ) }) ?? true
         else {
             return
         }
@@ -2886,13 +2875,11 @@ final class Browser: NSObject, ObservableObject {
         guard tabs.contains(where: { $0.id == tab.id }),
               curtain.host(of: tab.pageAddress) == host,
               (tab.pageAddress?.scheme?.lowercased() == "http") == clear,
-              frame.map({
-                  FormRelay.sameSiteFrame(
-                      scheme: $0.securityOrigin.protocol,
-                      host: $0.securityOrigin.host,
-                      as: tab.pageAddress
-                  )
-              }) ?? true
+              frame.map({ FormRelay.sameSiteFrame(
+                  scheme: $0.securityOrigin.protocol,
+                  host: $0.securityOrigin.host,
+                  as: tab.pageAddress
+              ) }) ?? true
         else {
             return
         }
@@ -3035,7 +3022,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let groups = Dictionary(grouping: rows, by: \.host)
         return groups.keys.sorted().map { host in
-            SiteRow(host: host, logins: groups[host]!.sorted { $0.user < $1.user })
+            SiteRow(host: host, logins: groups[host, default: []].sorted { $0.user < $1.user })
         }
     }
 
@@ -3243,12 +3230,10 @@ final class Browser: NSObject, ObservableObject {
             announce(said)
             return
         }
-        Task {
-            announce((await takeFile(
-                url,
-                replacing: replacing ? { [weak self] in self?.confirmReplacing($0, $1, dropped: $2) ?? false } : nil
-            )).said)
-        }
+        Task { announce((await takeFile(
+            url,
+            replacing: replacing ? { [weak self] in self?.confirmReplacing($0, $1, dropped: $2) ?? false } : nil
+        )).said) }
     }
 
     /// Asked before a file's bookmarks take the place of these: what goes
@@ -4198,7 +4183,7 @@ final class Browser: NSObject, ObservableObject {
         }
 
         let home = tab.home ?? tab.address
-        let wandered = tab.home != nil && tab.address != nil && !Browser.samePage(tab.home!, tab.address)
+        let wandered = tab.home.map { home in tab.address != nil && !Browser.samePage(home, tab.address) } ?? false
 
         if wandered, let home {
             let wasActive = activeID == tab.id
@@ -5433,8 +5418,7 @@ final class Browser: NSObject, ObservableObject {
         // moved to. With them on, the last space is chosen below.
         spaceID = prefs.usesSpaces
             ? loaded.first?.id ?? Space.firstID
-            : {
-                let home = Profiles.shared.profile(profile).home
+            : { let home = Profiles.shared.profile(profile).home
                 return loaded.contains { $0.id == home } ? home : loaded.first?.id ?? home
             }()
         super.init()
@@ -6287,11 +6271,9 @@ final class Browser: NSObject, ObservableObject {
                 guard let self else {
                     return
                 }
-                DispatchQueue.main.async {
-                    for tab in self.tabs + self.parkedTabs {
-                        tab.playbackChanged()
-                    }
-                }
+                DispatchQueue.main.async { for tab in self.tabs + self.parkedTabs {
+                    tab.playbackChanged()
+                } }
             }
             .store(in: &bag)
 
@@ -8429,8 +8411,7 @@ final class Browser: NSObject, ObservableObject {
         // stay in it, and the new tab is another. With Settings › Tabs ›
         // ⌘T always opens another tab, none is reused, as in Safari.
         if !prefs.newTabEveryTime,
-           let blank = tabs.last(where: {
-               $0.isBlank && !$0.bench && !$0.shy && split(for: $0) == nil
+           let blank = tabs.last(where: { $0.isBlank && !$0.bench && !$0.shy && split(for: $0) == nil
                    && !(prefs.usesTabGroups && group(of: $0) != nil) && !holdsWords($0)
            }) {
             placeBlank(blank)
@@ -9929,9 +9910,8 @@ final class Browser: NSObject, ObservableObject {
         else {
             return
         }
-        let members = tabs.filter {
-            $0.groupID == id && $0.pin == nil && !$0.bench
-                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        let members = tabs.filter { $0.groupID == id && $0.pin == nil && !$0.bench
+            && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
         }
         guard !members.isEmpty else {
             return
@@ -10021,9 +10001,8 @@ final class Browser: NSObject, ObservableObject {
         }
         let subtree = pinFolderSubtree(id)
         let members = tabs.filter { $0.pin != nil && $0.pinFolder.map(subtree.contains) == true }
-        let movable = members.filter {
-            takesFolder($0) && !$0.bench
-                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        let movable = members.filter { takesFolder($0) && !$0.bench
+            && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
         }
         let from = spaceID
         let complete: () -> Void = { [weak self] in
@@ -10339,9 +10318,8 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         let row = source == spaceID ? tabs : parked[source]?.tabs ?? []
-        let members = row.filter {
-            $0.groupID == id && $0.pin == nil && !$0.bench && !$0.everywhere
-                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        let members = row.filter { $0.groupID == id && $0.pin == nil && !$0.bench && !$0.everywhere
+            && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
         }
         guard !members.isEmpty else {
             return moveEmptyGroup(group, from: source, to: target)
@@ -10591,12 +10569,10 @@ final class Browser: NSObject, ObservableObject {
             guard let target else {
                 return !privateWindow && (tabs.count > 1 || moving.contains { !$0.isBlank })
             }
-            return target !== self && !target.retired && !target.shut && moving.allSatisfy {
-                acceptsMove(
-                    of: $0,
-                    to: target
-                )
-            }
+            return target !== self && !target.retired && !target.shut && moving.allSatisfy { acceptsMove(
+                of: $0,
+                to: target
+            ) }
         }
         guard canMove() else {
             return
@@ -11145,12 +11121,9 @@ final class Browser: NSObject, ObservableObject {
         }
         let ids = Set(moving.map(\.id))
         var row = tabs.filter { !ids.contains($0.id) }
-        let insertion = loose.flatMap { id in
-            row.firstIndex {
-                $0.id == id && $0.pin == nil &&
-                    (!prefs.usesTabGroups || group(of: $0) == nil)
-            }
-        }
+        let insertion = loose.flatMap { id in row.firstIndex { $0.id == id && $0.pin == nil &&
+                (!prefs.usesTabGroups || group(of: $0) == nil)
+        } }
         guard loose == nil || insertion != nil else {
             return
         }
@@ -12470,7 +12443,7 @@ final class Browser: NSObject, ObservableObject {
     /// on top of that were in reports of the left side cut off and Scale
     /// doing nothing (idea 1670), and the shared settings stay untouched.
     static func printing(_ web: WKWebView, frame: AnyObject? = nil) -> NSPrintOperation {
-        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        let info = NSPrintInfo.shared.copy() as? NSPrintInfo ?? NSPrintInfo()
         let forFrame = NSSelectorFromString("_printOperationWithPrintInfo:forFrame:")
         let job: NSPrintOperation
         if let frame, web.responds(to: forFrame) {
@@ -13762,11 +13735,9 @@ final class Browser: NSObject, ObservableObject {
         tab.groundTitle = { [weak self] tab in self?.groundTitle(tab) }
         tab.onGround = { [weak self] tab in self?.toggleGround(tab) }
         tab
-            .isKept = { [weak self] tab in
-                self.flatMap { browser in
-                    tab.address.map(browser.bookmarks.contains)
-                } ?? false
-            }
+            .isKept = { [weak self] tab in self.flatMap { browser in
+                tab.address.map(browser.bookmarks.contains)
+            } ?? false }
         tab.onSearch = { [weak self] tab, text in
             guard let self, let url = self.searchURL(for: text) else {
                 return
@@ -13984,7 +13955,7 @@ final class Browser: NSObject, ObservableObject {
               CACurrentMediaTime() - asked < 0.5,
               fieldShowing,
               editingTab == nil,
-              event.modifierFlags.intersection([.command, .control]).isEmpty
+              event.modifierFlags.isDisjoint(with: [.command, .control])
         else {
             return false
         }
@@ -15046,7 +15017,6 @@ final class Browser: NSObject, ObservableObject {
         announce("\(Int((wanted * 100).rounded()))%")
     }
 
-    /// ⌘⇧R. The article, and nothing that was arranged around it.
     // MARK: - dark pages
 
     /// Whether ⇧⌘D has anything to do: on, not paused, and the frame dark,
@@ -15516,7 +15486,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         if prefs.pinLinksOpenTabs,
            action.navigationType == .linkActivated,
            action.targetFrame?.isMainFrame == true,
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            let from = tab(for: webView),
            from.pin != nil,
            Browser.pinWay(
@@ -15544,7 +15514,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // history.
         if action.navigationType == .linkActivated,
            action.targetFrame?.isMainFrame == true,
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            let from = tab(for: webView),
            peeksFromPin(url, in: from, on: webView.backForwardList.currentItem?.url) {
             decisionHandler(.cancel)
@@ -15682,7 +15652,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         return true
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
         if let page = webView as? PageView {
             page.documentIn = false
             page.pendingPage = page.startsNewPage ? navigation : nil
@@ -15710,7 +15680,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?) {
         SessionCookies.activity(in: webView.configuration.websiteDataStore)
         guard let navigation, let tab = tab(for: webView) else {
             return
@@ -16013,7 +15983,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
            peekInFront,
            opener === peekTab,
            [.linkActivated, .other].contains(action.navigationType),
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            !opener.popupGesture.held,
            let url = action.request.url,
            Browser.peekable(url) {
@@ -16038,7 +16008,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
            !peekInFront,
            opener.pin != nil,
            [.linkActivated, .other].contains(action.navigationType),
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            !opener.popupGesture.held, // a ⌘ or ⇧ press, whose flags WebKit drops (#1888)
            let url = action.request.url,
            Browser.pinWay(
@@ -16064,7 +16034,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
            !beside,
            !popup,
            action.navigationType == .linkActivated,
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            !opener.popupGesture.held,
            (action.request.httpMethod ?? "GET").uppercased() == "GET",
            let url = action.request.url,
@@ -16105,13 +16075,11 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 tab.setAddressOptimistically(url)
             }
             let screen = (webView.window?.screen ?? NSScreen.main)?.visibleFrame
-            let frame = screen.map {
-                Browsers.popupFrame(
-                    width: windowFeatures.width?.doubleValue,
-                    height: windowFeatures.height?.doubleValue,
-                    on: $0
-                )
-            }
+            let frame = screen.map { Browsers.popupFrame(
+                width: windowFeatures.width?.doubleValue,
+                height: windowFeatures.height?.doubleValue,
+                on: $0
+            ) }
             Browsers.open(popup, frame: frame)
             return tab.web
         }
@@ -17121,7 +17089,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         let page = tab(for: webView)
         page?.extensionReturn.finished(navigation)
         _ = page?.finishTypedAddress(navigation)
@@ -17130,7 +17098,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
 
     func webView(
         _ webView: WKWebView,
-        didFailProvisionalNavigation navigation: WKNavigation!,
+        didFailProvisionalNavigation navigation: WKNavigation?,
         withError error: Error
     ) {
         if let view = webView as? PageView, view.pendingPage === navigation {
@@ -17193,7 +17161,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         close(tab)
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         if let view = webView as? PageView, view.pendingPage === navigation {
             view.pendingPage = nil
         }
@@ -17342,7 +17310,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         (webView as? PageView)?.documentIn = true
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         // A page with nothing to lay out never has a first frame. Done is
         // done, and it is shown.
         (webView as? PageView)?.showFirstFrame()
@@ -17973,16 +17941,14 @@ extension Browser: WKDownloadDelegate {
             guard let path else {
                 return
             }
-            _ = list.withUnsafeBytes {
-                setxattr(
-                    path,
-                    "com.apple.metadata:kMDItemWhereFroms",
-                    $0.baseAddress,
-                    list.count,
-                    0,
-                    0
-                )
-            }
+            _ = list.withUnsafeBytes { setxattr(
+                path,
+                "com.apple.metadata:kMDItemWhereFroms",
+                $0.baseAddress,
+                list.count,
+                0,
+                0
+            ) }
         }
     }
 
@@ -18074,11 +18040,9 @@ extension Browser: WKDownloadDelegate {
             }
             keepDownloadsFolder(picked.deletingLastPathComponent(), for: refused)
             target = picked
-            defer {
-                for (browser, other) in waiting {
-                    browser.moveAfterRefusal(other)
-                }
-            }
+            defer { for (browser, other) in waiting {
+                browser.moveAfterRefusal(other)
+            } }
         }
         entry.retryName = target.lastPathComponent
         guard let operation = fetches.beginRetry(entry, destination: { target }),

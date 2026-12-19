@@ -71,17 +71,16 @@ enum Crx {
 
     /// Where a folder really is, every link on the way resolved.
     static func realPath(of folder: URL) -> String {
-        realpath(folder.path, nil).map { real in
-            defer { free(real) }
+        realpath(folder.path, nil).map { real in defer { free(real) }
             return String(cString: real)
         } ?? folder.standardizedFileURL.path
     }
 
-    private static let idExpression = try! NSRegularExpression(pattern: "(?<![a-z])([a-p]{32})(?![a-z])")
+    private static let idExpression = NSRegularExpression.required(pattern: "(?<![a-z])([a-p]{32})(?![a-z])")
     private static let storeDetailExpression =
-        try! NSRegularExpression(pattern: #"^/detail/(?:[^/]+/)?([a-p]{32})(?:/.*)?$"#)
+        NSRegularExpression.required(pattern: #"^/detail/(?:[^/]+/)?([a-p]{32})(?:/.*)?$"#)
     private static let webstoreDetailExpression =
-        try! NSRegularExpression(pattern: #"^/webstore/detail/(?:[^/]+/)?([a-p]{32})(?:/.*)?$"#)
+        NSRegularExpression.required(pattern: #"^/webstore/detail/(?:[^/]+/)?([a-p]{32})(?:/.*)?$"#)
 
     /// Thirty-two letters from a to p, wherever they are — a bare id, a store
     /// link, an old chrome.google.com/webstore link.
@@ -122,14 +121,20 @@ enum Crx {
     }
 
     static func downloadURL(for id: String) -> URL {
-        var parts = URLComponents(string: "https://clients2.google.com/service/update2/crx")!
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = "clients2.google.com"
+        parts.path = "/service/update2/crx"
         parts.queryItems = [
             URLQueryItem(name: "response", value: "redirect"),
             URLQueryItem(name: "prodversion", value: chromeVersion),
             URLQueryItem(name: "acceptformat", value: "crx3"),
             URLQueryItem(name: "x", value: "id=\(id)&installsource=ondemand&uc"),
         ]
-        return parts.url!
+        guard let url = parts.url else {
+            preconditionFailure("Invalid Chrome extension download URL")
+        }
+        return url
     }
 
     /// Asking the store whether there is a newer version, as Chrome asks it
@@ -360,11 +365,14 @@ enum Crx {
         var type = SecExternalItemType.itemTypePublicKey
         var items: CFArray?
         guard SecItemImport(rsaSPKI as CFData, nil, &format, &type, [], nil, nil, &items) == errSecSuccess,
-              let key = (items as? [Any])?.first
+              let key = (items as? [Any])?.first,
+              CFGetTypeID(key as CFTypeRef) == SecKeyGetTypeID()
         else {
             return false
         }
         return SecKeyVerifySignature(
+            // Security returned a CF object; its concrete type was checked above.
+            // swiftlint:disable:next force_cast
             key as! SecKey,
             .rsaSignatureMessagePKCS1v15SHA256,
             message as CFData,

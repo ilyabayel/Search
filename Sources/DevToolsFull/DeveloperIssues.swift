@@ -21,7 +21,7 @@ enum DeveloperIssueKind: String, CaseIterable, Identifiable, Comparable {
     }
 
     static func < (lhs: Self, rhs: Self) -> Bool {
-        allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+        (allCases.firstIndex(of: lhs) ?? allCases.count) < (allCases.firstIndex(of: rhs) ?? allCases.count)
     }
 
     /// One issue of this kind, as the counter's tooltip says it.

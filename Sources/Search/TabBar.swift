@@ -700,13 +700,11 @@ struct TabBar: View {
                 onDropTab: { source, point in drop(source, at: point) },
                 groupDestination: { source, point in destination(source, at: point) },
                 loose: group == nil && tab.pin == nil ? looseFrames : nil,
-                outside: { lifted in
-                    browser.dragOut(
-                        tab,
-                        at: TabDrag.shared.pointer(in: browser),
-                        tearing: lifted
-                    )
-                },
+                outside: { lifted in browser.dragOut(
+                    tab,
+                    at: TabDrag.shared.pointer(in: browser),
+                    tearing: lifted
+                ) },
                 browser: browser,
                 tab: tab,
                 holding: { carrying = $0 },
@@ -784,8 +782,7 @@ struct TabBar: View {
                 width: width,
                 room: room,
                 pill: pill,
-                close: interactive ? {
-                    hold(width)
+                close: interactive ? { hold(width)
                     browser.close(tab)
                 } : {}
             )
@@ -949,23 +946,19 @@ struct TabBar: View {
         let extra = pairWidthExtra(in: looseTabs, base: each, splits: browser.splits)
         let headers = browser.prefs.usesTabGroups ? CGFloat(browser.tabGroups.count) : 0
         let headingWidth = browser.prefs.usesTabGroups
-            ? browser.tabGroups.reduce(CGFloat.zero) {
-                $0 + GroupHeading.width(
-                    for: $1.name,
-                    numbered: browser.prefs.showsTabShortcuts && $1.collapsed
-                )
-            } : 0
+            ? browser.tabGroups.reduce(CGFloat.zero) { $0 + GroupHeading.width(
+                for: $1.name,
+                numbered: browser.prefs.showsTabShortcuts && $1.collapsed
+            ) } : 0
         let shown = Int(pinned + loose + headers)
         var total = pinned * Metrics.pinWidth + loose * each + extra
             + headingWidth + CGFloat(max(0, shown - 1)) * runGap
             + (pinLine ? PinLine.width + runGap : 0) + bandAir
         if let id = browser.editingTab, let tab = browser.tabs.first(where: { $0.id == id }) {
-            let splitWidth = browser.prefs.splitView ? browser.split(for: tab).map {
-                splitItemWidth(
-                    base: each,
-                    pages: $0.tabs.count
-                )
-            } : nil
+            let splitWidth = browser.prefs.splitView ? browser.split(for: tab).map { splitItemWidth(
+                base: each,
+                pages: $0.tabs.count
+            ) } : nil
             let oldWidth = splitWidth ?? (tab.pin != nil ? Metrics.pinWidth : each)
             total += min(340, strip - lights - leading - 12) - oldWidth
         }
@@ -1010,12 +1003,10 @@ struct TabBar: View {
             }
             let extra = pairWidthExtra(in: items, base: Metrics.tabMinWidth, splits: browser.splits)
             let spent = CGFloat(pins) * Metrics.pinWidth + extra
-                + browser.tabGroups.reduce(CGFloat.zero) {
-                    $0 + GroupHeading.width(
-                        for: $1.name,
-                        numbered: browser.prefs.showsTabShortcuts && $1.collapsed
-                    )
-                }
+                + browser.tabGroups.reduce(CGFloat.zero) { $0 + GroupHeading.width(
+                    for: $1.name,
+                    numbered: browser.prefs.showsTabShortcuts && $1.collapsed
+                ) }
                 + CGFloat(max(0, pins + count + browser.tabGroups.count - 1)) * runGap
                 + (pinLine ? PinLine.width + runGap : 0) + bandAir
             return max(Metrics.tabMinWidth, min(Metrics.tabWidth, (room(in: strip) - spent) / CGFloat(count)))
@@ -1246,15 +1237,13 @@ struct Helm: View {
                     // ⌥⌘R has no button. Nothing to offer while the door is Stop.
                     .contextMenu {
                         if !nav.loading && enabled {
-                            Button("Reload Page") {
-                                front()
+                            Button("Reload Page") { front()
                                 browser.reload()
                             }
                             .shortcut("view.reload")
                         }
                         if !nav.loading && tab.isWeb {
-                            Button("Reload Page From Origin") {
-                                front()
+                            Button("Reload Page From Origin") { front()
                                 browser.reload(fromOrigin: true)
                             }
                             .shortcut("view.reloadOrigin")
@@ -1411,7 +1400,7 @@ enum Rewind {
         }
 
         required init(coder: NSCoder) {
-            fatalError()
+            fatalError("init(coder:) is not supported")
         }
 
         @objc private func fire() {
@@ -1681,7 +1670,7 @@ private struct TabPill: View, Equatable {
             }
         )
         .modifier(OneClick(double: false, standsAside: { CornerSpeaker.hovered.contains(tab.id) }) {
-            guard !selectedOnPress, TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+            guard !selectedOnPress, TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                 return
             }
             // A pinned square is already its page: a click on it does no more.
@@ -2320,8 +2309,7 @@ struct Carried: ViewModifier {
                 including: editingHeading ? .subviews : .all
             )
             .onChange(of: carrying) {
-                _, now in
-                if !now {
+                _, now in if !now {
                     callOff()
                 }
             }
@@ -2642,6 +2630,9 @@ enum CarryGuard {
     static var count: Int {
         carries.count
     }
+    static var isEmpty: Bool {
+        carries.isEmpty
+    }
 
     static func open(_ id: UUID, escape: (() -> Void)? = nil, end: @escaping () -> Void) {
         carries[id] = end
@@ -2952,30 +2943,22 @@ struct TabMenu: View {
             groupMenu
         }
         if picked.allSatisfy({ $0.pin == nil && $0.isWeb && !$0.shy }) {
-            Button("Pin \(count) Tabs") {
-                for each in picked {
-                    browser.pin(each)
-                }
-            }
+            Button("Pin \(count) Tabs") { for each in picked {
+                browser.pin(each)
+            } }
             if browser.prefs.showsPinRows {
-                Button("Pin \(count) Tabs as Rows") {
-                    for each in picked {
-                        browser.pin(each, listed: true)
-                    }
-                }
+                Button("Pin \(count) Tabs as Rows") { for each in picked {
+                    browser.pin(each, listed: true)
+                } }
             }
         } else if picked.allSatisfy({ $0.pin != nil }) {
-            Button("Unpin \(count) Tabs") {
-                for each in picked {
-                    browser.unpin(each)
-                }
-            }
+            Button("Unpin \(count) Tabs") { for each in picked {
+                browser.unpin(each)
+            } }
             pickedFolderMenu(picked)
         }
-        if browser.showsSpaces, picked.allSatisfy({
-            !$0.bench && !$0.everywhere
-                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
-        }) {
+        if browser.showsSpaces, picked.allSatisfy({ !$0.bench && !$0.everywhere
+                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil }) {
             Menu("Move to Space") {
                 ForEach(browser.spaces.filter { $0.id != browser.spaceID }) { space in
                     Button {
@@ -3349,8 +3332,7 @@ struct TabPress: ViewModifier {
                     // did stands until the release, so the release can't take
                     // it for a fresh click on the tab now on screen.
                     if NSEvent.pressedMouseButtons & 1 != 0 {
-                        TabPress.untilRelease {
-                            selected = false
+                        TabPress.untilRelease { selected = false
                             TabPress.openedAt = nil
                         }
                         return
@@ -3370,7 +3352,7 @@ struct TabPress: ViewModifier {
                 // A press on the tab's cross closes it, and never brings it
                 // forward first (#1783).
                 guard enabled,
-                      TabClick.flags.intersection([.command, .control, .shift, .option]).isEmpty,
+                      TabClick.flags.isDisjoint(with: [.command, .control, .shift, .option]),
                       !TabPress.otherButton,
                       !CloseClick.holds,
                       !standsAside() else {
@@ -3457,7 +3439,7 @@ struct ModifiedTabClick: ViewModifier {
                     browser.optionClick(tab)
                 }
             default:
-                if !modifiers.intersection([.command, .shift]).isEmpty {
+                if !modifiers.isDisjoint(with: [.command, .shift]) {
                     browser.extendTabSelection(to: tab, modifiers: modifiers)
                 }
             }
@@ -3612,7 +3594,7 @@ struct CloseClick: NSViewRepresentable {
             guard armed,
                   let event = NSApp.currentEvent,
                   event.type == .leftMouseDown,
-                  event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+                  event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
             else {
                 return nil
             }

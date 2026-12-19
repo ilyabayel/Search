@@ -83,12 +83,12 @@ final class HomeTilesTests: XCTestCase {
         XCTAssertEqual(TileAddress.check(URL(string: "https://a:b@example.com")!), .failure(.credentials))
     }
 
-    func testLengthIsCapped() {
+    func testLengthIsCapped() throws {
         let long = "https://example.com/" + String(repeating: "a", count: TileAddress.most)
         XCTAssertEqual(refused(long), .tooLong)
         let fits = "https://example.com/" + String(repeating: "a", count: TileAddress.most - 40)
         XCTAssertNotNil(read(fits))
-        XCTAssertFalse(TileAddress.allowed(URL(string: long)!))
+        XCTAssertFalse(TileAddress.allowed((try XCTUnwrap(URL(string: long)))))
     }
 
     func testInternationalNamesAreKeptAsPunycodeAndShownSafely() {
@@ -140,12 +140,13 @@ final class HomeTilesTests: XCTestCase {
 
         guard case .success = list.addTile(name: "  News\n", url: url("https://news.example/"))
         else {
-            return XCTFail()
+            return XCTFail("Expected the tile to be added")
         }
         XCTAssertNotNil(list.homeFolder, "the folder is made")
         XCTAssertEqual(list.tiles.map(\.title), ["News"])
-        guard case .success = list.addTile(name: "", url: url("https://www.mail.example/")) else {
-            return XCTFail()
+        guard case .success = list.addTile(name: "", url: url("https://www.mail.example/"))
+        else {
+            return XCTFail("Expected the tile to be added")
         }
         XCTAssertEqual(list.tiles.last?.title, "mail.example", "no name, the site's")
         Disk.drain()
@@ -220,7 +221,7 @@ final class HomeTilesTests: XCTestCase {
         XCTAssertEqual(list.tiles[0].url, "https://alpha.example/", "a refused edit changes nothing")
     }
 
-    func testMovingKeepsWhatElseTheFolderHolds() {
+    func testMovingKeepsWhatElseTheFolderHolds() throws {
         _ = NSApplication.shared
         let list = Bookmarks(file: "home-tiles-move.json")
         defer { list.retire() }
@@ -252,20 +253,19 @@ final class HomeTilesTests: XCTestCase {
         XCTAssertTrue(folder().contains("Sub") && folder().contains("Script"), "the rest of the folder stays")
         list.removeTile(list.tiles[1].id)
         XCTAssertEqual(names(), ["A", "B", "D"])
-        list.removeTile(list.homeFolder!.children!.first { $0.title == "Sub" }!.id)
+        list.removeTile((try XCTUnwrap(list.homeFolder)).children!.first { $0.title == "Sub" }!.id)
         XCTAssertEqual(names(), ["A", "B", "D"], "removeTile takes only tiles")
     }
 
     // MARK: the window
 
-    func testOffUntilTurnedOnAndAPrivateTabChangesNothing() {
+    func testOffUntilTurnedOnAndAPrivateTabChangesNothing() throws {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         _ = browser.newTab()
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer {
-            browser.prefs.homeTiles = was
+        defer { browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -291,19 +291,18 @@ final class HomeTilesTests: XCTestCase {
         XCTAssertEqual(HomeTiles.count(browser), 1, "without the +")
         XCTAssertEqual(browser.addTile(name: "B", typed: "b.example"), .notAddress, "nothing added from a private tab")
         XCTAssertEqual(browser.bookmarks.tiles.count, 1)
-        XCTAssertFalse(browser.offersTile(browser.active!))
+        XCTAssertFalse(browser.offersTile((try XCTUnwrap(browser.active))))
     }
 
     /// #2289: a name-only edit keeps the address exactly as the bookmark
     /// was filed, the root's trailing slash included, though the editor's
     /// field shows it without one.
-    func testRenamingKeepsTheExactAddress() {
+    func testRenamingKeepsTheExactAddress() throws {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer {
-            browser.prefs.homeTiles = was
+        defer { browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -313,7 +312,7 @@ final class HomeTilesTests: XCTestCase {
             .site("Inbox", url("http://127.0.0.1:8000/inbox")),
         ])])
         let root = browser.bookmarks.tiles[0]
-        let typed = TileAddress.editable(root.address!)
+        let typed = TileAddress.editable((try XCTUnwrap(root.address)))
         XCTAssertFalse(typed.hasSuffix("/"), "the field shows the root without its slash")
         XCTAssertNil(browser.editTile(root.id, name: "Home server", typed: typed))
         XCTAssertEqual(browser.bookmarks.tiles[0].title, "Home server")
@@ -333,8 +332,7 @@ final class HomeTilesTests: XCTestCase {
         _ = browser.newTab()
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer {
-            browser.prefs.homeTiles = was
+        defer { browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -371,7 +369,7 @@ final class HomeTilesTests: XCTestCase {
         )
     }
 
-    func testFloatingNewTabFieldShowsAndOpensTiles() {
+    func testFloatingNewTabFieldShowsAndOpensTiles() throws {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         let saved = browser.bookmarks.roots
@@ -427,7 +425,7 @@ final class HomeTilesTests: XCTestCase {
         )
 
         // ⌘-clicking a tile from the floating field opens it behind without replacing active tab.
-        let front = browser.active!
+        let front = (try XCTUnwrap(browser.active))
         browser.launch()
         XCTAssertTrue(HomeTiles.showing(browser))
         let beforeBehind = browser.tabs.count
@@ -481,8 +479,7 @@ final class HomeTilesTests: XCTestCase {
         _ = browser.newTab()
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer {
-            browser.prefs.homeTiles = was
+        defer { browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -563,8 +560,7 @@ final class HomeTilesTests: XCTestCase {
 
     private func await_(_ work: @escaping @MainActor () async -> Void) {
         let done = expectation(description: "adopted")
-        Task {
-            await work()
+        Task { await work()
             done.fulfill()
         }
         wait(for: [done], timeout: 5)

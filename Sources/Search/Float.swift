@@ -702,7 +702,7 @@ final class Float {
 
         @available(*, unavailable)
         required init?(coder: NSCoder) {
-            fatalError()
+            fatalError("init(coder:) is not supported")
         }
 
         private var buttons: [NSButton] {

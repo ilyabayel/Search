@@ -21,7 +21,7 @@ final class NoWindowsTests: XCTestCase {
         return entry[kCGWindowAlpha as String] as? Double
     }
 
-    func testWindowsPanelsAndPopoversAreTransparentOnScreen() {
+    func testWindowsPanelsAndPopoversAreTransparentOnScreen() throws {
         _ = NSApplication.shared
         // Well clear of the screen's edges: a titled window ordered in is moved
         // off the Dock and the menu bar, and the frame is read back below.
@@ -51,7 +51,7 @@ final class NoWindowsTests: XCTestCase {
         window.alphaValue = 1
         popover.show(
             relativeTo: NSRect(x: 0, y: 0, width: 10, height: 10),
-            of: window.contentView!,
+            of: (try XCTUnwrap(window.contentView)),
             preferredEdge: .maxY
         )
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))

@@ -40,7 +40,10 @@ final class ReopenHistoryTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://key\(number).example")!, title: "Key \(number)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "https://key\(number).example"))),
+                title: "Key \(number)"
+            )
         }
         browser.closeTab(browser.tabs[0])
 

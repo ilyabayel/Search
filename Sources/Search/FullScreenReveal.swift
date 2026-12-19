@@ -139,6 +139,9 @@ final class FullScreenReveal: NSObject {
         browser?.revealInset = 0
     }
 
+    // Observes dynamic Objective-C key paths.
+
+    // swiftlint:disable:next block_based_kvo
     override nonisolated func observeValue(
         forKeyPath keyPath: String?,
         of object: Any?,

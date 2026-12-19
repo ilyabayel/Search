@@ -490,7 +490,7 @@ enum Vault {
         private(set) static var asking = false
         /// How many times a fill asked, for a test run's bench `accounts`.
         private(set) static var asked = 0
-        private static var watching = false
+        private static var observers: [NSObjectProtocol] = []
 
         /// What a yes covers: the site's registrable domain, in private
         /// tabs or in ordinary ones.
@@ -553,10 +553,9 @@ enum Vault {
         }
 
         private static func watch() {
-            guard !watching else {
+            guard observers.isEmpty else {
                 return
             }
-            watching = true
             let spend: (Notification) -> Void = { _ in MainActor.assumeIsolated { forget() } }
             let workspace = NSWorkspace.shared.notificationCenter
             for name in [
@@ -564,14 +563,14 @@ enum Vault {
                 NSWorkspace.willSleepNotification,
                 NSWorkspace.sessionDidResignActiveNotification,
             ] {
-                workspace.addObserver(forName: name, object: nil, queue: .main, using: spend)
+                observers.append(workspace.addObserver(forName: name, object: nil, queue: .main, using: spend))
             }
-            DistributedNotificationCenter.default().addObserver(
+            observers.append(DistributedNotificationCenter.default().addObserver(
                 forName: .init("com.apple.screenIsLocked"),
                 object: nil,
                 queue: .main,
                 using: spend
-            )
+            ))
         }
     }
 

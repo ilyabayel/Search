@@ -65,7 +65,7 @@ final class UpdaterPostQuantumTests: XCTestCase {
         let (key, pub) = try keyPair()
         let signature = try sign(feed, with: key)
         var tampered = feed
-        tampered.replaceSubrange(tampered.range(of: Data("9999".utf8))!, with: Data("9998".utf8))
+        tampered.replaceSubrange((try XCTUnwrap(tampered.range(of: Data("9999".utf8)))), with: Data("9998".utf8))
         let file = try unpacked(tampered, signature: signature)
         let verdict = Updater.postQuantum(tampered, signatureBeside: file, key: pub, supported: true)
         XCTAssertEqual(verdict, .invalid)

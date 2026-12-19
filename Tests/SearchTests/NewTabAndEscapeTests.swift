@@ -109,7 +109,7 @@ final class NewTabAndEscapeTests: XCTestCase {
         let (browser, done) = window()
         defer { done() }
         let tab = browser.newTab()
-        tab.go(to: URL(string: "http://127.0.0.1:\(port)/hangs")!)
+        tab.go(to: (try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/hangs"))))
         let until = Date().addingTimeInterval(10)
         while !tab.loading, Date() < until {
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))

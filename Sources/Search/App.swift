@@ -365,8 +365,7 @@ struct SearchApp: App {
                             // open an inspector on a page that had none.
                             let page = browser.active.flatMap { $0.isWeb ? $0.built : nil }
                             let wasOpen = page
-                                .map {
-                                    Browser.webInspectorOpen(on: $0) || DevToolsPackages.shared.packageOpen(on: $0)
+                                .map { Browser.webInspectorOpen(on: $0) || DevToolsPackages.shared.packageOpen(on: $0)
                                 } ?? false
                             DevToolsPackages.shared.prefersWebInspector = web
                             if let page, wasOpen {
@@ -483,21 +482,17 @@ struct SearchApp: App {
                     // their right-click menu does (#1692).
                     let targets = browser.pinTargets()
                     if tab.pin == nil, targets.count > 1 {
-                        Button("Pin \(targets.count) Tabs") {
-                            for each in targets {
-                                browser.pin(each)
-                            }
-                        }
+                        Button("Pin \(targets.count) Tabs") { for each in targets {
+                            browser.pin(each)
+                        } }
                         .shortcut("tabs.pin")
                         if rows {
-                            Button("Pin \(targets.count) Tabs as Rows") {
-                                for each in targets {
-                                    browser.pin(
-                                        each,
-                                        listed: true
-                                    )
-                                }
-                            }
+                            Button("Pin \(targets.count) Tabs as Rows") { for each in targets {
+                                browser.pin(
+                                    each,
+                                    listed: true
+                                )
+                            } }
                             .shortcut("tabs.pinRow")
                         }
                     } else if tab.pin == nil {
@@ -511,12 +506,10 @@ struct SearchApp: App {
                         }
                     } else {
                         if rows {
-                            Button(tab.listed ? "Show Pin as Square" : "Show Pin as Row") {
-                                browser.setListed(
-                                    tab,
-                                    !tab.listed
-                                )
-                            }
+                            Button(tab.listed ? "Show Pin as Square" : "Show Pin as Row") { browser.setListed(
+                                tab,
+                                !tab.listed
+                            ) }
                         }
                         if !(rows && tab.listed) {
                             Button("Change Letter") { browser.editLetter(tab) }
@@ -769,7 +762,9 @@ private struct MenuLine: View {
 
     /// The cached icon is sixty-four points across; a menu wants sixteen.
     private static func small(_ icon: NSImage) -> NSImage {
-        let copy = icon.copy() as! NSImage
+        guard let copy = icon.copy() as? NSImage else {
+            return icon
+        }
         copy.size = NSSize(width: 16, height: 16)
         return copy
     }
@@ -1014,12 +1009,9 @@ struct ContentView: View {
         }
         .ignoresSafeArea()
         .background { fullscreenWatch }
-        .background {
-            GeometryReader { geo in
-                Color.clear.onAppear { windowRoom.update(geo.size) }
-                    .onChange(of: geo.size) { _, size in windowRoom.update(size) }
-            }
-        }
+        .background { GeometryReader { geo in Color.clear.onAppear { windowRoom.update(geo.size) }
+                .onChange(of: geo.size) { _, size in windowRoom.update(size) }
+        } }
         .animation(Motion.glide, value: browser.prefs.sidebar)
         .animation(Motion.glide, value: browser.prefs.sidePosition)
         .onAppear {
@@ -1735,8 +1727,7 @@ struct ContentView: View {
             .ignoresSafeArea()
             .background(windowSetup)
             .onChange(of: browser.prefs.sidebar) { _, _ in
-                DispatchQueue.main.async {
-                    Lights.refresh(window)
+                DispatchQueue.main.async { Lights.refresh(window)
                     measureLights()
                 }
             }
@@ -1754,20 +1745,17 @@ struct ContentView: View {
             }
             // The lights sit on the strip's middle, which moves with its height.
             .onChange(of: browser.prefs.compactStrip) { _, _ in
-                DispatchQueue.main.async {
-                    Lights.refresh(window)
+                DispatchQueue.main.async { Lights.refresh(window)
                     measureLights()
                 }
             }
             .onChange(of: browser.prefs.sidePosition) { _, _ in
-                DispatchQueue.main.async {
-                    Lights.refresh(window)
+                DispatchQueue.main.async { Lights.refresh(window)
                     measureLights()
                 }
             }
             .onChange(of: browser.prefs.columnWidth) { _, _ in
-                DispatchQueue.main.async {
-                    Lights.refresh(window)
+                DispatchQueue.main.async { Lights.refresh(window)
                     measureLights()
                 }
             }
@@ -1780,8 +1768,7 @@ struct ContentView: View {
                 guard sideOnRight else {
                     return
                 }
-                DispatchQueue.main.async {
-                    Lights.refresh(window)
+                DispatchQueue.main.async { Lights.refresh(window)
                     measureLights()
                 }
             }
@@ -2780,7 +2767,7 @@ struct ContentView: View {
                 browser.closePeekMission()
                 return true
             }
-            if flags.intersection([.command, .option, .control]).isEmpty {
+            if flags.isDisjoint(with: [.command, .option, .control]) {
                 return true
             }
         }
@@ -2851,7 +2838,7 @@ struct ContentView: View {
         if browser.suggesting != nil,
            let page = event.window?.firstResponder as? PageView,
            !((page as AnyObject as? NSTextInputClient)?.hasMarkedText() ?? false),
-           flags.intersection([.command, .option, .control]).isEmpty {
+           flags.isDisjoint(with: [.command, .option, .control]) {
             let shifted = flags.contains(.shift)
             switch event.keyCode {
             case 125 where !shifted:
@@ -3187,7 +3174,7 @@ struct ContentView: View {
         // none of ours use those. Never one of ours, nor one of the Mac's:
         // those an extension doesn't get (see ShortcutStore.adopt).
         if #available(macOS 15.4, *),
-           !flags.intersection([.command, .option, .control]).isEmpty,
+           !flags.isDisjoint(with: [.command, .option, .control]),
            KeyCombo(event: event).map({ !ShortcutStore.shared.keepsFromExtensions($0) }) ?? true,
            Extensions.front.take(event) {
             return true

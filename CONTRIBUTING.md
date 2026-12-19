@@ -54,13 +54,12 @@ Guidelines](https://www.swift.org/documentation/api-design-guidelines/) and
 [Airbnb Swift Style Guide](https://swift.airbnb.tech/) for the underlying
 principles.
 
-The initial SwiftLint baseline and SwiftFormat snapshot allow the existing
-code to be improved incrementally. SwiftLint flags new violations, and
-SwiftFormat checks new or edited files in full. Keep incidental formatting
-changes reviewable and remove resolved baseline entries when cleaning up a
-file. Changes to the formatter rules or tool versions should include an
-explicit review of the snapshot. Avoid adding new suppressions simply to
-make CI pass.
+SwiftFormat checks the entire repository. The SwiftLint baseline tracks
+existing complex functions and fixture or implementation invariants that
+need more targeted refactoring. SwiftLint flags new violations. Remove
+resolved baseline entries when cleaning up a file, and review baseline
+changes together with updates to the lint rules or tool versions. Avoid
+adding new suppressions simply to make CI pass.
 
 ## What doesn't
 

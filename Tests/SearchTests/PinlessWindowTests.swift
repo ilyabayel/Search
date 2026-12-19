@@ -80,7 +80,10 @@ final class PinlessWindowTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://example.com/\(number)")!, title: "Tab \(number)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "https://example.com/\(number)"))),
+                title: "Tab \(number)"
+            )
         }
         let tabs = browser.tabs
         browser.pin(tabs[0])

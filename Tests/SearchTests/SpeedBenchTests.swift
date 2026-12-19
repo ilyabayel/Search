@@ -199,8 +199,7 @@ final class SpeedBenchTests: XCTestCase {
         let watch = prefs.objectWillChange.sink { published += 1 }
         let writes = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .sink { _ in written += 1 }
-        defer {
-            watch.cancel()
+        defer { watch.cancel()
             writes.cancel()
         }
         Bench.bodies = [:]
@@ -350,7 +349,10 @@ final class SpeedBenchTests: XCTestCase {
                 if first.tabs.last?.isBlank == false {
                     first.newTab()
                 }
-                first.tabs.last?.restore(url: URL(string: "https://s\(n)t\(i).example/")!, title: "s\(n) \(i)")
+                first.tabs.last?.restore(
+                    url: (try XCTUnwrap(URL(string: "https://s\(n)t\(i).example/"))),
+                    title: "s\(n) \(i)"
+                )
             }
         }
         first.switchSpace(to: home)

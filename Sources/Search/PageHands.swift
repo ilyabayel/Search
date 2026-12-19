@@ -707,6 +707,7 @@ enum PageHands {
 final class PageRoom {
     static let shared = PageRoom()
     private(set) var window: NSWindow?
+    private var screenObserver: NSObjectProtocol?
 
     /// The room, made the first time it is needed.
     func made() -> NSWindow {
@@ -735,7 +736,7 @@ final class PageRoom {
         // screen, and pulls them onto the one left: the room showed as a
         // grey rectangle on the desktop until Search quit (#1421). Put back
         // far off each time the screens change.
-        NotificationCenter.default.addObserver(
+        screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main

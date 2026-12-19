@@ -333,8 +333,7 @@ struct PinPreviewCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if let picture {
                 Image(nsImage: picture)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
+                    .resizable().scaledToFill()
                     .frame(width: Self.width, height: Self.width * 0.62, alignment: .top)
                     .clipped()
             }

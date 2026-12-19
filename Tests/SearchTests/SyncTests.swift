@@ -249,7 +249,7 @@ final class SyncTests: XCTestCase {
             written: 1,
             items: ["x": SyncEntry(v: nil, t: 1e12, d: "N")]
         )
-        try SyncMerge.encode(newer)!.write(to: dir.appendingPathComponent("N.json"))
+        try (try XCTUnwrap(SyncMerge.encode(newer))).write(to: dir.appendingPathComponent("N.json"))
         let elsewhere = SyncFile(
             format: 1,
             device: "P",
@@ -258,7 +258,7 @@ final class SyncTests: XCTestCase {
             written: 1,
             items: ["y": SyncEntry(v: nil, t: 1e12, d: "P")]
         )
-        try SyncMerge.encode(elsewhere)!.write(to: dir.appendingPathComponent("P.json"))
+        try (try XCTUnwrap(SyncMerge.encode(elsewhere))).write(to: dir.appendingPathComponent("P.json"))
         // A readable file with one bad stamp: that entry alone is left out.
         let odd = SyncFile(
             format: 1,
@@ -268,7 +268,7 @@ final class SyncTests: XCTestCase {
             written: 1,
             items: ["x": SyncEntry(v: nil, t: -5, d: "O"), "z": SyncEntry(v: "3", t: 2000, d: "O")]
         )
-        try SyncMerge.encode(odd)!.write(to: dir.appendingPathComponent("O.json"))
+        try (try XCTUnwrap(SyncMerge.encode(odd))).write(to: dir.appendingPathComponent("O.json"))
         a.pass(at: 3000)
         XCTAssertEqual(a.items, ["x": "1", "y": "2", "z": "3"])
         XCTAssertNil(SyncMerge.decode(Data("[]".utf8), scope: "app"))
@@ -620,9 +620,9 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(b.pins.map(\.id), [mail.id, docs.id])
     }
 
-    func testAnOlderMacsPinNeverTakesAPinOutOfItsFolder() {
+    func testAnOlderMacsPinNeverTakesAPinOutOfItsFolder() throws {
         let (a, b, o) = twoMacs(old: true)
-        let old = o!
+        let old = (try XCTUnwrap(o))
         let work = PinFolder(id: UUID(), name: "Work")
         var mail = pin("M", "https://mail.example/", listed: true)
         mail.folder = work.id

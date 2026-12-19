@@ -49,7 +49,7 @@ enum SourceTree {
 
         func frameNode(_ frame: DeveloperToolsSession.ResourceFrame) -> SourceTreeNode {
             let name: String
-            if frame.parent == nil || !known.contains(frame.parent!) {
+            if frame.parent.map(known.contains) != true {
                 name = "top"
             } else if !frame.name.isEmpty {
                 name = frame.name
@@ -65,7 +65,7 @@ enum SourceTree {
             children += frames.filter { $0.parent == frame.id }.map(frameNode)
             return SourceTreeNode(id: "f:" + frame.id, name: name, kind: .frame, children: children)
         }
-        return frames.filter { $0.parent == nil || !known.contains($0.parent!) }.map(frameNode)
+        return frames.filter { $0.parent.map(known.contains) != true }.map(frameNode)
     }
 
     /// Chrome's name for where a URL is from: its host (and port), or
@@ -86,7 +86,7 @@ enum SourceTree {
         let grouped = Dictionary(grouping: resources) { origin(of: $0.url) }
         return grouped.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
             let root = Folder()
-            for resource in grouped[name]! {
+            for resource in grouped[name, default: []] {
                 var folder = root
                 for component in folders(of: resource.url) {
                     if let next = folder.folders[component] {
@@ -111,7 +111,7 @@ enum SourceTree {
         let grouped = Dictionary(grouping: resources) { DeveloperSourceMapURL.origin(of: $0.url) }
         return grouped.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
             let root = Folder()
-            for resource in grouped[name]! {
+            for resource in grouped[name, default: []] {
                 var folder = root
                 for component in DeveloperSourceMapURL.folders(of: resource.url) {
                     if let next = folder.folders[component] {
@@ -221,9 +221,11 @@ enum SourceTree {
 
     private static func contents(_ folder: Folder, id: String) -> [SourceTreeNode] {
         let sortedFolders = folder.folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        var nodes: [SourceTreeNode] = sortedFolders.map { name in
+        var nodes: [SourceTreeNode] = sortedFolders.compactMap { name in
             var name = name
-            var current = folder.folders[name]!
+            guard var current = folder.folders[name] else {
+                return nil
+            }
             // a/b/c when a holds only b, and b only c.
             while current.files.isEmpty, current.folders.count == 1, let (child, next) = current.folders.first {
                 name += "/" + child
@@ -780,7 +782,7 @@ struct DeveloperSourcesNavigator: View {
 
     private var contentScripts: some View {
         Group {
-            if session.contentScripts.filter({ matches($0.url) }).isEmpty {
+            if !session.contentScripts.contains { matches($0.url) } {
                 Text("No content scripts in this page")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

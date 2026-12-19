@@ -150,7 +150,7 @@ final class UpdateQuitTabsTests: XCTestCase {
         extra.restore(url: URL(string: "https://brought-in.example/")!, title: "Brought in")
         second.parked[other]?.tabs.append(extra)
         quit(second)
-        XCTAssertEqual(Set(saved(other)), Set(spaces[other]! + ["https://brought-in.example/"]))
+        XCTAssertEqual(Set(saved(other)), Set((try XCTUnwrap(spaces[other])) + ["https://brought-in.example/"]))
         let third = launch()
         third.preloadSpaces()
         let row = third.parked[other]?.tabs.compactMap { ($0.pending ?? $0.address)?.absoluteString } ?? []
@@ -168,6 +168,6 @@ final class UpdateQuitTabsTests: XCTestCase {
         let other = try XCTUnwrap(spaces.keys.first { $0 != home })
         second.parked[other] = Parked(tabs: [], active: nil, splits: [])
         quit(second)
-        XCTAssertEqual(Set(saved(other)), Set(spaces[other]!))
+        XCTAssertEqual(Set(saved(other)), Set((try XCTUnwrap(spaces[other]))))
     }
 }

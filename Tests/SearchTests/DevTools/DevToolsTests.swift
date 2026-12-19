@@ -7,19 +7,19 @@ import XCTest
 
 private typealias PageTab = Search.Tab
 
-/// Developer tools packages, headless, in a window that is never shown.
-/// With nothing installed Search is as it was. Developer Tools Lite,
-/// installed from a local feed, works on real pages from a loopback server:
-/// Lighthouse flags what a bad page gets wrong and not a good one; a
-/// recorded form flow plays back; the device toolbar's size and location
-/// reach the page; a hostile page sees and reaches nothing of it. Removed,
-/// its files are gone. A tampered package, a wrong hash, a wrong signer and
-/// a wrong API version are each refused, leaving nothing behind.
-///
-/// Needs the package built first: SEARCH_TEST_DEVTOOLS names a folder with
-/// DevToolsLite-<arch>-<version>.zip and DevToolsLite.entry.json, as
-/// `SEARCH_SIGN_IDENTITY=- ./build.sh release devtools` makes in build/devtools.
-/// The package, once loaded, stays for the run: the tests are in order.
+// Developer tools packages, headless, in a window that is never shown.
+// With nothing installed Search is as it was. Developer Tools Lite,
+// installed from a local feed, works on real pages from a loopback server:
+// Lighthouse flags what a bad page gets wrong and not a good one; a
+// recorded form flow plays back; the device toolbar's size and location
+// reach the page; a hostile page sees and reaches nothing of it. Removed,
+// its files are gone. A tampered package, a wrong hash, a wrong signer and
+// a wrong API version are each refused, leaving nothing behind.
+//
+// Needs the package built first: SEARCH_TEST_DEVTOOLS names a folder with
+// DevToolsLite-<arch>-<version>.zip and DevToolsLite.entry.json, as
+// `SEARCH_SIGN_IDENTITY=- ./build.sh release devtools` makes in build/devtools.
+// The package, once loaded, stays for the run: the tests are in order.
 // Run this suite in its own process (swift test --filter DevToolsTests).
 // A process that already loaded Full cannot test the initially idle state.
 @MainActor
@@ -649,7 +649,7 @@ final class DevToolsTests: XCTestCase {
         if let tab = self.tab {
             browser.close(tab)
         }
-        let server = origin ?? self.server!
+        let server = try origin ?? XCTUnwrap(self.server)
         let tab = browser.open(URL(string: "about:blank")!, foreground: true)
         self.tab = tab
         window.contentView = tab.web

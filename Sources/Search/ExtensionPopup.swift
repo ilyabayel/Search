@@ -585,7 +585,7 @@ final class ExtensionPopup: NSObject, WKUIDelegate, WKNavigationDelegate, NSPopo
 
     /// Loaded: followed, and shown a moment later whatever it has, for a
     /// popup that really is next to nothing.
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         guard webView === web else {
             return
         }
