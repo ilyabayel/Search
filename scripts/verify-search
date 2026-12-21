@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Build Search and verify its required XCTest suites in separate processes."""
+
+import re
+import subprocess
+
+
+SUITES = ("EngineSuggestTests", "SuggestionRowWordsTests", "OmniboxTransitionTests")
+
+
+def main():
+    subprocess.run(["swift", "build", "--product", "Search"], check=True)
+    subprocess.run(["swift", "build", "--build-tests"], check=True)
+    test = ["swift", "test", "--skip-build", "--disable-swift-testing"]
+    listing = subprocess.check_output([*test, "list"], text=True).splitlines()
+
+    discovered = {}
+    for suite in SUITES:
+        prefix = f"SearchTests.{suite}/"
+        cases = {line.removeprefix(prefix) for line in listing if line.startswith(prefix)}
+        discovered[suite] = cases
+        print(f"{suite}: discovered {len(cases)} tests", flush=True)
+    missing = [suite for suite, cases in discovered.items() if not cases]
+    if missing:
+        raise SystemExit(f"No tests discovered in required suites: {', '.join(missing)}")
+
+    for suite, cases in discovered.items():
+        qualified = re.escape(f"SearchTests.{suite}")
+        result = subprocess.run(
+            [*test, "--filter", f"^{qualified}/"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        print(result.stdout, end="", flush=True)
+        result.check_returncode()
+        passed = set(re.findall(rf"^Test Case '-\[{qualified} (\w+)\]' passed", result.stdout, re.MULTILINE))
+        if passed != cases:
+            raise SystemExit(f"{suite}: expected {len(cases)} discovered tests to pass, saw {len(passed)}")
+
+
+if __name__ == "__main__":
+    main()

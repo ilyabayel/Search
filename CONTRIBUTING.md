@@ -45,7 +45,7 @@ swiftformat --lint .            # check formatting without modifying files
 swiftformat Sources/Search/Fold.swift  # format a file you are editing
 ```
 
-Both checks run on pull requests and on `main`. Formatting uses four spaces,
+Both checks run on pull requests and pushes to `main` and `develop`. Formatting uses four spaces,
 same-line opening braces, a 120-column wrapping target, and an explicit list
 of layout rules. SwiftLint checks unsafe optional access, delegate ownership,
 notification observers, collection operations and function complexity, among
@@ -60,6 +60,11 @@ need more targeted refactoring. SwiftLint flags new violations. Remove
 resolved baseline entries when cleaning up a file, and review baseline
 changes together with updates to the lint rules or tool versions. Avoid
 adding new suppressions simply to make CI pass.
+
+The separate Search Verification check builds the Search executable and runs
+the focused suggestion suites. Run `rtk proxy python3 scripts/verify-search`
+from the repository root to reproduce it. See the [verification guide](docs/refactoring/VERIFICATION.md)
+for the Xcode version, test discovery checks and full-suite limitations.
 
 ## What doesn't
 

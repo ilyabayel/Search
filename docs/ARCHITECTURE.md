@@ -97,6 +97,6 @@ Capture a consistent immutable snapshot before background work. The persistence 
 
 ## Verification
 
-At the baseline revision, Swift Quality checks SwiftLint and SwiftFormat. The agreed CI plan adds the application build, extracted module tests, allowed imports and target dependency checks. Require the full integration suite once stable. Track existing violations and reject increases.
+Swift Quality checks SwiftLint and SwiftFormat. Search Verification builds the executable and runs the three focused suggestion suites. See [F01 verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. The remaining CI plan adds extracted module tests, allowed imports and target dependency checks. Require the full integration suite once stable. Track existing violations and reject increases.
 
 Review new files over 400 lines, types over 250 lines, functions over 50 lines and cyclomatic complexity above 10. Use a separate informational report for these review thresholds. The existing [SwiftLint configuration](../.swiftlint.yml) runs in strict mode and keeps its own blocking thresholds.
