@@ -791,7 +791,8 @@ final class Browser: NSObject, ObservableObject {
     /// window again — every row, every pin — and the menu bar with it.
     var typed: String {
         get { typing.typed }
-        set { typing.typed = newValue
+        set {
+            typing.typed = newValue
             guess()
             warmBlank()
         }
@@ -2536,11 +2537,13 @@ final class Browser: NSObject, ObservableObject {
         let frame = list.frame
         guard ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
               ApplePasswords.belongs(apple.sites, to: appleHost),
-              frame.map({ FormRelay.sameSiteFrame(
-                  scheme: $0.securityOrigin.protocol,
-                  host: $0.securityOrigin.host,
-                  as: tab.pageAddress
-              ) }) ?? true
+              frame.map({
+                  FormRelay.sameSiteFrame(
+                      scheme: $0.securityOrigin.protocol,
+                      host: $0.securityOrigin.host,
+                      as: tab.pageAddress
+                  )
+              }) ?? true
         else {
             return
         }
@@ -2571,11 +2574,13 @@ final class Browser: NSObject, ObservableObject {
                   tab.id == activeID,
                   ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
                   ApplePasswords.belongs(found.sites, to: appleHost),
-                  frame.map({ FormRelay.sameSiteFrame(
-                      scheme: $0.securityOrigin.protocol,
-                      host: $0.securityOrigin.host,
-                      as: tab.pageAddress
-                  ) }) ?? true
+                  frame.map({
+                      FormRelay.sameSiteFrame(
+                          scheme: $0.securityOrigin.protocol,
+                          host: $0.securityOrigin.host,
+                          as: tab.pageAddress
+                      )
+                  }) ?? true
             else {
                 return
             }
@@ -2614,11 +2619,13 @@ final class Browser: NSObject, ObservableObject {
         let frame = list.frame
         guard ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
               ApplePasswords.codeBelongs(code.domain, to: appleHost, wide: list.wide),
-              frame.map({ FormRelay.sameSiteFrame(
-                  scheme: $0.securityOrigin.protocol,
-                  host: $0.securityOrigin.host,
-                  as: tab.pageAddress
-              ) }) ?? true
+              frame.map({
+                  FormRelay.sameSiteFrame(
+                      scheme: $0.securityOrigin.protocol,
+                      host: $0.securityOrigin.host,
+                      as: tab.pageAddress
+                  )
+              }) ?? true
         else {
             return
         }
@@ -2640,11 +2647,13 @@ final class Browser: NSObject, ObservableObject {
             guard tabs.contains(where: { $0 === tab }),
                   tab.id == activeID,
                   ApplePasswords.offers(on: tab.pageAddress, privateTab: tab.shy) == appleHost,
-                  frame.map({ FormRelay.sameSiteFrame(
-                      scheme: $0.securityOrigin.protocol,
-                      host: $0.securityOrigin.host,
-                      as: tab.pageAddress
-                  ) }) ?? true,
+                  frame.map({
+                      FormRelay.sameSiteFrame(
+                          scheme: $0.securityOrigin.protocol,
+                          host: $0.securityOrigin.host,
+                          as: tab.pageAddress
+                      )
+                  }) ?? true,
                   let page = tab.pageAddress
             else {
                 return
@@ -2834,11 +2843,13 @@ final class Browser: NSObject, ObservableObject {
         let frame = list.frame
         guard curtain.host(of: tab.pageAddress) == list.host,
               (tab.pageAddress?.scheme?.lowercased() == "http") == list.clear,
-              frame.map({ FormRelay.sameSiteFrame(
-                  scheme: $0.securityOrigin.protocol,
-                  host: $0.securityOrigin.host,
-                  as: tab.pageAddress
-              ) }) ?? true
+              frame.map({
+                  FormRelay.sameSiteFrame(
+                      scheme: $0.securityOrigin.protocol,
+                      host: $0.securityOrigin.host,
+                      as: tab.pageAddress
+                  )
+              }) ?? true
         else {
             return
         }
@@ -2875,11 +2886,13 @@ final class Browser: NSObject, ObservableObject {
         guard tabs.contains(where: { $0.id == tab.id }),
               curtain.host(of: tab.pageAddress) == host,
               (tab.pageAddress?.scheme?.lowercased() == "http") == clear,
-              frame.map({ FormRelay.sameSiteFrame(
-                  scheme: $0.securityOrigin.protocol,
-                  host: $0.securityOrigin.host,
-                  as: tab.pageAddress
-              ) }) ?? true
+              frame.map({
+                  FormRelay.sameSiteFrame(
+                      scheme: $0.securityOrigin.protocol,
+                      host: $0.securityOrigin.host,
+                      as: tab.pageAddress
+                  )
+              }) ?? true
         else {
             return
         }
@@ -3230,10 +3243,12 @@ final class Browser: NSObject, ObservableObject {
             announce(said)
             return
         }
-        Task { announce((await takeFile(
-            url,
-            replacing: replacing ? { [weak self] in self?.confirmReplacing($0, $1, dropped: $2) ?? false } : nil
-        )).said) }
+        Task {
+            announce((await takeFile(
+                url,
+                replacing: replacing ? { [weak self] in self?.confirmReplacing($0, $1, dropped: $2) ?? false } : nil
+            )).said)
+        }
     }
 
     /// Asked before a file's bookmarks take the place of these: what goes
@@ -5418,7 +5433,8 @@ final class Browser: NSObject, ObservableObject {
         // moved to. With them on, the last space is chosen below.
         spaceID = prefs.usesSpaces
             ? loaded.first?.id ?? Space.firstID
-            : { let home = Profiles.shared.profile(profile).home
+            : {
+                let home = Profiles.shared.profile(profile).home
                 return loaded.contains { $0.id == home } ? home : loaded.first?.id ?? home
             }()
         super.init()
@@ -6271,9 +6287,11 @@ final class Browser: NSObject, ObservableObject {
                 guard let self else {
                     return
                 }
-                DispatchQueue.main.async { for tab in self.tabs + self.parkedTabs {
-                    tab.playbackChanged()
-                } }
+                DispatchQueue.main.async {
+                    for tab in self.tabs + self.parkedTabs {
+                        tab.playbackChanged()
+                    }
+                }
             }
             .store(in: &bag)
 
@@ -8411,7 +8429,8 @@ final class Browser: NSObject, ObservableObject {
         // stay in it, and the new tab is another. With Settings › Tabs ›
         // ⌘T always opens another tab, none is reused, as in Safari.
         if !prefs.newTabEveryTime,
-           let blank = tabs.last(where: { $0.isBlank && !$0.bench && !$0.shy && split(for: $0) == nil
+           let blank = tabs.last(where: {
+               $0.isBlank && !$0.bench && !$0.shy && split(for: $0) == nil
                    && !(prefs.usesTabGroups && group(of: $0) != nil) && !holdsWords($0)
            }) {
             placeBlank(blank)
@@ -9910,8 +9929,9 @@ final class Browser: NSObject, ObservableObject {
         else {
             return
         }
-        let members = tabs.filter { $0.groupID == id && $0.pin == nil && !$0.bench
-            && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        let members = tabs.filter {
+            $0.groupID == id && $0.pin == nil && !$0.bench
+                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
         }
         guard !members.isEmpty else {
             return
@@ -10001,8 +10021,9 @@ final class Browser: NSObject, ObservableObject {
         }
         let subtree = pinFolderSubtree(id)
         let members = tabs.filter { $0.pin != nil && $0.pinFolder.map(subtree.contains) == true }
-        let movable = members.filter { takesFolder($0) && !$0.bench
-            && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        let movable = members.filter {
+            takesFolder($0) && !$0.bench
+                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
         }
         let from = spaceID
         let complete: () -> Void = { [weak self] in
@@ -10318,8 +10339,9 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         let row = source == spaceID ? tabs : parked[source]?.tabs ?? []
-        let members = row.filter { $0.groupID == id && $0.pin == nil && !$0.bench && !$0.everywhere
-            && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        let members = row.filter {
+            $0.groupID == id && $0.pin == nil && !$0.bench && !$0.everywhere
+                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
         }
         guard !members.isEmpty else {
             return moveEmptyGroup(group, from: source, to: target)
@@ -10569,10 +10591,12 @@ final class Browser: NSObject, ObservableObject {
             guard let target else {
                 return !privateWindow && (tabs.count > 1 || moving.contains { !$0.isBlank })
             }
-            return target !== self && !target.retired && !target.shut && moving.allSatisfy { acceptsMove(
-                of: $0,
-                to: target
-            ) }
+            return target !== self && !target.retired && !target.shut && moving.allSatisfy {
+                acceptsMove(
+                    of: $0,
+                    to: target
+                )
+            }
         }
         guard canMove() else {
             return
@@ -11121,9 +11145,12 @@ final class Browser: NSObject, ObservableObject {
         }
         let ids = Set(moving.map(\.id))
         var row = tabs.filter { !ids.contains($0.id) }
-        let insertion = loose.flatMap { id in row.firstIndex { $0.id == id && $0.pin == nil &&
-                (!prefs.usesTabGroups || group(of: $0) == nil)
-        } }
+        let insertion = loose.flatMap { id in
+            row.firstIndex {
+                $0.id == id && $0.pin == nil &&
+                    (!prefs.usesTabGroups || group(of: $0) == nil)
+            }
+        }
         guard loose == nil || insertion != nil else {
             return
         }
@@ -13735,9 +13762,11 @@ final class Browser: NSObject, ObservableObject {
         tab.groundTitle = { [weak self] tab in self?.groundTitle(tab) }
         tab.onGround = { [weak self] tab in self?.toggleGround(tab) }
         tab
-            .isKept = { [weak self] tab in self.flatMap { browser in
-                tab.address.map(browser.bookmarks.contains)
-            } ?? false }
+            .isKept = { [weak self] tab in
+                self.flatMap { browser in
+                    tab.address.map(browser.bookmarks.contains)
+                } ?? false
+            }
         tab.onSearch = { [weak self] tab, text in
             guard let self, let url = self.searchURL(for: text) else {
                 return
@@ -16075,11 +16104,13 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 tab.setAddressOptimistically(url)
             }
             let screen = (webView.window?.screen ?? NSScreen.main)?.visibleFrame
-            let frame = screen.map { Browsers.popupFrame(
-                width: windowFeatures.width?.doubleValue,
-                height: windowFeatures.height?.doubleValue,
-                on: $0
-            ) }
+            let frame = screen.map {
+                Browsers.popupFrame(
+                    width: windowFeatures.width?.doubleValue,
+                    height: windowFeatures.height?.doubleValue,
+                    on: $0
+                )
+            }
             Browsers.open(popup, frame: frame)
             return tab.web
         }
@@ -17941,14 +17972,16 @@ extension Browser: WKDownloadDelegate {
             guard let path else {
                 return
             }
-            _ = list.withUnsafeBytes { setxattr(
-                path,
-                "com.apple.metadata:kMDItemWhereFroms",
-                $0.baseAddress,
-                list.count,
-                0,
-                0
-            ) }
+            _ = list.withUnsafeBytes {
+                setxattr(
+                    path,
+                    "com.apple.metadata:kMDItemWhereFroms",
+                    $0.baseAddress,
+                    list.count,
+                    0,
+                    0
+                )
+            }
         }
     }
 
@@ -18040,9 +18073,11 @@ extension Browser: WKDownloadDelegate {
             }
             keepDownloadsFolder(picked.deletingLastPathComponent(), for: refused)
             target = picked
-            defer { for (browser, other) in waiting {
-                browser.moveAfterRefusal(other)
-            } }
+            defer {
+                for (browser, other) in waiting {
+                    browser.moveAfterRefusal(other)
+                }
+            }
         }
         entry.retryName = target.lastPathComponent
         guard let operation = fetches.beginRetry(entry, destination: { target }),

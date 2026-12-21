@@ -539,11 +539,13 @@ struct DeveloperSourcePane: View {
                         ) : resource.url
                 )
             }
-        files += DeveloperSnippets.shared.snippets.map { QuickOpenFile(
-            id: "s:" + $0.name,
-            name: $0.name,
-            detail: "Snippets"
-        ) }
+        files += DeveloperSnippets.shared.snippets.map {
+            QuickOpenFile(
+                id: "s:" + $0.name,
+                name: $0.name,
+                detail: "Snippets"
+            )
+        }
         return files
     }
 
@@ -776,7 +778,8 @@ struct DeveloperSourcePane: View {
                 coverage: coverageLines,
                 profile: profileLines,
                 inlineValues: inlineAnnotations?.key == key ? inlineAnnotations?.lines ?? [:] : [:],
-                moved: { position = $0
+                moved: {
+                    position = $0
                     document.caret = $0.offset
                 },
                 revealed: { serial in DispatchQueue.main.async { session.revealedSource(serial) } }
@@ -917,7 +920,8 @@ struct DeveloperSourcePane: View {
                 .help("Run snippet (⌘↩)")
                 Text("⌘↩").foregroundStyle(.secondary)
                 if ran {
-                    Button("Show result in Console") { session.select(.console)
+                    Button("Show result in Console") {
+                        session.select(.console)
                         ran = false
                     }
                     .buttonStyle(.link)
@@ -2129,10 +2133,11 @@ final class SourceTextView: NSTextView {
         if let actions, actions.run != nil {
             menu.addItem(.separator())
             menu.addItem(
-                item("Run") { [weak self] in guard let self else {
-                    return
-                }
-                actions.run?(self.string)
+                item("Run") { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    actions.run?(self.string)
                 }
             )
         }
@@ -2241,10 +2246,12 @@ final class SourceTextView: NSTextView {
             }
         } else {
             menu.addItem(item("Add breakpoint") { actions.toggleBreakpoint(line) })
-            menu.addItem(item("Add conditional breakpoint…") { [weak self] in self?.editBreakpoint(
-                line: line,
-                kind: .conditional
-            ) })
+            menu.addItem(item("Add conditional breakpoint…") { [weak self] in
+                self?.editBreakpoint(
+                    line: line,
+                    kind: .conditional
+                )
+            })
             menu.addItem(item("Add logpoint…") { [weak self] in self?.editBreakpoint(line: line, kind: .logpoint) })
             menu.addItem(item("Never pause here") { actions.setBreakpoint(line, "false", nil) })
         }

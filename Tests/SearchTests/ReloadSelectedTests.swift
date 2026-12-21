@@ -17,7 +17,8 @@ final class ReloadSelectedTests: XCTestCase {
         NSApp.setActivationPolicy(.prohibited)
         let browser = Browser(record: WindowRecord())
         let saved = browser.prefs.usesTabGroups
-        defer { browser.closeAll()
+        defer {
+            browser.closeAll()
             browser.prefs.usesTabGroups = saved
         }
         browser.prefs.usesTabGroups = false

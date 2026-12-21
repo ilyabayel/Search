@@ -705,10 +705,12 @@ final class PageTranslator {
 
     @available(macOS 15, *)
     private static func translate(_ strings: [String], with session: TranslationSession) async throws -> [String] {
-        let requests = strings.enumerated().map { TranslationSession.Request(
-            sourceText: $0.element,
-            clientIdentifier: String($0.offset)
-        ) }
+        let requests = strings.enumerated().map {
+            TranslationSession.Request(
+                sourceText: $0.element,
+                clientIdentifier: String($0.offset)
+            )
+        }
         var out = strings
         for response in try await session.translations(from: requests) {
             if let index = response.clientIdentifier.flatMap(Int.init),

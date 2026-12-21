@@ -199,7 +199,8 @@ final class SpeedBenchTests: XCTestCase {
         let watch = prefs.objectWillChange.sink { published += 1 }
         let writes = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .sink { _ in written += 1 }
-        defer { watch.cancel()
+        defer {
+            watch.cancel()
             writes.cancel()
         }
         Bench.bodies = [:]

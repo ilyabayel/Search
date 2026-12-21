@@ -745,7 +745,8 @@ struct DeveloperDOMIssueWave: View {
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(marks, id: \.self) { mark in
-                    Button(mark.title) { shown = false
+                    Button(mark.title) {
+                        shown = false
                         open(mark.group)
                     }.buttonStyle(.link)
                 }

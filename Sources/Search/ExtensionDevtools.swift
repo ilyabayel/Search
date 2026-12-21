@@ -460,7 +460,8 @@ final class ExtensionDevtoolsHost: NSObject, WKNavigationDelegate {
                       Self.authorized(context: self.context, for: inspected, in: browser, owner: owner)?.web === self
                           .inspectedWeb,
                       let found = tabs
-                          .first(where: { ExtensionShims.located($0, context: self.context, owner: owner) === inspected
+                          .first(where: {
+                              ExtensionShims.located($0, context: self.context, owner: owner) === inspected
                           })?["id"] as? Int,
                       var parts = URLComponents(url: self.page, resolvingAgainstBaseURL: true)
                 else {

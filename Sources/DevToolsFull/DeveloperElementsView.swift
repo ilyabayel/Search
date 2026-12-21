@@ -214,10 +214,12 @@ struct DeveloperDOMTreeView: View {
                     .background {
                         GeometryReader { proxy in
                             Color.clear
-                                .onAppear { viewport = proxy.size.height
+                                .onAppear {
+                                    viewport = proxy.size.height
                                     viewportWidth = proxy.size.width
                                 }
-                                .onChange(of: proxy.size) { _, size in viewport = size.height
+                                .onChange(of: proxy.size) { _, size in
+                                    viewport = size.height
                                     viewportWidth = size.width
                                 }
                         }
@@ -836,10 +838,12 @@ struct DeveloperDOMTreeView: View {
                             + Text("=\"").foregroundStyle(Color.secondary)
                             + Text(value).foregroundStyle(Color.purple)
                             + Text("\"").foregroundStyle(Color.secondary))
-                            .onEditClick(select: { clickSelect(node.id) }) { start(
-                                .attribute(node.id, name),
-                                "\(name)=\"\(value)\""
-                            ) }
+                            .onEditClick(select: { clickSelect(node.id) }) {
+                                start(
+                                    .attribute(node.id, name),
+                                    "\(name)=\"\(value)\""
+                                )
+                            }
                     }
                 }
                 if editing == .newAttribute(node.id) {

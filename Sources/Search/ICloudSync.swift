@@ -1134,7 +1134,8 @@ final class ICloudSync: ObservableObject {
         stop()
         if let engine, ledger.joined {
             engine.delete([ledger.deviceKey])
-            Task.detached { _ = try? await ICloudSync.outside { try await engine.send() }
+            Task.detached {
+                _ = try? await ICloudSync.outside { try await engine.send() }
                 await engine.close()
             }
         } else {
@@ -2430,12 +2431,14 @@ final class CloudKitEngine: ICloudEngine, CKSyncEngineDelegate, @unchecked Senda
                     if let theirs = failure.error.serverRecord {
                         let found = CloudKitEngine.contents(theirs)
                         let fields = CloudKitEngine.fields(of: theirs)
-                        actions.append { owner.conflict(
-                            key,
-                            serverData: found?.data,
-                            serverAt: found?.at ?? .distantPast,
-                            fields: fields
-                        ) }
+                        actions.append {
+                            owner.conflict(
+                                key,
+                                serverData: found?.data,
+                                serverAt: found?.at ?? .distantPast,
+                                fields: fields
+                            )
+                        }
                     }
                 case .zoneNotFound:
                     // Deleted while this Mac had something to send: it

@@ -149,7 +149,8 @@ final class AppleKeeper {
         waitsForSearch: TimeInterval = AppleKeeper.waitsForSearch,
         nudgeEvery: TimeInterval = ApplePasswords.keepAliveEvery,
         installed: @escaping () -> Bool = { true },
-        onEnd: @escaping () -> Void = { HostPipe.stopAll(within: HostPipe.killGrace)
+        onEnd: @escaping () -> Void = {
+            HostPipe.stopAll(within: HostPipe.killGrace)
             exit(0)
         }
     ) {

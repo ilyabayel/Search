@@ -293,7 +293,8 @@ final class SplitLayoutTests: XCTestCase {
     func testAPinnedSplitIsOneSquareWithEachPagesIcon() throws {
         try withBrowser { browser, t in
             let rows = browser.prefs.listsPins, column = browser.prefs.sidebar
-            defer { browser.prefs.listsPins = rows
+            defer {
+                browser.prefs.listsPins = rows
                 browser.prefs.sidebar = column
             }
             browser.prefs.listsPins = false

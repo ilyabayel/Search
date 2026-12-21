@@ -291,7 +291,8 @@ final class CloseTabsBelowTests: XCTestCase {
             let method = try XCTUnwrap(class_getInstanceMethod(NSAlert.self, #selector(NSAlert.runModal)))
             let reply = imp_implementationWithBlock(cancel)
             let original = method_setImplementation(method, reply)
-            defer { method_setImplementation(method, original)
+            defer {
+                method_setImplementation(method, original)
                 imp_removeBlock(reply)
             }
 

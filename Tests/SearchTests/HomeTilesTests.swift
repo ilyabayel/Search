@@ -265,7 +265,8 @@ final class HomeTilesTests: XCTestCase {
         _ = browser.newTab()
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer { browser.prefs.homeTiles = was
+        defer {
+            browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -302,7 +303,8 @@ final class HomeTilesTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer { browser.prefs.homeTiles = was
+        defer {
+            browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -332,7 +334,8 @@ final class HomeTilesTests: XCTestCase {
         _ = browser.newTab()
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer { browser.prefs.homeTiles = was
+        defer {
+            browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -479,7 +482,8 @@ final class HomeTilesTests: XCTestCase {
         _ = browser.newTab()
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        defer { browser.prefs.homeTiles = was
+        defer {
+            browser.prefs.homeTiles = was
             browser.bookmarks.adopt(saved)
             browser.closeAll()
         }
@@ -560,7 +564,8 @@ final class HomeTilesTests: XCTestCase {
 
     private func await_(_ work: @escaping @MainActor () async -> Void) {
         let done = expectation(description: "adopted")
-        Task { await work()
+        Task {
+            await work()
             done.fulfill()
         }
         wait(for: [done], timeout: 5)

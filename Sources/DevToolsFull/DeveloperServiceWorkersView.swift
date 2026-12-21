@@ -214,7 +214,8 @@ struct DeveloperServiceWorkersView: View {
         busy = registration.scope
         message = nil
         Task {
-            defer { busy = nil
+            defer {
+                busy = nil
                 tick += 1
             }
             do {

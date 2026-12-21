@@ -603,7 +603,8 @@ final class ExtensionFetchTests: XCTestCase {
     /// Whatever the work, the request waits no longer than it was given.
     func testWithin() async {
         let started = Date()
-        let late = await ExtensionFetch.within(0.1, lane: "test-within") { Thread.sleep(forTimeInterval: 1)
+        let late = await ExtensionFetch.within(0.1, lane: "test-within") {
+            Thread.sleep(forTimeInterval: 1)
             return 1
         }
         XCTAssertNil(late)
@@ -672,13 +673,15 @@ final class ExtensionFetchTests: XCTestCase {
     /// deadline and isn't tried again.
     func testURLFilterBounds() throws {
         let huge = (try XCTUnwrap(URL(string: "https://x.example/" + String(repeating: "a", count: 1_000_000))))
-        let rules = (1...500).map { rule(
-            $0,
-            1,
-            "modifyHeaders",
-            [["header": "X-A", "operation": "set", "value": "1"]],
-            ["urlFilter": String(repeating: "*a", count: 2000) + "b"]
-        ) }
+        let rules = (1...500).map {
+            rule(
+                $0,
+                1,
+                "modifyHeaders",
+                [["header": "X-A", "operation": "set", "value": "1"]],
+                ["urlFilter": String(repeating: "*a", count: 2000) + "b"]
+            )
+        }
         var started = Date()
         XCTAssertEqual(ExtensionFetch.headerChanges(rules, url: huge, method: "GET")?.isEmpty, true)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1, "over 8 KB: not tried")
@@ -752,9 +755,12 @@ final class ExtensionFetchTests: XCTestCase {
         XCTAssertEqual(peak, 1, "never two at once")
         // A full lane takes nothing more.
         for _ in 0..<4 {
-            Task { _ = await ExtensionFetch.within(0.01, lane: id) { Thread.sleep(forTimeInterval: 0.5)
-                return 0
-            } }
+            Task {
+                _ = await ExtensionFetch.within(0.01, lane: id) {
+                    Thread.sleep(forTimeInterval: 0.5)
+                    return 0
+                }
+            }
         }
         try? await Task.sleep(for: .milliseconds(50))
         let refused = Date()

@@ -620,15 +620,17 @@ final class Favicons {
                 // A failed probe can still fall back to the requested site's favicon.ico.
                 let declared = (result?["icons"] as? [[String: String]]) ?? []
                 let candidates = Favicons.rank(declared, page: url, dark: dark)
-                Task { await self.download(
-                    candidates,
-                    site: site,
-                    page: page,
-                    dark: dark,
-                    shy: shy,
-                    store: store,
-                    live: live
-                ) }
+                Task {
+                    await self.download(
+                        candidates,
+                        site: site,
+                        page: page,
+                        dark: dark,
+                        shy: shy,
+                        store: store,
+                        live: live
+                    )
+                }
             }
         }
     }
@@ -726,15 +728,17 @@ final class Favicons {
             if !shy, Favicons.fresh(other) {
                 kept = try? Data(contentsOf: Favicons.svg(other))
             }
-            var answer = kept.map { (
-                $0,
-                URLResponse(
-                    url: candidate,
-                    mimeType: "image/svg+xml",
-                    expectedContentLength: $0.count,
-                    textEncodingName: nil
+            var answer = kept.map {
+                (
+                    $0,
+                    URLResponse(
+                        url: candidate,
+                        mimeType: "image/svg+xml",
+                        expectedContentLength: $0.count,
+                        textEncodingName: nil
+                    )
                 )
-            ) }
+            }
             asked = true
             if answer == nil {
                 answer = try? await Favicons.readIcon(candidate, session: session)

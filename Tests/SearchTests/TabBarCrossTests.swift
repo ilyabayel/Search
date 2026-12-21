@@ -78,7 +78,8 @@ final class TabBarCrossTests: XCTestCase {
             defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: ZStack { Palette.ground
+        window.contentView = NSHostingView(rootView: ZStack {
+            Palette.ground
             TabBar(browser: browser)
         })
         window.orderFrontRegardless()
@@ -141,7 +142,8 @@ final class TabBarCrossTests: XCTestCase {
             defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: ZStack { Palette.ground
+        window.contentView = NSHostingView(rootView: ZStack {
+            Palette.ground
             TabBar(browser: browser)
         })
         window.orderFrontRegardless()

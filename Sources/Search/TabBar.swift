@@ -700,11 +700,13 @@ struct TabBar: View {
                 onDropTab: { source, point in drop(source, at: point) },
                 groupDestination: { source, point in destination(source, at: point) },
                 loose: group == nil && tab.pin == nil ? looseFrames : nil,
-                outside: { lifted in browser.dragOut(
-                    tab,
-                    at: TabDrag.shared.pointer(in: browser),
-                    tearing: lifted
-                ) },
+                outside: { lifted in
+                    browser.dragOut(
+                        tab,
+                        at: TabDrag.shared.pointer(in: browser),
+                        tearing: lifted
+                    )
+                },
                 browser: browser,
                 tab: tab,
                 holding: { carrying = $0 },
@@ -782,7 +784,8 @@ struct TabBar: View {
                 width: width,
                 room: room,
                 pill: pill,
-                close: interactive ? { hold(width)
+                close: interactive ? {
+                    hold(width)
                     browser.close(tab)
                 } : {}
             )
@@ -946,19 +949,23 @@ struct TabBar: View {
         let extra = pairWidthExtra(in: looseTabs, base: each, splits: browser.splits)
         let headers = browser.prefs.usesTabGroups ? CGFloat(browser.tabGroups.count) : 0
         let headingWidth = browser.prefs.usesTabGroups
-            ? browser.tabGroups.reduce(CGFloat.zero) { $0 + GroupHeading.width(
-                for: $1.name,
-                numbered: browser.prefs.showsTabShortcuts && $1.collapsed
-            ) } : 0
+            ? browser.tabGroups.reduce(CGFloat.zero) {
+                $0 + GroupHeading.width(
+                    for: $1.name,
+                    numbered: browser.prefs.showsTabShortcuts && $1.collapsed
+                )
+            } : 0
         let shown = Int(pinned + loose + headers)
         var total = pinned * Metrics.pinWidth + loose * each + extra
             + headingWidth + CGFloat(max(0, shown - 1)) * runGap
             + (pinLine ? PinLine.width + runGap : 0) + bandAir
         if let id = browser.editingTab, let tab = browser.tabs.first(where: { $0.id == id }) {
-            let splitWidth = browser.prefs.splitView ? browser.split(for: tab).map { splitItemWidth(
-                base: each,
-                pages: $0.tabs.count
-            ) } : nil
+            let splitWidth = browser.prefs.splitView ? browser.split(for: tab).map {
+                splitItemWidth(
+                    base: each,
+                    pages: $0.tabs.count
+                )
+            } : nil
             let oldWidth = splitWidth ?? (tab.pin != nil ? Metrics.pinWidth : each)
             total += min(340, strip - lights - leading - 12) - oldWidth
         }
@@ -1003,10 +1010,12 @@ struct TabBar: View {
             }
             let extra = pairWidthExtra(in: items, base: Metrics.tabMinWidth, splits: browser.splits)
             let spent = CGFloat(pins) * Metrics.pinWidth + extra
-                + browser.tabGroups.reduce(CGFloat.zero) { $0 + GroupHeading.width(
-                    for: $1.name,
-                    numbered: browser.prefs.showsTabShortcuts && $1.collapsed
-                ) }
+                + browser.tabGroups.reduce(CGFloat.zero) {
+                    $0 + GroupHeading.width(
+                        for: $1.name,
+                        numbered: browser.prefs.showsTabShortcuts && $1.collapsed
+                    )
+                }
                 + CGFloat(max(0, pins + count + browser.tabGroups.count - 1)) * runGap
                 + (pinLine ? PinLine.width + runGap : 0) + bandAir
             return max(Metrics.tabMinWidth, min(Metrics.tabWidth, (room(in: strip) - spent) / CGFloat(count)))
@@ -1237,13 +1246,15 @@ struct Helm: View {
                     // ⌥⌘R has no button. Nothing to offer while the door is Stop.
                     .contextMenu {
                         if !nav.loading && enabled {
-                            Button("Reload Page") { front()
+                            Button("Reload Page") {
+                                front()
                                 browser.reload()
                             }
                             .shortcut("view.reload")
                         }
                         if !nav.loading && tab.isWeb {
-                            Button("Reload Page From Origin") { front()
+                            Button("Reload Page From Origin") {
+                                front()
                                 browser.reload(fromOrigin: true)
                             }
                             .shortcut("view.reloadOrigin")
@@ -2309,7 +2320,8 @@ struct Carried: ViewModifier {
                 including: editingHeading ? .subviews : .all
             )
             .onChange(of: carrying) {
-                _, now in if !now {
+                _, now in
+                if !now {
                     callOff()
                 }
             }
@@ -2943,22 +2955,30 @@ struct TabMenu: View {
             groupMenu
         }
         if picked.allSatisfy({ $0.pin == nil && $0.isWeb && !$0.shy }) {
-            Button("Pin \(count) Tabs") { for each in picked {
-                browser.pin(each)
-            } }
+            Button("Pin \(count) Tabs") {
+                for each in picked {
+                    browser.pin(each)
+                }
+            }
             if browser.prefs.showsPinRows {
-                Button("Pin \(count) Tabs as Rows") { for each in picked {
-                    browser.pin(each, listed: true)
-                } }
+                Button("Pin \(count) Tabs as Rows") {
+                    for each in picked {
+                        browser.pin(each, listed: true)
+                    }
+                }
             }
         } else if picked.allSatisfy({ $0.pin != nil }) {
-            Button("Unpin \(count) Tabs") { for each in picked {
-                browser.unpin(each)
-            } }
+            Button("Unpin \(count) Tabs") {
+                for each in picked {
+                    browser.unpin(each)
+                }
+            }
             pickedFolderMenu(picked)
         }
-        if browser.showsSpaces, picked.allSatisfy({ !$0.bench && !$0.everywhere
-                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil }) {
+        if browser.showsSpaces, picked.allSatisfy({
+            !$0.bench && !$0.everywhere
+                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil
+        }) {
             Menu("Move to Space") {
                 ForEach(browser.spaces.filter { $0.id != browser.spaceID }) { space in
                     Button {
@@ -3332,7 +3352,8 @@ struct TabPress: ViewModifier {
                     // did stands until the release, so the release can't take
                     // it for a fresh click on the tab now on screen.
                     if NSEvent.pressedMouseButtons & 1 != 0 {
-                        TabPress.untilRelease { selected = false
+                        TabPress.untilRelease {
+                            selected = false
                             TabPress.openedAt = nil
                         }
                         return

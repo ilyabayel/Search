@@ -35,7 +35,8 @@ enum DeveloperColorFormats {
         let alphaByte = Int((alpha * 255).rounded()).clamped(0, 255)
         if opaque,
            let name = DeveloperColor.names
-               .first(where: { Int($0.value.0) == bytes[0] && Int($0.value.1) == bytes[1] && Int($0.value.2) == bytes[2]
+               .first(where: {
+                   Int($0.value.0) == bytes[0] && Int($0.value.1) == bytes[1] && Int($0.value.2) == bytes[2]
                })?
                .key {
             add(name, 0)
@@ -518,7 +519,8 @@ struct DeveloperShadowEditor: View {
             if spread {
                 GridRow {
                     Text("Type")
-                    Picker("Type", selection: Binding(get: { shadow.inset }, set: { shadow.inset = $0
+                    Picker("Type", selection: Binding(get: { shadow.inset }, set: {
+                        shadow.inset = $0
                         commit()
                     })) {
                         Text("Outset").tag(false)
@@ -652,10 +654,12 @@ struct DeveloperLayoutEditorButton: View {
                                 Button(value) {
                                     onSet(
                                         name,
-                                        flow.map { DeveloperLayoutEditor.autoFlow(
-                                            direction: on ? nil : value,
-                                            dense: $0.dense
-                                        ) }
+                                        flow.map {
+                                            DeveloperLayoutEditor.autoFlow(
+                                                direction: on ? nil : value,
+                                                dense: $0.dense
+                                            )
+                                        }
                                             ?? (on ? nil : value)
                                     )
                                 }
@@ -757,12 +761,14 @@ struct DeveloperPropertiesPane: View {
                     if shown.isEmpty, !items.isEmpty {
                         Text("No matching property").foregroundStyle(.secondary)
                     }
-                    ForEach(shown) { item in DeveloperPropertyRow(
-                        session: session,
-                        node: node,
-                        item: item,
-                        showAll: showAll
-                    ) }
+                    ForEach(shown) { item in
+                        DeveloperPropertyRow(
+                            session: session,
+                            node: node,
+                            item: item,
+                            showAll: showAll
+                        )
+                    }
                 }
                 .padding(8)
             }

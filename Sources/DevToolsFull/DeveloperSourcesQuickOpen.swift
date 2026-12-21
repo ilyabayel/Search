@@ -407,14 +407,18 @@ final class SourceQuickOpenView: NSView, NSTextFieldDelegate, NSTableViewDataSou
         } else if text.hasPrefix("@") {
             let query = String(text.dropFirst())
             let found = symbols()
-            let scored = query.isEmpty ? found.map { ($0, 0) } : found.compactMap { symbol in QuickOpenMatch.score(
-                query,
-                symbol.name
-            ).map { (symbol, $0) } }.sorted { $0.1 > $1.1 }
+            let scored = query.isEmpty ? found.map { ($0, 0) } : found.compactMap { symbol in
+                QuickOpenMatch.score(
+                    query,
+                    symbol.name
+                ).map { (symbol, $0) }
+            }.sorted { $0.1 > $1.1 }
             rows = scored.prefix(500)
-                .map { symbol, _ in Row(title: symbol.name, detail: "") { [weak self] in
-                    self?.goToOffset(symbol.offset)
-                } }
+                .map { symbol, _ in
+                    Row(title: symbol.name, detail: "") { [weak self] in
+                        self?.goToOffset(symbol.offset)
+                    }
+                }
             if rows.isEmpty {
                 rows = [Row(
                     title: found.isEmpty ? "No symbols in this file" : "No results found",
@@ -427,17 +431,21 @@ final class SourceQuickOpenView: NSView, NSTextFieldDelegate, NSTableViewDataSou
             let found = files()
             let scored = query.isEmpty ? found.map { ($0, 0) } : found.compactMap { file in
                 (QuickOpenMatch.score(query, file.name) ?? QuickOpenMatch.score(query, file.detail + file.name)
-                    .map { $0 / 2 }).map { (
-                    file,
-                    $0
-                ) }
+                    .map { $0 / 2 }).map {
+                    (
+                        file,
+                        $0
+                    )
+                }
             }.sorted { $0.1 > $1.1 }
             rows = scored.prefix(500).map { file, _ in
-                Row(title: file.name, detail: file.detail) { [weak self] in self?.openFile(
-                    file.id,
-                    location.line,
-                    location.column
-                ) }
+                Row(title: file.name, detail: file.detail) { [weak self] in
+                    self?.openFile(
+                        file.id,
+                        location.line,
+                        location.column
+                    )
+                }
             }
             if rows.isEmpty {
                 rows = [Row(title: "No results found", detail: "") {}]

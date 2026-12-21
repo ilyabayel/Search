@@ -700,7 +700,8 @@ final class MeetPiPWebView: WKWebView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { grab = nil
+        defer {
+            grab = nil
             moving = false
         }
         guard moving,

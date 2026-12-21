@@ -2587,7 +2587,8 @@ final class ICloudSyncTests: XCTestCase {
         engine.saved = []
         var posted = 0
         let token = NotificationCenter.default.addObserver(forName: Bookmarks.saved, object: store, queue: nil) { _ in
-            MainActor.assumeIsolated { posted += 1
+            MainActor.assumeIsolated {
+                posted += 1
                 mac.marks = store.roots
             }
         }

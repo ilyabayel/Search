@@ -1013,7 +1013,8 @@ struct Fold: View {
         // (LightsRide): placed here as well, they stood at the slide's end
         // for its first frame.
         .onChange(of: lightsOff ? nil : lightsInset) {
-            _, _ in if !ridesLights {
+            _, _ in
+            if !ridesLights {
                 hideLights()
             }
         }
@@ -1694,7 +1695,8 @@ private struct LightsRide: ViewModifier, Animatable {
 
     var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
         get { AnimatablePair(offset, inset.animatableData) }
-        set { offset = newValue.first
+        set {
+            offset = newValue.first
             inset.animatableData = newValue.second
         }
     }

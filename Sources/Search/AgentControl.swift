@@ -444,7 +444,8 @@ enum AgentRules {
             inner.query = fragment
             if let items = inner.queryItems {
                 let kept = hidden(items)
-                if kept != items, let query = { var c = URLComponents()
+                if kept != items, let query = {
+                    var c = URLComponents()
                     c.queryItems = kept
                     return c.query
                 }() {
@@ -1695,13 +1696,15 @@ final class AgentControl: ObservableObject {
             "pillDrawn": session.stopButton?.window != nil,
             "overPage": stopOverPage(session),
             "workingOn": session.workingOn.map { Bench.short($0) } ?? "",
-            "launcher": session.launcher.map { [
-                "path": $0.path,
-                "identifier": $0.identifier,
-                "team": $0.team,
-                "adhoc": $0.adhoc,
-                "signed": $0.signed,
-            ] } ?? [:],
+            "launcher": session.launcher.map {
+                [
+                    "path": $0.path,
+                    "identifier": $0.identifier,
+                    "team": $0.team,
+                    "adhoc": $0.adhoc,
+                    "signed": $0.signed,
+                ]
+            } ?? [:],
         ]
     }
 
@@ -1744,10 +1747,12 @@ final class AgentControl: ObservableObject {
                 ?? Browsers.front.flatMap { front in
                     Browsers.all.contains { $0 === front } && front.isOpen && !front.isPopup ? front : nil
                 }
-            session.browser = key.map { $0.privateWindow ? Browsers.regularWindow(
-                profile: $0.profileID,
-                foreground: true
-            ) : $0 }
+            session.browser = key.map {
+                $0.privateWindow ? Browsers.regularWindow(
+                    profile: $0.profileID,
+                    foreground: true
+                ) : $0
+            }
                 ?? Browsers.primary
             guard session.browser != nil else {
                 refuse(AgentRefusal(code: "no_window", message: "Search has no window open"))
@@ -1910,12 +1915,14 @@ final class AgentControl: ObservableObject {
     ) throws -> Tab {
         let handle = request["page"] as? String ?? ""
         let found = session.pages[handle].flatMap { id in browser.tabs.first { $0.id == id && !theirs($0, session) } }
-        let refusal = found.map { AgentRules.refusal(
-            for: $0,
-            own: session.own.contains($0.id),
-            consent: session.consent,
-            use: use
-        ) }
+        let refusal = found.map {
+            AgentRules.refusal(
+                for: $0,
+                own: session.own.contains($0.id),
+                consent: session.consent,
+                use: use
+            )
+        }
             ?? "stale_page"
         switch refusal {
         case nil:

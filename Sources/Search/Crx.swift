@@ -71,7 +71,8 @@ enum Crx {
 
     /// Where a folder really is, every link on the way resolved.
     static func realPath(of folder: URL) -> String {
-        realpath(folder.path, nil).map { real in defer { free(real) }
+        realpath(folder.path, nil).map { real in
+            defer { free(real) }
             return String(cString: real)
         } ?? folder.standardizedFileURL.path
     }

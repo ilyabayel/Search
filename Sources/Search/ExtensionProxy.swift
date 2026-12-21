@@ -533,7 +533,8 @@ final class ExtensionProxyRelay: @unchecked Sendable {
         listener?.cancel()
         listener = nil
         let open = lock.withLock { () -> [NWConnection] in
-            defer { live = [:]
+            defer {
+                live = [:]
                 waiting = []
             }
             return Array(live.values)
@@ -1051,7 +1052,8 @@ final class ExtensionProxyRelay: @unchecked Sendable {
     /// passed on as a close, so a request that ends with its sender's half
     /// still gets its answer.
     private func join(_ a: NWConnection, _ b: NWConnection) {
-        let finished = Finished(count: 2) { [weak self] in self?.drop(a)
+        let finished = Finished(count: 2) { [weak self] in
+            self?.drop(a)
             self?.drop(b)
         }
         pump(from: a, to: b, done: finished)
@@ -1067,14 +1069,18 @@ final class ExtensionProxyRelay: @unchecked Sendable {
             self.then = then
         }
         func one() {
-            if lock.withLock({ left -= 1
-                return left == 0 }) {
+            if lock.withLock({
+                left -= 1
+                return left == 0
+            }) {
                 then()
             }
         }
         func all() {
-            if lock.withLock({ defer { left = 0 }
-                return left > 0 }) {
+            if lock.withLock({
+                defer { left = 0 }
+                return left > 0
+            }) {
                 then()
             }
         }
@@ -1126,7 +1132,8 @@ extension NWConnection {
         private let lock = NSLock()
         private var left = 3
         func another() -> Bool {
-            lock.withLock { left -= 1
+            lock.withLock {
+                left -= 1
                 return left >= 0
             }
         }
@@ -1233,8 +1240,10 @@ final class Once: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false
     func run(_ work: () -> Void) {
-        if lock.withLock({ defer { done = true }
-            return !done }) {
+        if lock.withLock({
+            defer { done = true }
+            return !done
+        }) {
             work()
         }
     }

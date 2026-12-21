@@ -330,9 +330,11 @@ enum ConsolePropertyPath {
             } else {
                 let data = (try? JSONSerialization.data(withJSONObject: [name], options: [.withoutEscapingSlashes])) ??
                     Data()
-                let quoted = String(data: data, encoding: .utf8).map { String(
-                    $0.dropFirst().dropLast()
-                ) } ?? "\"\(name)\""
+                let quoted = String(data: data, encoding: .utf8).map {
+                    String(
+                        $0.dropFirst().dropLast()
+                    )
+                } ?? "\"\(name)\""
                 output += "[" + quoted + "]"
             }
         }

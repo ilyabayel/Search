@@ -139,11 +139,13 @@ struct FullScreenLights: NSViewRepresentable {
             if let hoverArea {
                 removeTrackingArea(hoverArea)
             }
-            hoverArea = group.map { NSTrackingArea(
-                rect: $0,
-                options: [.mouseEnteredAndExited, .activeAlways],
-                owner: self
-            ) }
+            hoverArea = group.map {
+                NSTrackingArea(
+                    rect: $0,
+                    options: [.mouseEnteredAndExited, .activeAlways],
+                    owner: self
+                )
+            }
             if let hoverArea {
                 addTrackingArea(hoverArea)
             }

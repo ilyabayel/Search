@@ -131,7 +131,8 @@ final class HostPipeTests: XCTestCase {
             Task {
                 finish(await task.result)
             }
-            Task { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
                 finish(.failure(TimedOut()))
             }
         }
@@ -393,10 +394,12 @@ final class HostPipeTests: XCTestCase {
         XCTAssertTrue(alive(childFile))
         // Ended as a host whose output closed is: its input is closed too.
         XCTAssertTrue(settle { (try? pipe.write(["after": true])) == nil })
-        XCTAssertThrowsError(try pipe.write(["after": true])) { XCTAssertEqual(
-            $0.localizedDescription,
-            "Native host has exited."
-        ) }
+        XCTAssertThrowsError(try pipe.write(["after": true])) {
+            XCTAssertEqual(
+                $0.localizedDescription,
+                "Native host has exited."
+            )
+        }
         pipe.stop()
         XCTAssertEqual(exits.count, 1)
     }
@@ -473,10 +476,12 @@ final class HostPipeTests: XCTestCase {
                     "Native host could not start: Search has no file descriptors left."
                 )
             }
-            XCTAssertThrowsError(try pipe.write(["n": 1])) { XCTAssertEqual(
-                $0.localizedDescription,
-                "Native host has exited."
-            ) }
+            XCTAssertThrowsError(try pipe.write(["n": 1])) {
+                XCTAssertEqual(
+                    $0.localizedDescription,
+                    "Native host has exited."
+                )
+            }
             pipe.stop()
         }
         // And once there are descriptors again, a new one runs as ever.
@@ -685,7 +690,8 @@ extension HostPipeTests {
         DispatchQueue.global().async { try? pipe.write(big) }
         Thread.sleep(forTimeInterval: 0.3)
         let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async { HostPipe.stopAll()
+        DispatchQueue.global().async {
+            HostPipe.stopAll()
             done.signal()
         }
         XCTAssertEqual(done.wait(timeout: .now() + 2), .success, "the quit waited on a stuck write")

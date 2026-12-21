@@ -4674,11 +4674,13 @@ enum SettingsIndex {
             }
             // Stable: rows of one group keep the order they are written in.
             .enumerated()
-            .sorted { ($0.element.rank.0, $0.element.rank.1, $0.offset) < (
-                $1.element.rank.0,
-                $1.element.rank.1,
-                $1.offset
-            ) }
+            .sorted {
+                ($0.element.rank.0, $0.element.rank.1, $0.offset) < (
+                    $1.element.rank.0,
+                    $1.element.rank.1,
+                    $1.offset
+                )
+            }
             .map { ($0.element.item, Array($0.element.hay.utf8), $0.element.starts) }
     }()
 
@@ -5092,7 +5094,8 @@ extension Preferences {
 
     var pinsKeepSite: Bool {
         get { pinsGoHome || pinsPeek }
-        set { pinsGoHome = newValue
+        set {
+            pinsGoHome = newValue
             pinsPeek = newValue
         }
     }
