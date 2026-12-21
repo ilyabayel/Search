@@ -61,10 +61,12 @@ resolved baseline entries when cleaning up a file, and review baseline
 changes together with updates to the lint rules or tool versions. Avoid
 adding new suppressions simply to make CI pass.
 
-The separate Search Verification check builds the Search executable and runs
-the focused suggestion suites. Run `rtk proxy python3 scripts/verify-search`
-from the repository root to reproduce it. See the [verification guide](docs/refactoring/VERIFICATION.md)
-for the Xcode version, test discovery checks and full-suite limitations.
+The separate Search Verification check enforces module dependency boundaries,
+builds the Search executable and runs the focused suggestion suites. Run
+`rtk proxy python3 scripts/check-dependency-boundaries` and
+`rtk proxy python3 scripts/verify-search` from the repository root. See the
+[verification guide](docs/refactoring/VERIFICATION.md) for the Xcode version,
+dependency fixtures, test discovery checks and full-suite limitations.
 
 ## What doesn't
 

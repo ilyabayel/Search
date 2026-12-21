@@ -1,4 +1,4 @@
-# Search Verification (F01)
+# Search Verification (F01–F02)
 
 The `Search Verification / search-verification` job runs for pull requests
 into and pushes to `main` and `develop`. The upstream repository uses `main`
@@ -47,6 +47,48 @@ requests. OmniboxTransitionTests uses an `about:blank` page and a fresh
 profile whose engine suggestions preference is off.
 
 To reproduce Swift Quality independently, follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+## Dependency boundaries (F02)
+
+Search Verification also checks the declared SwiftPM graph and imports before
+building the application. Run the same check and fixture suite locally:
+
+```sh
+rtk proxy scripts/install-swift-tools swiftformat
+rtk proxy python3 scripts/check-dependency-boundaries
+rtk proxy python3 -m unittest discover -s scripts/tests -p test_dependency_boundaries.py
+```
+
+The checker reads `swift package dump-package` and uses SwiftPM's described
+source membership for domain targets. The pinned SwiftFormat lexer examines
+all branches of conditional compilation and reports import locations without
+changing sources. The optional positional argument is a package directory,
+defaulting to the current directory. Exit status 0 means the check passed,
+1 identifies a dependency violation and 2 identifies unavailable or invalid
+input (for example, an absent manifest, domain source or lexer).
+
+Register each new independent domain target explicitly in the checker's
+`DOMAIN_TARGETS`. The planned SearchSuggestions target is registered and
+exercised in disposable fixture packages until the extraction lands. The
+current graph has seven targets and no domain targets or boundary violations.
+There are no waived violations. Search, SearchPluginAPI, DevToolsLite,
+DevToolsFull and NoWindows have platform responsibilities. SearchTests and
+DevToolsFullUnitTests are test targets and may use platform frameworks. In
+particular, SearchTests may depend on Search.
+
+On 2026-12-21, the local Swift 6.4.2 and SwiftFormat 0.64.8 run passed the
+actual seven-target graph and all ten fixture tests. The negative fixtures
+verified cycle and library-edge diagnostics, imports in inactive and active
+conditional branches, and distinct errors for a missing manifest, missing
+domain sources and unresolved local target dependencies. The positive
+fixtures covered developer tools, test dependencies, nested comments,
+string literals and excluded sources. The workflow also parsed as YAML.
+The hosted workflow run is pending.
+
+F02 is independently reversible by reverting the checker, fixtures and
+dependency-check workflow steps. The F01 build and focused tests and Swift
+Quality remain in place. No application source, user data or release packaging
+changes are involved.
 
 ## Local verification · 2026-12-21 UTC
 

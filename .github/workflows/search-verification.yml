@@ -33,5 +33,13 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
           swift --version
 
+      - name: Install pinned SwiftFormat
+        run: scripts/install-swift-tools swiftformat
+
+      - name: Check dependency boundaries and fixtures
+        run: |
+          python3 scripts/check-dependency-boundaries
+          python3 -m unittest discover -s scripts/tests -p test_dependency_boundaries.py
+
       - name: Build Search and run focused tests
         run: python3 scripts/verify-search

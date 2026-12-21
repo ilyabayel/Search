@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Enforce Search's SwiftPM target and domain import rules."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+
+# Register independent domain targets here when they are introduced. Search,
+# the developer tools, SearchPluginAPI and NoWindows are platform-aware.
+DOMAIN_TARGETS = {"SearchSuggestions"}
+FORBIDDEN_FRAMEWORKS = {"SwiftUI", "AppKit", "WebKit"}
+IMPORT_KINDS = {"typealias", "struct", "class", "enum", "protocol", "let", "var", "func"}
+SWIFTFORMAT = Path(__file__).resolve().parents[1] / ".build/swift-tools/swiftformat"
+
+
+def package_json(package, *command):
+    result = subprocess.run(
+        ["swift", "package", "--package-path", str(package), *command],
+        capture_output=True, text=True, check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def check_graph(targets, has_external_packages):
+    graph = {}
+    violations = []
+    for name, target in targets.items():
+        edges = []
+        for dependency in target["dependencies"]:
+            # Explicit product dependencies refer to external packages. A
+            # by-name dependency can refer to either a local target or a product.
+            local = dependency.get("target") or dependency.get("byName")
+            if local and local[0] in targets:
+                edges.append(local[0])
+            elif local and ("target" in dependency or not has_external_packages):
+                raise ValueError(f"missing target for {name} -> {local[0]}; declare it or remove the dependency")
+        graph[name] = edges
+        if target["type"] == "regular" and "Search" in edges:
+            violations.append(
+                f"Library dependency {name} -> Search is forbidden. "
+                "Remove the dependency and move shared interfaces to a library."
+            )
+
+    visited = set()
+    active = []
+
+    def visit(name):
+        if name in active:
+            cycle = active[active.index(name):] + [name]
+            violations.append(f"Dependency cycle: {' -> '.join(cycle)}. Break a dependency edge.")
+            return
+        if name in visited:
+            return
+        visited.add(name)
+        active.append(name)
+        for dependency in graph[name]:
+            visit(dependency)
+        active.pop()
+
+    for name in graph:
+        visit(name)
+    return violations
+
+
+def swift_tokens(source):
+    """Use the pinned formatter's lexer without sorting or rewriting imports."""
+    if not SWIFTFORMAT.is_file():
+        raise ValueError(f"missing {SWIFTFORMAT}; run scripts/install-swift-tools swiftformat")
+    result = subprocess.run(
+        [str(SWIFTFORMAT), "stdin", "--output-tokens", "--rules", "linebreaks"],
+        input=source, capture_output=True, text=True, check=True,
+    )
+    line = 1
+    for token in json.loads(result.stdout)["tokens"]:
+        kind, value = token["type"], token["string"]
+        if kind == "linebreak":
+            line = token["originalLine"] + 1
+        elif kind not in {"space", "commentBody"} and value not in {"//", "/*", "*/"}:
+            yield kind, value, line
+
+
+def forbidden_imports(source):
+    tokens = iter(swift_tokens(source))
+    for kind, token, line in tokens:
+        if kind != "keyword" or token != "import":
+            continue
+        _, module, _ = next(tokens, ("", "", 0))
+        if module in IMPORT_KINDS:
+            _, module, _ = next(tokens, ("", "", 0))
+        module = module.strip("`")
+        if module in FORBIDDEN_FRAMEWORKS:
+            yield module, line
+
+
+def check_imports(package, domain_targets):
+    if not domain_targets:
+        return []
+    # Ask SwiftPM for source membership so explicit paths, sources and exclusions
+    # follow the package's rules rather than a second filesystem convention.
+    described = package_json(package, "describe", "--type", "json")
+    targets = {target["name"]: target for target in described["targets"]}
+    violations = []
+    for name, declared in sorted(domain_targets.items()):
+        target = targets.get(name)
+        if not target or not target.get("sources"):
+            raise ValueError(f"missing sources for domain target {name}")
+        directory = Path(target["path"])
+        # SwiftPM describe can omit missing explicit sources with only a warning.
+        for filename in declared.get("sources") or []:
+            if not (package / directory / filename).exists():
+                raise ValueError(f"missing source for domain target {name}: {directory / filename}")
+        for filename in target["sources"]:
+            path = directory / filename
+            if path.suffix != ".swift":
+                continue
+            try:
+                source = (package / path).read_text(encoding="utf-8")
+                for module, line in forbidden_imports(source):
+                    violations.append(
+                        f"{path}:{line}: domain target {name} imports {module}. "
+                        "Move the framework-dependent code to a platform adapter."
+                    )
+            except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as error:
+                detail = getattr(error, "stderr", None) or str(error)
+                raise ValueError(f"{name}: {path}: {detail.strip()}") from error
+    return violations
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", nargs="?", type=Path, default=Path.cwd())
+    package = parser.parse_args().package.resolve()
+    try:
+        if not (package / "Package.swift").is_file():
+            raise ValueError(f"missing manifest {package / 'Package.swift'}")
+        manifest = package_json(package, "dump-package")
+        targets = {target["name"]: target for target in manifest["targets"]}
+        violations = check_graph(targets, bool(manifest["dependencies"]))
+        if not violations:
+            domains = {name: target for name, target in targets.items() if name in DOMAIN_TARGETS}
+            violations.extend(check_imports(package, domains))
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as error:
+        detail = getattr(error, "stderr", None) or str(error)
+        print(f"Dependency check input error: {detail.strip()}", file=sys.stderr)
+        return 2
+
+    if violations:
+        print("\n".join(violations), file=sys.stderr)
+        return 1
+    print(f"Dependency boundaries passed ({len(targets)} targets)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

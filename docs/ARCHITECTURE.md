@@ -72,6 +72,8 @@ The application assembles features and platform adapters. Features consume domai
 
 Extract a sibling SwiftPM target when a feature has independent responsibilities, a small interface and isolated tests. SearchSuggestions is the first planned extraction. SearchTabs, SearchSessions, SearchPreferences, SearchWebKit and SearchDesign remain candidates. Add a guide under `docs/modules/` when a complex module needs its invariants and testing approach explained.
 
+Register each domain-only target in `DOMAIN_TARGETS` in [check-dependency-boundaries](../scripts/check-dependency-boundaries) when it is introduced. The checker rejects cycles, library dependencies on Search and SwiftUI, AppKit or WebKit imports in domain targets. It examines imports in every conditional compilation branch. SearchSuggestions is registered in advance and tested with a fixture package. Test targets and the platform-aware application and developer tools retain their framework access.
+
 ## Safe extraction
 
 1. Capture observable behavior before moving it. Give privacy and data integrity their own regression cases.
@@ -97,6 +99,6 @@ Capture a consistent immutable snapshot before background work. The persistence 
 
 ## Verification
 
-Swift Quality checks SwiftLint and SwiftFormat. Search Verification builds the executable and runs the three focused suggestion suites. See [F01 verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. The remaining CI plan adds extracted module tests, allowed imports and target dependency checks. Require the full integration suite once stable. Track existing violations and reject increases.
+Swift Quality checks SwiftLint and SwiftFormat. Search Verification checks dependency boundaries, builds the executable and runs the three focused suggestion suites. See [verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. The remaining CI plan adds extracted module tests. Require the full integration suite once stable. Track existing violations and reject increases.
 
 Review new files over 400 lines, types over 250 lines, functions over 50 lines and cyclomatic complexity above 10. Use a separate informational report for these review thresholds. The existing [SwiftLint configuration](../.swiftlint.yml) runs in strict mode and keeps its own blocking thresholds.
