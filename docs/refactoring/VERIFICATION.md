@@ -1,4 +1,4 @@
-# Search Verification (F01–F02)
+# Search Verification (F01–F03)
 
 The `Search Verification / search-verification` job runs for pull requests
 into and pushes to `main` and `develop`. The upstream repository uses `main`
@@ -89,6 +89,74 @@ F02 is independently reversible by reverting the checker, fixtures and
 dependency-check workflow steps. The F01 build and focused tests and Swift
 Quality remain in place. No application source, user data or release packaging
 changes are involved.
+
+## Advisory complexity report (F03)
+
+The `Swift Quality / complexity-report` job publishes a Markdown report to
+the job summary and as the `complexity-report` downloadable artifact. The
+findings are informational, including those above the strict rule thresholds.
+The existing `swift-quality` job still runs its strict SwiftLint baseline and
+SwiftFormat checks independently. Keep `complexity-report` optional in branch
+protection. A failed report job or missing artifact is visible in Actions.
+
+The pinned SwiftLint 0.65.1 measures both the working tree and a detached
+checkout of the comparison revision with the same
+[advisory configuration](../../.swiftlint-complexity.yml). On a PR, the
+comparison revision is the PR base SHA and the current tree is the tested
+merge commit. On a push, the base is the previous branch tip. Manual dispatch
+and new branches without a previous tip compare against HEAD.
+
+| SwiftLint rule | Report values above | Counting convention |
+| --- | ---: | --- |
+| `file_length` | 400 | Physical lines, including blank lines and comments. |
+| `type_body_length` | 250 | SwiftLint body lines excluding comments and whitespace, including extensions and protocols. |
+| `function_body_length` | 50 | SwiftLint function body lines excluding comments and whitespace. |
+| `cyclomatic_complexity` | 10 | SwiftLint counts `if` (including `else if`), `guard`, `for`, `while`, `repeat` and `catch` branches from zero. Switch cases are ignored as in strict lint. Boolean operators and ternaries add no extra count. |
+
+The exact threshold is allowed. Length counts use SwiftLint's body boundaries
+and complexity uses its syntax-based counting. The report covers the same
+Swift file exclusions as strict lint, including the two linked copies of
+DevToolsShared, and honors SwiftLint inline rule directives.
+
+Every finding includes its current repository-relative file, line, column,
+rule identifier and measured value. A file-length finding is inherited when
+the same file already exceeded the threshold at the base. The other findings
+match by file, rule and declaration location, mapping unchanged lines from
+the current file to the base file. Each base finding matches at most once.
+This preserves inherited findings when earlier lines shift or a measured value
+increases, while distinguishing identical method signatures at different
+locations. A moved file or changed or moved declaration can appear new, and
+repeated identical source blocks can make line mapping ambiguous. Treat the
+grouping as a review aid.
+
+Reproduce from the repository root using the desired comparison revision:
+
+```sh
+rtk proxy scripts/install-swift-tools swiftlint
+rtk proxy python3 -m unittest discover -s scripts/tests -p test_complexity_report.py
+rtk proxy python3 scripts/report-complexity --base HEAD
+```
+
+For a PR comparison, replace `HEAD` with the base commit SHA. The report command
+exits 0 for any number of findings and fails for missing or invalid input,
+including a missing Git revision or SwiftLint failure. The temporary base
+checkout is removed on completion. No strict baseline entries are changed.
+
+The fixture suite checks values immediately below, at and above all four
+thresholds. It also verifies comment and blank-line counting, extension and
+protocol body coverage, ignored switch cases, inherited and new findings
+after line and length changes, distinct methods with the same signature, a
+missing base, and strict lint independence using the unchanged strict
+configuration and baseline. The report on 2026-12-21 UTC against
+`87e363476a82086d7f2a1b1251750611c9580817` contained 1,332 inherited and zero
+new findings locally. Both existing Swift Quality commands passed. A hosted
+PR run is pending.
+
+To remove F03 independently, remove the `complexity-report` job from
+`.github/workflows/swift-quality.yml` and revert its advisory configuration,
+script, fixtures and documentation. The existing Swift Quality and Search
+Verification jobs, their required-check settings and the strict baseline stay
+in place.
 
 ## Local verification · 2026-12-21 UTC
 

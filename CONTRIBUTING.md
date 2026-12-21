@@ -61,6 +61,12 @@ resolved baseline entries when cleaning up a file, and review baseline
 changes together with updates to the lint rules or tool versions. Avoid
 adding new suppressions simply to make CI pass.
 
+The informational `complexity-report` job identifies code worth reviewing
+against lower maintainability thresholds. Run
+`rtk proxy python3 scripts/report-complexity --base HEAD` for a local report
+against the last commit. See the [advisory report guide](docs/refactoring/VERIFICATION.md#advisory-complexity-report-f03)
+for threshold conventions and PR comparisons.
+
 The separate Search Verification check enforces module dependency boundaries,
 builds the Search executable and runs the focused suggestion suites. Run
 `rtk proxy python3 scripts/check-dependency-boundaries` and
