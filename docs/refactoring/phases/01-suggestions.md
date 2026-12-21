@@ -81,6 +81,62 @@ Changing providers, enabling suggestions by default, changing ranking or network
 
 **Rollback** — Revert test changes and any test-only fixtures. Confirm no production endpoint was modified.
 
+#### S01 characterization evidence
+
+Starting revision `51bbdd3cc2fa26a8afc1406e2fcf5c6277598c8e`. The Phase 00
+handoff is recorded in [verification](../VERIFICATION.md) and the [baseline](../BASELINE.md),
+including the passing focused run, existing full-suite failures, toolchain and
+measurement protocol. Hosted check configuration remains a Phase 00 follow-up.
+
+`EngineSuggestFieldTests.swift` extends the required `EngineSuggestTests` suite.
+The cases drive the window's existing field commands in inline and floating
+address mode, and observe rows, selection, navigation and requests recorded by
+the existing loopback-only `LocalPageServer`. Each presentation uses a disposable
+profile, restores changed preferences and cleans up its profile and tabs. The
+proxy case uses a reserved `.invalid` destination and a local rejecting proxy.
+All other requests in the new cases use loopback endpoints.
+
+| Behavior | Characterization |
+| --- | --- |
+| Disabled, empty, sensitive input, keyword, unrelated site, tab switcher, private tab | `testFieldDoesNotSendIneligibleText` checks zero requests and zero engine rows after the debounce interval. Existing policy tests cover additional address and secret shapes. |
+| Ordinary search, prefix reuse, case-insensitive duplicates and six engine rows | `testFieldMergesLocalAndEngineRowsAndKeepsThePickedRow` checks row order, excludes an exact match, keeps the matching prefix while the reply is held, selects it with arrow keys and submits to a local URL. |
+| Matching site, local history ordering and duplicate removal | `testFieldKeepsSiteHistoryFirstAndDeduplicatesEngineRows` checks the search row, past search and engine rows in order, including a case-insensitive duplicate of the past search in both completed and pending replies. |
+| Separate sign-ins and history | `testFieldUsesHistoryFromTheActiveSpace` seeds different searches in each space and checks the rows on either side of a switch. |
+| Custom endpoints | `testFieldUsesCustomEndpointOnlyWhenConfigured` exercises missing, invalid and valid loopback endpoints without the general test override. |
+| Profile routing and session privacy | `testFieldRequestsFollowTheProfilesNetworkRoute` checks the session configuration and observes a CONNECT at a local proxy selected for the window's profile. With shared extensions, both profiles use Personal's route. |
+| Timeout, malformed response and redirect | `testFieldKeepsLocalRowsAfterMalformedTimeoutAndRedirectReplies` retains the local rows, observes the timeout counter and checks that the redirect target is never requested. |
+| Dismissal | `testDismissingTheFieldWhileAReplyIsPendingKeepsItClosed` waits until a request starts, dismisses the field and releases the local reply. |
+
+Carry the remaining controlled races into ticket 08 (S03). A transport that can
+deliver a cancelled reply and a controlled clock are needed for A → B → A,
+identical text following a context switch, dismissal followed by reopening with
+the same text, retirement, independent windows, exact debounce and timeout
+boundaries and selection changes immediately before reply delivery. Include
+different extension proxy owners and capture the profile and destination of
+each request. The S01 request tests exercise the current configured proxy route.
+
+Local verification on 2026-12-21 UTC, using the baseline Mac/Xcode/Swift toolchain:
+`rtk proxy scripts/verify-search` built Search in 25.40 s and built the tests in
+13.93 s with existing compiler warnings. The three focused runs passed all
+30 discovered tests (23, 5 and 2) in 16.502 s, 0.043 s and 8.202 s respectively.
+The increased test time includes the new local HTTP waits. Application sources,
+target dependencies and performance-critical paths have no changes in S01.
+After review, the same command passed all 30 cases again in 16.552 s,
+0.022 s and 8.153 s respectively. The cached application build took 0.23 s
+and the incremental test build 5.46 s. SwiftLint, SwiftFormat and the dependency
+boundary checker (seven targets) passed.
+
+The complete integration run on 2026-12-22 UTC (`rtk proxy swift test --skip-build`)
+executed 3,277 SearchTests with 26 skips and 40 failures (3 unexpected) in
+31 cases in 1,524.235 s. All four DevToolsFullUnitTests passed. All 23
+EngineSuggestTests and five SuggestionRowWordsTests passed in the full process.
+The known `OmniboxTransitionTests/testBlankFieldUsesTheWindowCenterWhenRequested`
+failure recurred, while the companion transition test passed. Thirty failing
+cases match the F00 inventory. `FoldIconsEdgeTests/testTheTitlesOpenWithoutMovingWhatIsOnScreen`
+was already recorded in F01, and F00's `IncreasedContrastTests/testFollowsTheSettingLive`
+passed this time. The failure inventory contains no newly observed failing
+case relative to F00 and F01. No suggestion privacy invariant failed.
+
 ### S02 · Extract query eligibility
 
 **Depends on** — S01.
