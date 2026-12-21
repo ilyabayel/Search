@@ -1,0 +1,124 @@
+# Phase 01 · Search suggestions
+
+## Problem Statement
+
+While a person types, changes tabs or chooses a site, an earlier network request can still be in flight. The window currently decides which text may leave the Mac, when to clear prior results and how to apply replies. Testing a single eligibility rule often requires constructing a window model. A regression could expose private input or change the row selected just before Return.
+
+## Solution
+
+Give each window one suggestion session. Keep the inline and floating address fields responsive with local results, request eligible completions from the chosen engine and apply an answer only while it still belongs to the current interaction.
+
+## User Stories
+
+1. As a new user, I want engine suggestions off by default, so that typing alone sends nothing to a provider.
+2. As a search user, I want eligible words sent to my configured engine, so that the results reflect my choice.
+3. As a private tab user, I want no suggestion requests, so that my typing stays local.
+4. As a user pasting sensitive text, I want addresses, paths, email and secret-like strings excluded, so that they never become suggestion requests.
+5. As a keyboard user, I want the tab switcher to stay local, so that finding an open page sends no query.
+6. As a shortcut user, I want shortcut text kept from the default engine, so that it reaches only the site I chose.
+7. As a site search user, I want engine suggestions only when the selected site matches the engine, so that unrelated providers learn nothing.
+8. As a custom engine user, I want suggestions withheld when no valid endpoint exists, so that the app respects my configuration.
+9. As a profile user, I want requests to use my profile's network settings, so that proxy behavior remains consistent.
+10. As a space user, I want local history from the active space, so that switching spaces cannot reveal visits from another store.
+11. As a fast typist, I want rapid edits combined into one request after a pause, so that intermediate text stays local.
+12. As a search user, I want relevant prior results to remain while I type, so that the list stays readable.
+13. As a search user, I want local results first and duplicates removed, so that useful rows remain easy to find.
+14. As a keyboard user, I want a highlighted suggestion to stay put, so that Return still opens my choice.
+15. As a user changing engines, I want obsolete replies discarded even for identical text, so that only the current engine contributes.
+16. As a user dismissing the field, I want late replies ignored, so that the list stays closed.
+17. As a multi-window user, I want independent requests in each window, so that typing in one leaves the other untouched.
+18. As a user on a slow connection, I want local results available after timeout, so that search remains usable.
+19. As a privacy-conscious user, I want redirects refused, so that my words cannot be forwarded to another host.
+20. As a user switching field presentations, I want the same suggestions inline and floating, so that I can use either layout.
+21. As a tester, I want request counters retained, so that I can check cancellation and timeouts without recording query text.
+22. As a maintainer, I want to verify eligibility without a window, so that a rule change stays local.
+
+## Implementation Decisions
+
+The window supplies a query context and local candidates. The session decides whether to request suggestions, keeps eligible prior results while waiting and returns results for the current query. FieldState remains the sole owner of visible rows and selection. The window still owns focus, opening URLs and tab switching. Keep existing history lookup in Search and use the active space's history. Defer full address command extraction to phase 02.
+
+| Event | Contract |
+| --- | --- |
+| Text or context changes | Supply current text, mode, privacy, profile, space, engine, site and shortcut facts. Invalidate superseded work even when text is unchanged. |
+| Request becomes eligible | Use the existing transport with a 120 ms pause and 0.8 second timeout. Retain profile routing and ephemeral network configuration. |
+| Selection changes | Read the latest selection when applying results. Preserve any engine row the user has highlighted. |
+| Reply arrives | Recheck request identity, visibility and eligibility. Merge against current local keys. Never apply a response to a different interaction. |
+| Field ends or window retires | Cancel work and clear session results. Repeated termination is safe. A reopened field starts a fresh interaction. |
+
+Keep QueryPolicy and result merging independent of application types. Reuse EngineSuggester for transport. The application supplies a narrow adapter for profile routing, existing engine configuration and diagnostics. The new Swift 6 library must build without importing Search or UI frameworks.
+
+## Testing Decisions
+
+Drive the session through updates and termination. Observe requested destinations, returned rows and selection rather than private cache contents. Use a controllable clock and transport capable of delivering a cancelled reply. Exercise A → B → A, including identical text in different contexts. No test should depend on a public provider or a real user's input.
+
+Keep EngineSuggestTests for eligibility and parsing, SuggestionRowWordsTests for row presentation and OmniboxTransitionTests for field behavior. Add isolated Swift Testing cases for the extracted contract. Use existing window interactions for adapter wiring and the test-only diagnostics for counters.
+
+| Case | Expected evidence |
+| --- | --- |
+| Disabled setting, private tab, empty input, tab switcher, shortcut or unrelated site chip | Zero transport calls |
+| Address, file path, email or secret-like input | Zero transport calls |
+| Ordinary query and a site chip matching the chosen engine | Correct destination and profile, with no real external request |
+| Rapid edits, dismissal, identical text after changing engine or space | Only the active context can update the list |
+| Pending request | Prior matching prefixes remain, excluding exact and duplicate local keys |
+| Completed request | Local rows stay first. At most six engine rows. Preserve a highlighted engine row. |
+| Timeout, cancellation, malformed response or redirect | Local results remain usable. No redirect is followed. |
+
+## Out of Scope
+
+Changing providers, enabling suggestions by default, changing ranking or network policy, redesigning the field, moving all history storage or extracting the full address command system. Track any existing behavioral defect separately from the extraction.
+
+## Further Notes
+
+**Status** — Planned after the [foundations review](00-foundations.md). One task per reversible PR. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md).
+
+### S01 · Capture current behavior
+
+**Depends on** — F00–F03.
+
+**Change** — Extend EngineSuggestTests and relevant window integration tests. Capture the matrix below for both inline and floating fields where applicable. Use synthetic text and controlled local replies. Keep the existing test-only endpoint restriction. Restore preferences and test state after each case.
+
+**Verify and accept** — Run the [focused suites](00-foundations.md#f01--build-and-test-the-application-in-ci) and record which cases are covered. If an expected invariant already fails, document the reproduction and handle the behavior fix separately. Do not encode a privacy defect as a passing expectation. Move deterministic race cases requiring a fake transport into S03.
+
+**Rollback** — Revert test changes and any test-only fixtures. Confirm no production endpoint was modified.
+
+### S02 · Extract query eligibility
+
+**Depends on** — S01.
+
+**Change** — Within the address bar feature, introduce a value-based QueryPolicy. Supply the text, preference, private and switcher flags, shortcut match, site host and engine configuration. Derive these facts in the application using existing Engine, Keyword and SearchSite behavior. Make one decision for both dispatch and response validation. Keep Browser.engineQuestion temporarily as a forwarding entry point. Avoid introducing a second list of engines.
+
+**Verify and accept** — Exercise the eligibility cases in the acceptance matrix without Browser, TestWorld or a web view. Preserve the custom endpoint rules and existing EngineSuggest.sendable filtering. Check Settings still reports the same engine availability. A new eligibility case requires only rule and test changes.
+
+**Rollback** — Revert the extraction and restore the original call path. Retain S01 coverage.
+
+### S03 · Give each window a suggestion session
+
+**Depends on** — S02.
+
+**Change** — Introduce SuggestionSession with update and end operations. Inject a narrow request and cancellation interface around EngineSuggester. Pass values for local keys and the current selection. Keep a request identity independent of text. Invalidate outstanding work on dismissal or context changes. Ensure the response still belongs to the active field, profile, space, privacy mode, site and engine. Clear cached answers when their context becomes invalid.
+
+**Verify and accept** — Use a fake that can deliver after cancellation. Issue A, B, A with identical first and last text. Deliver replies out of order and after dismissal. Change selection while waiting. Run two windows independently. Prove updates occur only in the intended window and repeated end calls are safe. Preserve the existing 120 ms debounce, 0.8 second timeout, prefix reuse and case-insensitive deduplication. Keep Bench counters for asked, cancelled and tooSlow.
+
+**Rollback** — Revert session wiring and its owner together. Keep the extracted policy. Never run old and new transports concurrently.
+
+### S04 · Enforce isolation with SwiftPM
+
+**Depends on** — S03 and F02.
+
+**Change** — Add SearchSuggestions and SearchSuggestionsTests to the package manifest in Swift 6 language mode. Move policy, session and ranking rules with their value types. Use Swift Testing for isolated cases. Retain the profile-aware network adapter, UI conversion and window tests in Search and SearchTests. Declare only the new dependency from Search to SearchSuggestions and the matching test dependency. Register the domain target with CI.
+
+**Verify and accept** — Build the target alone and run its tests. Verify nonzero test discovery. Run F01 and F02 again.
+
+Check the new library imports no UI framework or executable. Preserve ephemeral networking, cookie and credential restrictions, no caching, redirect refusal and profile routing. Ensure the Swift 5 application still builds and existing developer tools products resolve.
+
+**Rollback** — Revert target, path, import and CI changes in one PR. Restore the working in-target session from S03.
+
+### S05 · Retire temporary entry points and audit
+
+**Depends on** — S04.
+
+**Change** — Move remaining callers and eligibility tests off Browser.engineQuestion. Remove temporary wrappers, obsolete engineWords storage and repeated cancellation sequences where the session now owns them. Keep unrelated local history state with its owner. Expose a read-only diagnostics snapshot for the test-only suggest handler in Bench. Check Settings, both field presentations and any source-path assertions after moves.
+
+**Verify and accept** — Run the module and focused suites, app build, dependency checks and lint. Exercise the test-only handler's edit, walk, take, esc and state actions in a disposable test run. Confirm consistent selection, URL and counters. Repeat the [baseline](../BASELINE.md) workloads. Document any unverified cases. Verify the original rule changes no longer require editing Browser. Apply the [module checklist](../DEFINITION-OF-DONE.md) and review phase 02.
+
+**Rollback** — Revert cleanup first. If the module itself must be unwound, revert S04 before S03, keeping the characterization tests.
