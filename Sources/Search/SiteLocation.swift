@@ -29,24 +29,60 @@ private struct GeolocationC {
     let setProvider: @convention(c) (Ref, UnsafeRawPointer) -> Void
     /// timestamp (s since 1970), latitude, longitude, accuracy (m), then
     /// altitude, its accuracy, heading and speed, each after a "provided" flag.
-    let position: @convention(c) (Double, Double, Double, Double, Bool, Double, Bool, Double, Bool, Double, Bool, Double) -> Ref?
+    let position: @convention(c) (
+        Double,
+        Double,
+        Double,
+        Double,
+        Bool,
+        Double,
+        Bool,
+        Double,
+        Bool,
+        Double,
+        Bool,
+        Double
+    ) -> Ref?
     let changed: @convention(c) (Ref, Ref) -> Void
     let failed: @convention(c) (Ref) -> Void
     let release: @convention(c) (Ref) -> Void
 
     static let loaded: GeolocationC? = {
         let webkit = dlopen("/System/Library/Frameworks/WebKit.framework/WebKit", RTLD_NOW)
-        func f<T>(_ name: String) -> T? { dlsym(webkit, name).map { unsafeBitCast($0, to: T.self) } }
+        func f<T>(_ name: String) -> T? {
+            dlsym(webkit, name).map { unsafeBitCast($0, to: T.self) }
+        }
         guard let manager: @convention(c) (Ref) -> Ref? = f("WKContextGetGeolocationManager"),
               let setProvider: @convention(c) (Ref, UnsafeRawPointer) -> Void = f("WKGeolocationManagerSetProvider"),
-              let position: @convention(c) (Double, Double, Double, Double, Bool, Double, Bool, Double, Bool, Double, Bool, Double) -> Ref?
-                = f("WKGeolocationPositionCreate_b"),
+              let position: @convention(c) (
+                  Double,
+                  Double,
+                  Double,
+                  Double,
+                  Bool,
+                  Double,
+                  Bool,
+                  Double,
+                  Bool,
+                  Double,
+                  Bool,
+                  Double
+              ) -> Ref?
+              = f("WKGeolocationPositionCreate_b"),
               let changed: @convention(c) (Ref, Ref) -> Void = f("WKGeolocationManagerProviderDidChangePosition"),
               let failed: @convention(c) (Ref) -> Void = f("WKGeolocationManagerProviderDidFailToDeterminePosition"),
               let release: @convention(c) (Ref) -> Void = f("WKRelease")
-        else { return nil }
-        return GeolocationC(manager: manager, setProvider: setProvider, position: position, changed: changed,
-                            failed: failed, release: release)
+        else {
+            return nil
+        }
+        return GeolocationC(
+            manager: manager,
+            setProvider: setProvider,
+            position: position,
+            changed: changed,
+            failed: failed,
+            release: release
+        )
     }()
 }
 
@@ -79,20 +115,34 @@ final class CoreLocator: NSObject, Locating, @preconcurrency CLLocationManagerDe
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
-    var status: CLAuthorizationStatus { manager.authorizationStatus }
+    var status: CLAuthorizationStatus {
+        manager.authorizationStatus
+    }
     var precise: Bool {
         get { manager.desiredAccuracy == kCLLocationAccuracyBest }
         set { manager.desiredAccuracy = newValue ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters }
     }
-    func ask() { manager.requestWhenInUseAuthorization() }
-    func start() { manager.startUpdatingLocation() }
-    func stop() { manager.stopUpdatingLocation() }
-
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { statusChanged?() }
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        if let last = locations.last { found?(last) }
+    func ask() {
+        manager.requestWhenInUseAuthorization()
     }
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { failed?(error) }
+    func start() {
+        manager.startUpdatingLocation()
+    }
+    func stop() {
+        manager.stopUpdatingLocation()
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        statusChanged?()
+    }
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if let last = locations.last {
+            found?(last)
+        }
+    }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        failed?(error)
+    }
 }
 
 @MainActor
@@ -104,7 +154,9 @@ final class SiteLocation {
     var makeLocator: @MainActor () -> Locating? = { Store.testing ? nil : CoreLocator() }
     /// Told when macOS refuses Search the location, so the page you allowed
     /// isn't simply left with an error and no reason.
-    var refused: (@MainActor () -> Void)? = { Browsers.front?.announce("macOS isn't sharing your location with Search") }
+    var refused: (@MainActor () -> Void)? = {
+        Browsers.front?.announce("macOS isn't sharing your location with Search")
+    }
 
     private var locator: Locating?
     /// The geolocation managers waiting for a position (one per process pool).
@@ -119,11 +171,15 @@ final class SiteLocation {
     /// setEnableHighAccuracy.
     private static let provider: UnsafeMutableRawPointer = {
         let start: @convention(c) (Ref?, UnsafeRawPointer?) -> Void = { manager, _ in
-            guard let manager else { return }
+            guard let manager else {
+                return
+            }
             SiteLocation.onMain { SiteLocation.shared.start(manager) }
         }
         let stop: @convention(c) (Ref?, UnsafeRawPointer?) -> Void = { manager, _ in
-            guard let manager else { return }
+            guard let manager else {
+                return
+            }
             SiteLocation.onMain { SiteLocation.shared.stop(manager) }
         }
         let accuracy: @convention(c) (Ref?, Bool, UnsafeRawPointer?) -> Void = { _, on, _ in
@@ -132,14 +188,30 @@ final class SiteLocation {
         let table = UnsafeMutableRawPointer.allocate(byteCount: 16 + 3 * 8, alignment: 8)
         table.storeBytes(of: Int32(1), toByteOffset: 0, as: Int32.self)
         table.storeBytes(of: nil, toByteOffset: 8, as: UnsafeRawPointer?.self)
-        table.storeBytes(of: unsafeBitCast(start, to: UnsafeRawPointer.self), toByteOffset: 16, as: UnsafeRawPointer.self)
-        table.storeBytes(of: unsafeBitCast(stop, to: UnsafeRawPointer.self), toByteOffset: 24, as: UnsafeRawPointer.self)
-        table.storeBytes(of: unsafeBitCast(accuracy, to: UnsafeRawPointer.self), toByteOffset: 32, as: UnsafeRawPointer.self)
+        table.storeBytes(
+            of: unsafeBitCast(start, to: UnsafeRawPointer.self),
+            toByteOffset: 16,
+            as: UnsafeRawPointer.self
+        )
+        table.storeBytes(
+            of: unsafeBitCast(stop, to: UnsafeRawPointer.self),
+            toByteOffset: 24,
+            as: UnsafeRawPointer.self
+        )
+        table.storeBytes(
+            of: unsafeBitCast(accuracy, to: UnsafeRawPointer.self),
+            toByteOffset: 32,
+            as: UnsafeRawPointer.self
+        )
         return table
     }()
 
-    nonisolated private static func onMain(_ work: @escaping @MainActor () -> Void) {
-        if Thread.isMainThread { MainActor.assumeIsolated(work) } else { DispatchQueue.main.async { work() } }
+    private nonisolated static func onMain(_ work: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated(work)
+        } else {
+            DispatchQueue.main.async { work() }
+        }
     }
 
     /// Set on a process pool's geolocation manager, once. Nothing here asks
@@ -148,7 +220,9 @@ final class SiteLocation {
         onMain {
             guard let c = GeolocationC.loaded,
                   let manager = c.manager(UnsafeRawPointer(Unmanaged.passUnretained(pool).toOpaque())),
-                  !shared.provided.contains(manager) else { return }
+                  !shared.provided.contains(manager) else {
+                return
+            }
             shared.provided.append(manager)
             c.setProvider(manager, provider)
         }
@@ -157,7 +231,9 @@ final class SiteLocation {
     // MARK: - WebKit's calls
 
     func start(_ manager: UnsafeRawPointer) {
-        if !waiting.contains(manager) { waiting.append(manager) }
+        if !waiting.contains(manager) {
+            waiting.append(manager)
+        }
         told = false
         if locator == nil {
             locator = makeLocator()
@@ -165,18 +241,25 @@ final class SiteLocation {
             locator?.found = { [weak self] in self?.found($0) }
             locator?.failed = { [weak self] in self?.failed($0) }
         }
-        guard let locator else { return fail() }
+        guard let locator else {
+            return fail()
+        }
         locator.precise = precise
         switch locator.status {
-        case .notDetermined: locator.ask()
-        case .denied, .restricted: refuse()
-        default: locator.start()
+        case .notDetermined:
+            locator.ask()
+        case .denied, .restricted:
+            refuse()
+        default:
+            locator.start()
         }
     }
 
     func stop(_ manager: UnsafeRawPointer) {
         waiting.removeAll { $0 == manager }
-        if waiting.isEmpty { locator?.stop() }
+        if waiting.isEmpty {
+            locator?.stop()
+        }
     }
 
     func setPrecise(_ on: Bool) {
@@ -187,42 +270,77 @@ final class SiteLocation {
     // MARK: - CoreLocation's answers
 
     private func statusChanged() {
-        guard !waiting.isEmpty, let locator else { return }
+        guard !waiting.isEmpty, let locator else {
+            return
+        }
         switch locator.status {
-        case .notDetermined: break
-        case .denied, .restricted: refuse()
-        default: locator.start()
+        case .notDetermined:
+            break
+        case .denied, .restricted:
+            refuse()
+        default:
+            locator.start()
         }
     }
 
     private func found(_ place: CLLocation) {
-        guard let c = GeolocationC.loaded, !waiting.isEmpty else { return }
+        guard let c = GeolocationC.loaded, !waiting.isEmpty else {
+            return
+        }
         let altitude = place.verticalAccuracy >= 0
         let heading = place.course >= 0
         let speed = place.speed >= 0
-        guard let position = c.position(place.timestamp.timeIntervalSince1970,
-                                        place.coordinate.latitude, place.coordinate.longitude, max(place.horizontalAccuracy, 0),
-                                        altitude, place.altitude, altitude, place.verticalAccuracy,
-                                        heading, place.course, speed, place.speed) else { return }
+        guard let position = c.position(
+            place.timestamp.timeIntervalSince1970,
+            place.coordinate.latitude,
+            place.coordinate.longitude,
+            max(
+                place.horizontalAccuracy,
+                0
+            ),
+            altitude,
+            place.altitude,
+            altitude,
+            place.verticalAccuracy,
+            heading,
+            place.course,
+            speed,
+            place.speed
+        ) else {
+            return
+        }
         defer { c.release(position) }
-        for manager in waiting { c.changed(manager, position) }
+        for manager in waiting {
+            c.changed(manager, position)
+        }
     }
 
     private func failed(_ error: Error) {
         // Not known yet is CoreLocation still looking: it keeps trying.
-        if (error as? CLError)?.code == .locationUnknown { return }
-        if (error as? CLError)?.code == .denied { return refuse() }
+        if (error as? CLError)?.code == .locationUnknown {
+            return
+        }
+        if (error as? CLError)?.code == .denied {
+            return refuse()
+        }
         fail()
     }
 
     /// macOS said no, now or before: the page is told, and you once.
     private func refuse() {
-        if !told { told = true; refused?() }
+        if !told {
+            told = true
+            refused?()
+        }
         fail()
     }
 
     private func fail() {
-        guard let c = GeolocationC.loaded else { return }
-        for manager in waiting { c.failed(manager) }
+        guard let c = GeolocationC.loaded else {
+            return
+        }
+        for manager in waiting {
+            c.failed(manager)
+        }
     }
 }

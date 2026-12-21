@@ -66,9 +66,14 @@ final class MediaKeysKeeper {
     private var leaving: NSObjectProtocol?
 
     init(watching: Bool = true) {
-        guard watching else { return }
-        leaving = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
-                                                         object: nil, queue: .main) { [weak self] _ in
+        guard watching else {
+            return
+        }
+        leaving = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.left()?.handBack() }
         }
     }
@@ -84,14 +89,18 @@ final class MediaKeysKeeper {
 
     /// A tab's sound started again: whatever it kept, it plays now.
     func played(_ tab: HandsKeysBack) {
-        if last === tab { keeping = false }
+        if last === tab {
+            keeping = false
+        }
     }
 
     /// A tab's ten seconds ran out: true to hand the keys back now, false
     /// when it is the one paused last and Search is in front, or when keeping
     /// the media keys on a paused tab is turned on (#1989).
     func handsBack(_ tab: HandsKeysBack) -> Bool {
-        guard last === tab, active() || keepsInBackground() else { return true }
+        guard last === tab, active() || keepsInBackground() else {
+            return true
+        }
         keeping = true
         return false
     }
@@ -99,7 +108,9 @@ final class MediaKeysKeeper {
     /// Search went to the background: the tab that kept the keys, if any.
     /// Left alone while keeping media keys on a paused tab is turned on.
     func left() -> HandsKeysBack? {
-        guard !keepsInBackground() else { return nil }
+        guard !keepsInBackground() else {
+            return nil
+        }
         defer { keeping = false }
         return keeping ? last : nil
     }
@@ -108,7 +119,9 @@ final class MediaKeysKeeper {
     /// habits › Keep media keys on a paused tab changes: if turned off while
     /// Search is in the background, hand back any tab that was kept.
     func settingChanged() {
-        guard !active() else { return }
+        guard !active() else {
+            return
+        }
         left()?.handBack()
     }
 }
@@ -241,18 +254,28 @@ final class MediaKeys: NSObject, WKScriptMessageHandler {
         let body = message.body
         MainActor.assumeIsolated {
             // This tab's page only: a controller can be shared.
-            guard let tab, let web = tab.built, web === message.webView else { return }
+            guard let tab, let web = tab.built, web === message.webView else {
+                return
+            }
             if let state = body as? [String: Any],
                let fid = state["id"] as? String,
                let playing = state["playing"] as? Bool {
-                if playing { playingFrames.insert(fid) } else { playingFrames.remove(fid) }
+                if playing {
+                    playingFrames.insert(fid)
+                } else {
+                    playingFrames.remove(fid)
+                }
                 tab.playingVideo = !playingFrames.isEmpty
                 return
             }
-            guard !frame.isMainFrame else { return }
+            guard !frame.isMainFrame else {
+                return
+            }
             // Each frame's document says it once.
             frames.append(frame)
-            if frames.count > 8 { frames.removeFirst(frames.count - 8) }
+            if frames.count > 8 {
+                frames.removeFirst(frames.count - 8)
+            }
         }
     }
 

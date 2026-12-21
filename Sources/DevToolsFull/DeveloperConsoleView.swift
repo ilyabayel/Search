@@ -13,7 +13,11 @@ struct DeveloperConsoleView: View {
 }
 
 enum ConsoleTheme {
-    private static func dynamic(_ light: (Double, Double, Double), _ dark: (Double, Double, Double), alpha: Double = 1) -> Color {
+    private static func dynamic(
+        _ light: (Double, Double, Double),
+        _ dark: (Double, Double, Double),
+        alpha: Double = 1
+    ) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: alpha)
@@ -46,12 +50,19 @@ enum ConsoleTheme {
 
     static func color(for object: ConsoleRemoteObject) -> Color? {
         switch object.type {
-        case "string": return string
-        case "number", "bigint": return number
-        case "boolean": return keyword
-        case "undefined": return null
-        case "symbol": return string
-        default: return object.subtype == "null" ? null : object.isNode ? node : object.subtype == "regexp" ? string : nil
+        case "string":
+            return string
+        case "number", "bigint":
+            return number
+        case "boolean":
+            return keyword
+        case "undefined":
+            return null
+        case "symbol":
+            return string
+        default:
+            return object.subtype == "null" ? null : object.isNode ? node : object
+                .subtype == "regexp" ? string : nil
         }
     }
 }
@@ -71,15 +82,25 @@ private struct DeveloperConsoleContent: View {
     var body: some View {
         // Laid out again only when the messages or a filter change, not on
         // every publish of the session.
-        let layout = store.layout.layout(session.console, levels: store.levels, filter: store.filter, toggled: store.toggledGroups,
-                                         settings: store.settings, sidebar: store.sidebar)
+        let layout = store.layout.layout(
+            session.console,
+            levels: store.levels,
+            filter: store.filter,
+            toggled: store.toggledGroups,
+            settings: store.settings,
+            sidebar: store.sidebar
+        )
         let rows = layout.rows
         let hidden = layout.hidden
         let matches = store.findShown ? store.layout.matches(store.findQuery) : []
         VStack(spacing: 0) {
             toolbar(hidden: hidden, rows: rows)
-            if store.showsSettings { settingsPane }
-            if store.findShown { findBar(matches) }
+            if store.showsSettings {
+                settingsPane
+            }
+            if store.findShown {
+                findBar(matches)
+            }
             HStack(spacing: 0) {
                 if store.showsSidebar {
                     ConsoleSidebarView(session: session, store: store)
@@ -87,14 +108,20 @@ private struct DeveloperConsoleContent: View {
                     Rectangle().fill(DeveloperToolsStyle.rule).frame(width: 1)
                 }
                 VStack(spacing: 0) {
-                    if !store.liveExpressions.isEmpty { ConsoleLiveExpressionsView(session: session, store: store) }
+                    if !store.liveExpressions.isEmpty {
+                        ConsoleLiveExpressionsView(session: session, store: store)
+                    }
                     ScrollViewReader { scroll in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(rows) { row in
-                                    ConsoleMessageRow(session: session, store: store, row: row,
-                                                      find: findContext(row, matches))
-                                        .id(row.id)
+                                    ConsoleMessageRow(
+                                        session: session,
+                                        store: store,
+                                        row: row,
+                                        find: findContext(row, matches)
+                                    )
+                                    .id(row.id)
                                 }
                                 ConsolePrompt(session: session, store: store)
                                     .id("console-prompt")
@@ -103,15 +130,21 @@ private struct DeveloperConsoleContent: View {
                                 pinned: { store.pinnedToBottom = $0 },
                                 mouseDown: { inside in
                                     store.listActive = inside
-                                    if store.allSelected { store.allSelected = false }
+                                    if store.allSelected {
+                                        store.allSelected = false
+                                    }
                                 },
-                                key: { handleKey($0, rows: rows) }))
+                                key: { handleKey($0, rows: rows) }
+                            ))
                         }
                         .background(DeveloperToolsStyle.surface)
                         // As in Chrome DevTools: a new message keeps the
                         // list at the bottom only while it is there already.
                         .onChange(of: session.console.last?.id) { _, id in
-                            if id != nil, ConsoleScrollPin.shouldFollow(pinned: store.pinnedToBottom, ranCommand: false) {
+                            if id != nil, ConsoleScrollPin.shouldFollow(
+                                pinned: store.pinnedToBottom,
+                                ranCommand: false
+                            ) {
                                 scroll.scrollTo("console-prompt", anchor: .bottom)
                             }
                         }
@@ -120,11 +153,18 @@ private struct DeveloperConsoleContent: View {
                             DispatchQueue.main.async { scroll.scrollTo("console-prompt", anchor: .bottom) }
                         }
                         .onChange(of: store.findIndex) { _, index in
-                            if let index, matches.indices.contains(index) { scroll.scrollTo(matches[index].row, anchor: .center) }
+                            if let index, matches.indices.contains(index) {
+                                scroll.scrollTo(
+                                    matches[index].row,
+                                    anchor: .center
+                                )
+                            }
                         }
                         .onChange(of: store.findQuery) { _, _ in
                             store.findIndex = matches.isEmpty ? nil : 0
-                            if let first = matches.first { scroll.scrollTo(first.row, anchor: .center) }
+                            if let first = matches.first {
+                                scroll.scrollTo(first.row, anchor: .center)
+                            }
                         }
                         // ⌃` brings the prompt into view as it takes the keyboard.
                         .onChange(of: store.promptFocus) { _, _ in
@@ -147,9 +187,15 @@ private struct DeveloperConsoleContent: View {
 
     /// The current find match, when it is in this row, and the text to mark.
     private func findContext(_ row: ConsoleRow, _ matches: [ConsoleFindMatch]) -> ConsoleRowFind? {
-        guard store.findShown, !store.findQuery.isEmpty else { return nil }
+        guard store.findShown, !store.findQuery.isEmpty else {
+            return nil
+        }
         var current: Int?
-        if let index = store.findIndex, matches.indices.contains(index), matches[index].row == row.id { current = matches[index].occurrence }
+        if let index = store.findIndex,
+           matches.indices.contains(index),
+           matches[index].row == row.id {
+            current = matches[index].occurrence
+        }
         return ConsoleRowFind(query: store.findQuery, current: current)
     }
 
@@ -158,7 +204,9 @@ private struct DeveloperConsoleContent: View {
     private func handleKey(_ event: NSEvent, rows: [ConsoleRow]) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = event.charactersIgnoringModifiers?.lowercased()
-        guard store.listActive, !ConsoleListMonitor.editingText(in: event.window) else { return false }
+        guard store.listActive, !ConsoleListMonitor.editingText(in: event.window) else {
+            return false
+        }
         if flags == .command, key == "a" {
             store.allSelected = true
             return true
@@ -199,10 +247,20 @@ private struct DeveloperConsoleContent: View {
                 }
                 .developerToolsField()
                 .frame(maxWidth: 360)
-                DeveloperPanelIcon(symbol: "chevron.up", title: "Search previous (⇧Return)") { step(matches, backwards: true) }
-                    .disabled(matches.isEmpty)
-                DeveloperPanelIcon(symbol: "chevron.down", title: "Search next (Return)") { step(matches, backwards: false) }
-                    .disabled(matches.isEmpty)
+                DeveloperPanelIcon(symbol: "chevron.up", title: "Search previous (⇧Return)") {
+                    step(
+                        matches,
+                        backwards: true
+                    )
+                }
+                .disabled(matches.isEmpty)
+                DeveloperPanelIcon(symbol: "chevron.down", title: "Search next (Return)") {
+                    step(
+                        matches,
+                        backwards: false
+                    )
+                }
+                .disabled(matches.isEmpty)
                 Spacer(minLength: 0)
                 Button("Cancel") { closeFind() }
                     .buttonStyle(.plain)
@@ -238,11 +296,15 @@ private struct DeveloperConsoleContent: View {
         return Menu {
             Toggle("top", isOn: Binding(get: { chosen == nil }, set: { _ in store.context = nil }))
             ForEach(others) { context in
-                Toggle(String(repeating: "    ", count: min(context.depth, 6)) + context.title,
-                       isOn: Binding(get: { chosen?.id == context.id }, set: { _ in store.context = context }))
+                Toggle(
+                    String(repeating: "    ", count: min(context.depth, 6)) + context.title,
+                    isOn: Binding(get: { chosen?.id == context.id }, set: { _ in store.context = context })
+                )
             }
             // Dedicated workers, each its own context, as Chrome lists them.
-            if !workers.isEmpty { Divider() }
+            if !workers.isEmpty {
+                Divider()
+            }
             ForEach(workers) { context in
                 Toggle(isOn: Binding(get: { chosen?.id == context.id }, set: { _ in store.context = context })) {
                     Label(context.title, systemImage: "gearshape")
@@ -259,8 +321,11 @@ private struct DeveloperConsoleContent: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(debugger.frame.map { "JavaScript context: paused in \($0.functionName); the prompt evaluates in this call frame" }
-              ?? "JavaScript context: " + title)
+        .help(
+            debugger.frame
+                .map { "JavaScript context: paused in \($0.functionName); the prompt evaluates in this call frame" }
+                ?? "JavaScript context: " + title
+        )
         .accessibilityLabel("JavaScript context")
         .accessibilityValue(title)
     }
@@ -270,8 +335,11 @@ private struct DeveloperConsoleContent: View {
     private func toolbar(hidden: Int, rows: [ConsoleRow]) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: DeveloperToolsStyle.controlSpacing) {
-                DeveloperPanelIcon(symbol: "sidebar.left", title: store.showsSidebar ? "Hide Console sidebar" : "Show Console sidebar",
-                                   active: store.showsSidebar) { store.showsSidebar.toggle() }
+                DeveloperPanelIcon(
+                    symbol: "sidebar.left",
+                    title: store.showsSidebar ? "Hide Console sidebar" : "Show Console sidebar",
+                    active: store.showsSidebar
+                ) { store.showsSidebar.toggle() }
                 DeveloperPanelIcon(symbol: "nosign", title: "Clear console (⌘K)", action: session.clearConsole)
                 Divider().frame(height: 14)
                 contextSelector
@@ -293,7 +361,9 @@ private struct DeveloperConsoleContent: View {
                     TextField("Filter", text: $store.filter).textFieldStyle(.plain)
                         .help("e.g. /event\\d/ -cdn url:a.com")
                     if !store.filter.isEmpty {
-                        DeveloperPanelIcon(symbol: "xmark.circle.fill", title: "Clear filter", size: 16) { store.filter = "" }
+                        DeveloperPanelIcon(symbol: "xmark.circle.fill", title: "Clear filter", size: 16) {
+                            store.filter = ""
+                        }
                     }
                 }
                 .developerToolsField()
@@ -321,7 +391,15 @@ private struct DeveloperConsoleContent: View {
             ForEach(ConsoleLevel.allCases) { level in
                 Toggle(level.rawValue, isOn: Binding(
                     get: { store.levels.contains(level) },
-                    set: { on in if on { store.levels.insert(level) } else { store.levels.remove(level) } }))
+                    set: {
+                        on in
+                        if on {
+                            store.levels.insert(level)
+                        } else {
+                            store.levels.remove(level)
+                        }
+                    }
+                ))
             }
             Divider()
             Button("Default") { store.levels = ConsoleLevel.defaults }
@@ -336,7 +414,10 @@ private struct DeveloperConsoleContent: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(controlledBySidebar)
-        .help(controlledBySidebar ? "Log levels are controlled by the Console sidebar" : "Log level: " + ConsoleLevel.label(store.levels))
+        .help(
+            controlledBySidebar ? "Log levels are controlled by the Console sidebar" : "Log level: " + ConsoleLevel
+                .label(store.levels)
+        )
         .accessibilityLabel("Log levels")
         .accessibilityValue(ConsoleLevel.label(store.levels))
     }
@@ -346,10 +427,12 @@ private struct DeveloperConsoleContent: View {
         VStack(spacing: 0) {
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 4) {
                 GridRow {
-                    Toggle("Hide network", isOn: Binding(get: { !store.settings.networkMessages },
-                                                         set: { store.settings.networkMessages = !$0 }))
-                        .toggleStyle(.developerCheckbox)
-                        .help("Hide network messages")
+                    Toggle("Hide network", isOn: Binding(
+                        get: { !store.settings.networkMessages },
+                        set: { store.settings.networkMessages = !$0 }
+                    ))
+                    .toggleStyle(.developerCheckbox)
+                    .help("Hide network messages")
                     setting("Log XMLHttpRequests", "Log XMLHttpRequests", \.logXMLHttpRequests)
                 }
                 GridRow {
@@ -362,13 +445,23 @@ private struct DeveloperConsoleContent: View {
                     Toggle("Selected context only", isOn: .constant(false))
                         .toggleStyle(.developerCheckbox)
                         .disabled(true)
-                        .help("Only show messages from the current context (top, iframe, worker, extension). "
-                              + "WebKit doesn’t tell the console which context a message came from.")
-                    setting("Autocomplete from history", "Accept autocompletion suggestions from history", \.historyAutocomplete)
+                        .help(
+                            "Only show messages from the current context (top, iframe, worker, extension). "
+                                + "WebKit doesn’t tell the console which context a message came from."
+                        )
+                    setting(
+                        "Autocomplete from history",
+                        "Accept autocompletion suggestions from history",
+                        \.historyAutocomplete
+                    )
                 }
                 GridRow {
                     setting("Group similar messages in console", "Group similar messages in console", \.groupSimilar)
-                    setting("Evaluate triggers user activation", "Treat code evaluation as user action", \.userActivation)
+                    setting(
+                        "Evaluate triggers user activation",
+                        "Treat code evaluation as user action",
+                        \.userActivation
+                    )
                 }
                 GridRow {
                     setting("Show CORS errors in console", "Show CORS errors in console", \.corsErrors)
@@ -405,14 +498,26 @@ private struct ConsoleSidebarView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(ConsoleSidebarGroup.allCases) { group in
                     let entry = tally[group] ?? (0, [])
-                    item(group: group, url: nil, title: group.title(entry.count), symbol: group.symbol,
-                         disclosure: !entry.files.isEmpty, depth: 0)
+                    item(
+                        group: group,
+                        url: nil,
+                        title: group.title(entry.count),
+                        symbol: group.symbol,
+                        disclosure: !entry.files.isEmpty,
+                        depth: 0
+                    )
                     if open.contains(group) {
                         ForEach(entry.files, id: \.url) { file in
-                            item(group: group, url: file.url,
-                                 title: file.url.isEmpty ? "<other>" : ConsoleFormat.location(file.url, line: nil),
-                                 symbol: "doc", disclosure: false, depth: 1, count: file.count)
-                                .help(file.url.isEmpty ? "Messages without a source file" : file.url)
+                            item(
+                                group: group,
+                                url: file.url,
+                                title: file.url.isEmpty ? "<other>" : ConsoleFormat.location(file.url, line: nil),
+                                symbol: "doc",
+                                disclosure: false,
+                                depth: 1,
+                                count: file.count
+                            )
+                            .help(file.url.isEmpty ? "Messages without a source file" : file.url)
                         }
                     }
                 }
@@ -422,8 +527,15 @@ private struct ConsoleSidebarView: View {
         .background(DeveloperToolsStyle.chrome)
     }
 
-    private func item(group: ConsoleSidebarGroup, url: String?, title: String, symbol: String,
-                      disclosure: Bool, depth: Int, count: Int? = nil) -> some View {
+    private func item(
+        group: ConsoleSidebarGroup,
+        url: String?,
+        title: String,
+        symbol: String,
+        disclosure: Bool,
+        depth: Int,
+        count: Int? = nil
+    ) -> some View {
         let selected = store.sidebar == ConsoleSidebarFilter(group: group, url: url)
         return HStack(spacing: 4) {
             if disclosure {
@@ -439,11 +551,16 @@ private struct ConsoleSidebarView: View {
             }
             Image(systemName: symbol)
                 .font(.system(size: 10))
-                .foregroundStyle(group == .errors ? ConsoleTheme.errorText : group == .warnings ? ConsoleTheme.warningIcon : .secondary)
+                .foregroundStyle(
+                    group == .errors ? ConsoleTheme.errorText : group == .warnings ? ConsoleTheme
+                        .warningIcon : .secondary
+                )
                 .frame(width: 14)
             Text(title).lineLimit(1)
             Spacer(minLength: 0)
-            if let count { Text("\(count)").foregroundStyle(.secondary) }
+            if let count {
+                Text("\(count)").foregroundStyle(.secondary)
+            }
         }
         .padding(.leading, 6 + CGFloat(depth) * 14)
         .padding(.trailing, 6)
@@ -484,7 +601,11 @@ private struct ConsoleLiveExpressionsView: View {
                 }
                 .padding(.horizontal, DeveloperToolsStyle.gutter + 4)
                 .padding(.vertical, 3)
-                .onAppear { if item.expression.isEmpty { focused = item.id } }
+                .onAppear {
+                    if item.expression.isEmpty {
+                        focused = item.id
+                    }
+                }
                 .onChange(of: focused) { _, id in store.editingLive = id }
                 Divider()
             }
@@ -516,21 +637,33 @@ enum ConsoleRowContent {
     /// A message that is just one DOM node draws as Chrome's element tree.
     static func nodeRoot(_ line: DeveloperToolsSession.ConsoleLine) -> ConsoleRemoteObject? {
         let parts = Self.segments(line), type = line.details?.type
-        guard type != "dir", type != "result" || line.level != "error", parts.count == 1,
-              case .object(let object, _) = parts[0], object.isNode, object.objectId != nil else { return nil }
+        guard type != "dir",
+              type != "result" || line.level != "error",
+              parts.count == 1,
+              case .object(let object, _) = parts[0],
+              object.isNode,
+              object.objectId != nil else {
+            return nil
+        }
         return object
     }
 
     /// The logged objects a message opens under it.
-    @MainActor static func objects(_ line: DeveloperToolsSession.ConsoleLine, store: DeveloperConsoleStore) -> [ConsoleRemoteObject] {
-        guard nodeRoot(line) == nil else { return [] }
+    @MainActor static func objects(
+        _ line: DeveloperToolsSession.ConsoleLine,
+        store: DeveloperConsoleStore
+    ) -> [ConsoleRemoteObject] {
+        guard nodeRoot(line) == nil else {
+            return []
+        }
         return Self.segments(line).compactMap {
             // A custom formatter's header has its own triangle.
-            if case .object(let object, _) = $0, object.expandable, store.customHeader(object) == nil { return object }
+            if case .object(let object, _) = $0, object.expandable, store.customHeader(object) == nil {
+                return object
+            }
             return nil
         }
     }
-
 
     /// Worked out once per message: rows read these several times a pass.
     static func segments(_ line: DeveloperToolsSession.ConsoleLine) -> [ConsoleSegment] {
@@ -544,8 +677,12 @@ enum ConsoleRowContent {
     static func uncaught(_ line: DeveloperToolsSession.ConsoleLine) -> String {
         let text = line.text
         let rejection = "Unhandled Promise Rejection: "
-        if text.hasPrefix(rejection) { return "Uncaught (in promise) " + text.dropFirst(rejection.count) }
-        if text.hasPrefix("Uncaught") { return text }
+        if text.hasPrefix(rejection) {
+            return "Uncaught (in promise) " + text.dropFirst(rejection.count)
+        }
+        if text.hasPrefix("Uncaught") {
+            return text
+        }
         let named = text.range(of: #"^([A-Za-z_$][\w$]*)?(Error|Exception):"#, options: .regularExpression) != nil
         let thrown = line.details?.stackTrace.isEmpty == false
         return named || thrown ? "Uncaught " + text : text
@@ -553,19 +690,28 @@ enum ConsoleRowContent {
 
     private static func build(_ line: DeveloperToolsSession.ConsoleLine) -> [ConsoleSegment] {
         let isError = line.level == "error"
-        guard let details = line.details, !details.parameters.isEmpty, !(details.source == "javascript" && isError) else {
-            if line.details?.source == "javascript", isError { return [.text(uncaught(line), .plain)] }
+        guard let details = line.details,
+              !details.parameters.isEmpty,
+              !(details.source == "javascript" && isError)
+        else {
+            if line.details?.source == "javascript", isError {
+                return [.text(uncaught(line), .plain)]
+            }
             return [.text(line.text, .plain)]
         }
         if details.type == "result" {
             return isError ? [.text(line.text, .plain)] : [.object(details.parameters[0], .plain)]
         }
-        if details.type == "table" { return [.object(details.parameters[0], .plain)] }
+        if details.type == "table" {
+            return [.object(details.parameters[0], .plain)]
+        }
         return ConsoleFormat.segments(details.parameters)
     }
 
     static func displayText(_ line: DeveloperToolsSession.ConsoleLine) -> String {
-        if line.details?.type == "clear" || line.details?.type == "navigation" { return line.text }
+        if line.details?.type == "clear" || line.details?.type == "navigation" {
+            return line.text
+        }
         return ConsoleLineCache.shared.displayText(line) { ConsoleFormat.plain(segments(line)) }
     }
 }
@@ -578,21 +724,37 @@ private struct ConsoleMessageRow: View {
     /// The pointer is over the row, which shows Chrome's insight button.
     @State private var hovering = false
 
-    private var line: DeveloperToolsSession.ConsoleLine { row.line }
+    private var line: DeveloperToolsSession.ConsoleLine {
+        row.line
+    }
 
-    private var details: ConsoleMessageDetails? { line.details }
-    private var isWarning: Bool { line.level == "warning" }
-    private var isError: Bool { line.level == "error" }
+    private var details: ConsoleMessageDetails? {
+        line.details
+    }
+    private var isWarning: Bool {
+        line.level == "warning"
+    }
+    private var isError: Bool {
+        line.level == "error"
+    }
 
-    private var segments: [ConsoleSegment] { ConsoleRowContent.segments(line) }
+    private var segments: [ConsoleSegment] {
+        ConsoleRowContent.segments(line)
+    }
 
-    private var nodeRoot: ConsoleRemoteObject? { ConsoleRowContent.nodeRoot(line) }
-    private var objects: [ConsoleRemoteObject] { ConsoleRowContent.objects(line, store: store) }
+    private var nodeRoot: ConsoleRemoteObject? {
+        ConsoleRowContent.nodeRoot(line)
+    }
+    private var objects: [ConsoleRemoteObject] {
+        ConsoleRowContent.objects(line, store: store)
+    }
 
     /// Errors among the arguments (or a result that is one), whose stack
     /// Chrome prints in full under the message.
     private var errors: [ConsoleRemoteObject] {
-        guard let details, details.source != "javascript" || !isError else { return [] }
+        guard let details, details.source != "javascript" || !isError else {
+            return []
+        }
         let candidates = details.type == "result" ? Array(details.parameters.prefix(1)) : details.parameters
         return candidates.filter { $0.subtype == "error" && $0.objectId != nil }
     }
@@ -604,9 +766,13 @@ private struct ConsoleMessageRow: View {
     }
 
     private var stack: [ConsoleCallFrame] {
-        guard let details, !details.stackTrace.isEmpty else { return [] }
+        guard let details, !details.stackTrace.isEmpty else {
+            return []
+        }
         let type = details.type ?? "log"
-        guard type == "trace" || type == "assert" || isError || isWarning else { return [] }
+        guard type == "trace" || type == "assert" || isError || isWarning else {
+            return []
+        }
         return details.stackTrace
     }
 
@@ -616,14 +782,22 @@ private struct ConsoleMessageRow: View {
         (details?.type == "trace") != store.expandedStacks.contains(line.id)
     }
 
-    private var objectKey: String { line.id.uuidString }
+    private var objectKey: String {
+        line.id.uuidString
+    }
 
     /// The worker the message came from, if it came from one.
-    private var worker: DeveloperWorker? { session.worker(details?.targetID) }
+    private var worker: DeveloperWorker? {
+        session.worker(details?.targetID)
+    }
 
     private var open: Bool {
-        if row.opensGroup { return !row.collapsed }
-        if !objects.isEmpty { return store.expanded.contains(objectKey) }
+        if row.opensGroup {
+            return !row.collapsed
+        }
+        if !objects.isEmpty {
+            return store.expanded.contains(objectKey)
+        }
         return !stack.isEmpty && stackOpen
     }
 
@@ -663,28 +837,42 @@ private struct ConsoleMessageRow: View {
         }
         .contentShape(Rectangle())
         .onHover { inside in
-            if let hoverNode, nodeRoot == nil { session.highlightConsoleNode(inside ? hoverNode : nil, targetID: details?.targetID) }
+            if let hoverNode, nodeRoot == nil {
+                session.highlightConsoleNode(
+                    inside ? hoverNode : nil,
+                    targetID: details?.targetID
+                )
+            }
         }
         .consoleMenu { menu }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLevel + ConsoleLayout.searchableText(line))
     }
 
-
     private var textColor: Color {
-        if isError { return ConsoleTheme.errorText }
-        if isWarning { return ConsoleTheme.warningText }
+        if isError {
+            return ConsoleTheme.errorText
+        }
+        if isWarning {
+            return ConsoleTheme.warningText
+        }
         return line.level == "debug" ? ConsoleTheme.verbose : Palette.ink
     }
 
     private var backgroundColor: Color {
-        if store.allSelected { return ConsoleTheme.selection }
-        if isError { return ConsoleTheme.errorBackground }
+        if store.allSelected {
+            return ConsoleTheme.selection
+        }
+        if isError {
+            return ConsoleTheme.errorBackground
+        }
         return isWarning ? ConsoleTheme.warningBackground : Color.clear
     }
 
     private var borderColor: Color {
-        if isError { return ConsoleTheme.errorBorder }
+        if isError {
+            return ConsoleTheme.errorBorder
+        }
         return isWarning ? ConsoleTheme.warningBorder : DeveloperToolsStyle.rule.opacity(0.6)
     }
 
@@ -692,11 +880,23 @@ private struct ConsoleMessageRow: View {
     private var messageColumn: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let nodeRoot {
-                ConsoleNodeLine(session: session, store: store, object: nodeRoot, summary: nil,
-                                targetID: details?.targetID, key: objectKey + "/node", depth: 0)
+                ConsoleNodeLine(
+                    session: session,
+                    store: store,
+                    object: nodeRoot,
+                    summary: nil,
+                    targetID: details?.targetID,
+                    key: objectKey + "/node",
+                    depth: 0
+                )
             } else if store.settings.customFormatters {
-                ConsoleCustomFormattedMessage(session: session, store: store, segments: segments,
-                                              targetID: details?.targetID, key: objectKey) { message }
+                ConsoleCustomFormattedMessage(
+                    session: session,
+                    store: store,
+                    segments: segments,
+                    targetID: details?.targetID,
+                    key: objectKey
+                ) { message }
             } else {
                 message
             }
@@ -742,11 +942,24 @@ private struct ConsoleMessageRow: View {
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(objects.enumerated()), id: \.offset) { index, object in
                 if objects.count > 1 {
-                    ConsoleValueLine(session: session, store: store, name: nil, object: object,
-                                     targetID: details?.targetID, key: objectKey + "/\(index)", depth: 0)
+                    ConsoleValueLine(
+                        session: session,
+                        store: store,
+                        name: nil,
+                        object: object,
+                        targetID: details?.targetID,
+                        key: objectKey + "/\(index)",
+                        depth: 0
+                    )
                 } else {
-                    ConsoleObjectChildren(session: session, store: store, object: object,
-                                          targetID: details?.targetID, key: objectKey + "/0", depth: 0)
+                    ConsoleObjectChildren(
+                        session: session,
+                        store: store,
+                        object: object,
+                        targetID: details?.targetID,
+                        key: objectKey + "/0",
+                        depth: 0
+                    )
                 }
             }
         }
@@ -758,10 +971,17 @@ private struct ConsoleMessageRow: View {
     @ViewBuilder
     private var menu: some View {
         if let object = details?.parameters.first(where: { $0.expandable }) {
-            Button("Store as global variable") { session.storeConsoleObjectAsGlobal(object, targetID: details?.targetID) }
+            Button("Store as global variable") {
+                session.storeConsoleObjectAsGlobal(object, targetID: details?.targetID)
+            }
             Button("Copy object") { session.copyConsoleObject(object, targetID: details?.targetID) }
             if object.type == "function" {
-                Button("Show function definition") { session.showConsoleFunctionDefinition(object, targetID: details?.targetID) }
+                Button("Show function definition") {
+                    session.showConsoleFunctionDefinition(
+                        object,
+                        targetID: details?.targetID
+                    )
+                }
             }
             Divider()
         } else if let string = details?.parameters.first(where: { $0.type == "string" }), details?.type == "result" {
@@ -770,7 +990,9 @@ private struct ConsoleMessageRow: View {
         }
         Button("Copy message") { copy(ConsoleLayout.searchableText(line).trimmingCharacters(in: .whitespaces)) }
         // The ⌘A selection, or this message, as rich text in its %c styles.
-        Button("Copy visible styled selection") { ConsoleStyledCopy.copy(store.allSelected ? store.layout.rows : [row]) }
+        Button("Copy visible styled selection") {
+            ConsoleStyledCopy.copy(store.allSelected ? store.layout.rows : [row])
+        }
         if let link = locationLink {
             Button("Copy link address") { copy(link.url) }
             Button("Hide messages from " + ConsoleFormat.location(link.url, line: nil)) {
@@ -779,10 +1001,18 @@ private struct ConsoleMessageRow: View {
             }
         }
         if !stack.isEmpty {
-            Button("Copy stack trace") { copy(stack.map { "\($0.name) @ \($0.url):\($0.lineNumber)" }.joined(separator: "\n")) }
+            Button("Copy stack trace") {
+                copy(stack.map { "\($0.name) @ \($0.url):\($0.lineNumber)" }.joined(separator: "\n"))
+            }
         }
         Divider()
-        Button("Expand all") { store.setAllExpanded(true, lines: session.console, load: { session.loadConsoleProperties($0, targetID: $1) }) }
+        Button("Expand all") {
+            store.setAllExpanded(
+                true,
+                lines: session.console,
+                load: { session.loadConsoleProperties($0, targetID: $1) }
+            )
+        }
         Button("Collapse all") { store.setAllExpanded(false, lines: session.console) }
         Divider()
         Button("Clear console", action: session.clearConsole)
@@ -796,9 +1026,12 @@ private struct ConsoleMessageRow: View {
 
     private var accessibilityLevel: String {
         switch line.level {
-        case "error": return "Error: "
-        case "warning": return "Warning: "
-        default: return ""
+        case "error":
+            return "Error: "
+        case "warning":
+            return "Warning: "
+        default:
+            return ""
         }
     }
 
@@ -812,8 +1045,10 @@ private struct ConsoleMessageRow: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 4)
                     .frame(minWidth: 15, minHeight: 13)
-                    .background(isError ? ConsoleTheme.errorText : isWarning ? ConsoleTheme.warningIcon : ConsoleTheme.badge,
-                                in: Capsule())
+                    .background(
+                        isError ? ConsoleTheme.errorText : isWarning ? ConsoleTheme.warningIcon : ConsoleTheme.badge,
+                        in: Capsule()
+                    )
                     .accessibilityLabel("Repeated \(row.count) times")
             } else if let icon {
                 Image(systemName: icon.symbol)
@@ -833,15 +1068,22 @@ private struct ConsoleMessageRow: View {
 
     private var icon: (symbol: String, color: Color)? {
         switch line.level {
-        case "error": return ("xmark.circle.fill", ConsoleTheme.errorText)
-        case "warning": return ("exclamationmark.triangle.fill", ConsoleTheme.warningIcon)
-        case "command": return ("chevron.right", DeveloperToolsStyle.tint)
-        case "result": return ("chevron.left", .secondary)
-        default: return nil
+        case "error":
+            return ("xmark.circle.fill", ConsoleTheme.errorText)
+        case "warning":
+            return ("exclamationmark.triangle.fill", ConsoleTheme.warningIcon)
+        case "command":
+            return ("chevron.right", DeveloperToolsStyle.tint)
+        case "result":
+            return ("chevron.left", .secondary)
+        default:
+            return nil
         }
     }
 
-    private var hasDisclosure: Bool { row.opensGroup || !objects.isEmpty || !stack.isEmpty }
+    private var hasDisclosure: Bool {
+        row.opensGroup || !objects.isEmpty || !stack.isEmpty
+    }
 
     /// ⌥ opens the object and everything in it a few levels down, as
     /// Chrome's ⌥-click on a triangle does.
@@ -854,13 +1096,19 @@ private struct ConsoleMessageRow: View {
             } else {
                 store.expanded.insert(objectKey)
                 if objects.count == 1 {
-                    if recursively { store.deepExpansion[objectKey + "/0"] = 4 }
+                    if recursively {
+                        store.deepExpansion[objectKey + "/0"] = 4
+                    }
                     session.loadConsoleProperties(objects[0], targetID: details?.targetID)
                 } else if recursively {
-                    for index in objects.indices { store.expandRecursively(objectKey + "/\(index)") }
+                    for index in objects.indices {
+                        store.expandRecursively(objectKey + "/\(index)")
+                    }
                 }
             }
-            if !stack.isEmpty { store.expandedStacks.formSymmetricDifference([line.id]) }
+            if !stack.isEmpty {
+                store.expandedStacks.formSymmetricDifference([line.id])
+            }
         } else {
             store.expandedStacks.formSymmetricDifference([line.id])
         }
@@ -869,13 +1117,18 @@ private struct ConsoleMessageRow: View {
     /// As in Chrome DevTools, a click on the message text opens or closes
     /// it like its triangle; a drag still selects text.
     private func tapMessage() {
-        guard hasDisclosure else { return }
+        guard hasDisclosure else {
+            return
+        }
         toggle(recursively: NSEvent.modifierFlags.contains(.option))
     }
 
     private var table: ConsoleTable? {
-        guard details?.type == "table", let first = details?.parameters.first else { return nil }
-        let columns = details?.parameters.dropFirst().first?.preview?.properties.compactMap { $0.type == "string" ? $0.value : nil }
+        guard details?.type == "table", let first = details?.parameters.first else {
+            return nil
+        }
+        let columns = details?.parameters.dropFirst().first?.preview?.properties
+            .compactMap { $0.type == "string" ? $0.value : nil }
         return ConsoleTable(first, columns: columns?.isEmpty == false ? columns : nil)
     }
 
@@ -891,7 +1144,8 @@ private struct ConsoleMessageRow: View {
                 .fontWeight(row.opensGroup ? .semibold : .regular)
                 .simultaneousGesture(TapGesture().onEnded { tapMessage() })
                 .environment(\.openURL, OpenURLAction { url in
-                    if let index = ConsoleText.nodeIndex(url), segments.indices.contains(index),
+                    if let index = ConsoleText.nodeIndex(url),
+                       segments.indices.contains(index),
                        case .object(let object, _) = segments[index] {
                         session.revealConsoleNode(object, targetID: details?.targetID)
                     } else {
@@ -903,12 +1157,21 @@ private struct ConsoleMessageRow: View {
     }
 
     private var locationLink: (url: String, line: Int?)? {
-        guard line.level != "command", line.level != "result", details?.type != "result" else { return nil }
-        if let url = line.url, Self.isSource(url) { return (url, line.line) }
-        if let frame = details?.stackTrace.first(where: { Self.isSource($0.url) }) { return (frame.url, frame.lineNumber) }
+        guard line.level != "command", line.level != "result", details?.type != "result" else {
+            return nil
+        }
+        if let url = line.url, Self.isSource(url) {
+            return (url, line.line)
+        }
+        if let frame = details?.stackTrace
+            .first(where: { Self.isSource($0.url) }) {
+            return (frame.url, frame.lineNumber)
+        }
         // Code with no address, as Chrome links it: VM<script id>:line.
-        if let frame = details?.stackTrace.first(where: { !$0.asyncBoundary }), frame.url.isEmpty,
-           let id = frame.scriptID, !id.isEmpty {
+        if let frame = details?.stackTrace.first(where: { !$0.asyncBoundary }),
+           frame.url.isEmpty,
+           let id = frame.scriptID,
+           !id.isEmpty {
             return (DeveloperToolsSession.anonymousScriptURL(id), frame.lineNumber)
         }
         return nil
@@ -924,7 +1187,9 @@ private struct ConsoleMessageRow: View {
     /// has a source map, as Chrome's links read. Filters and Copy link
     /// address keep the compiled address the message came from.
     private var shownLink: (url: String, line: Int?)? {
-        guard let link = locationLink else { return nil }
+        guard let link = locationLink else {
+            return nil
+        }
         let top = details?.stackTrace.first { Self.isSource($0.url) }
         let column = line.url.map(Self.isSource) == true ? details?.column
             : top.flatMap { $0.url == link.url && $0.lineNumber == link.line ? $0.columnNumber : nil }
@@ -941,7 +1206,11 @@ private struct ConsoleMessageRow: View {
 /// DOM nodes so a click reveals them in Elements, links on the URLs in
 /// logged strings, and the Find bar's matches.
 enum ConsoleText {
-    static func attributed(_ segments: [ConsoleSegment], base: Color?, find: ConsoleRowFind? = nil) -> AttributedString {
+    static func attributed(
+        _ segments: [ConsoleSegment],
+        base: Color?,
+        find: ConsoleRowFind? = nil
+    ) -> AttributedString {
         var output = AttributedString()
         for (index, segment) in segments.enumerated() {
             switch segment {
@@ -952,11 +1221,21 @@ enum ConsoleText {
             case .object(let object, let style):
                 let text = ConsoleFormat.inline(object)
                 var piece = object.type == "string" ? linked(text) : AttributedString(text)
-                if let color = ConsoleTheme.color(for: object) { piece.foregroundColor = color }
-                if object.subtype == "error" { piece.foregroundColor = nil }
-                if object.isNode, object.objectId != nil { piece.link = URL(string: "search-console://node/\(index)") }
-                if object.type == "function" { piece.font = .system(size: 11, design: .monospaced).italic() }
-                if !style.isPlain { apply(style, to: &piece) }
+                if let color = ConsoleTheme.color(for: object) {
+                    piece.foregroundColor = color
+                }
+                if object.subtype == "error" {
+                    piece.foregroundColor = nil
+                }
+                if object.isNode, object.objectId != nil {
+                    piece.link = URL(string: "search-console://node/\(index)")
+                }
+                if object.type == "function" {
+                    piece.font = .system(size: 11, design: .monospaced).italic()
+                }
+                if !style.isPlain {
+                    apply(style, to: &piece)
+                }
                 output += piece
             }
         }
@@ -966,7 +1245,9 @@ enum ConsoleText {
     /// As in Chrome DevTools, every URL in a logged string is a link.
     static func linked(_ text: String) -> AttributedString {
         let links = ConsoleLinks.find(in: text)
-        guard !links.isEmpty else { return AttributedString(text) }
+        guard !links.isEmpty else {
+            return AttributedString(text)
+        }
         var output = AttributedString()
         var cursor = text.startIndex
         for link in links where link.range.lowerBound >= cursor {
@@ -983,7 +1264,9 @@ enum ConsoleText {
 
     /// The Find bar's matches in a row's text, the current one stronger.
     static func marked(_ text: AttributedString, _ find: ConsoleRowFind?) -> AttributedString {
-        guard let find, !find.query.isEmpty else { return text }
+        guard let find, !find.query.isEmpty else {
+            return text
+        }
         var output = text
         let plain = String(output.characters)
         for (number, range) in ConsoleFind.ranges(of: find.query, in: plain).enumerated() {
@@ -991,27 +1274,44 @@ enum ConsoleText {
             let length = plain.distance(from: range.lowerBound, to: range.upperBound)
             let lower = output.characters.index(output.startIndex, offsetBy: start)
             let upper = output.characters.index(lower, offsetBy: length)
-            output[lower..<upper].backgroundColor = number == find.current ? ConsoleTheme.findCurrent : ConsoleTheme.findMatch
+            output[lower..<upper].backgroundColor = number == find.current ? ConsoleTheme.findCurrent : ConsoleTheme
+                .findMatch
         }
         return output
     }
 
     static func nodeIndex(_ url: URL) -> Int? {
-        guard url.scheme == "search-console", url.host() == "node" else { return nil }
+        guard url.scheme == "search-console", url.host() == "node" else {
+            return nil
+        }
         return Int(url.lastPathComponent)
     }
 
     private static func apply(_ style: ConsoleStyle, to piece: inout AttributedString) {
-        guard !style.isPlain else { return }
-        if let color = style.color { piece.foregroundColor = color.color }
-        if let background = style.background { piece.backgroundColor = background.color }
+        guard !style.isPlain else {
+            return
+        }
+        if let color = style.color {
+            piece.foregroundColor = color.color
+        }
+        if let background = style.background {
+            piece.backgroundColor = background.color
+        }
         let size = style.fontSize ?? 11
         var font = style.monospaced ? Font.system(size: size, design: .monospaced) : Font.system(size: size)
-        if style.bold { font = font.bold() }
-        if style.italic { font = font.italic() }
+        if style.bold {
+            font = font.bold()
+        }
+        if style.italic {
+            font = font.italic()
+        }
         piece.font = font
-        if style.underline { piece.underlineStyle = .single }
-        if style.strikethrough { piece.strikethroughStyle = .single }
+        if style.underline {
+            piece.underlineStyle = .single
+        }
+        if style.strikethrough {
+            piece.strikethroughStyle = .single
+        }
     }
 }
 
@@ -1051,8 +1351,14 @@ private struct ConsoleObjectChildren: View {
             if let id = object.objectId, let list = store.properties[id] {
                 ForEach(list) { property in
                     if let entries = property.entries {
-                        ConsoleEntriesLine(session: session, store: store, entries: entries, targetID: targetID,
-                                           key: key + "/" + property.name, depth: depth)
+                        ConsoleEntriesLine(
+                            session: session,
+                            store: store,
+                            entries: entries,
+                            targetID: targetID,
+                            key: key + "/" + property.name,
+                            depth: depth
+                        )
                     } else if property.getter {
                         HStack(spacing: 0) {
                             Color.clear.frame(width: 11, height: 1)
@@ -1064,10 +1370,20 @@ private struct ConsoleObjectChildren: View {
                                 .help("Invoke property getter")
                         }
                     } else if let value = property.value {
-                        ConsoleValueLine(session: session, store: store, name: property.name, object: value,
-                                         targetID: targetID, key: key + "/" + property.name, depth: depth,
-                                         dimmed: !property.enumerable || property.isInternal || property.name.hasPrefix("[["),
-                                         thrown: property.wasThrown, path: path + [property.name], parent: object)
+                        ConsoleValueLine(
+                            session: session,
+                            store: store,
+                            name: property.name,
+                            object: value,
+                            targetID: targetID,
+                            key: key + "/" + property.name,
+                            depth: depth,
+                            dimmed: !property.enumerable || property.isInternal || property.name
+                                .hasPrefix("[["),
+                            thrown: property.wasThrown,
+                            path: path + [property.name],
+                            parent: object
+                        )
                     }
                 }
                 if store.truncated.contains(id) {
@@ -1086,12 +1402,20 @@ private struct ConsoleObjectChildren: View {
     /// child object one level less deep, leaving out the prototype, as
     /// Chrome's "Expand recursively" does.
     private func expandDeep() {
-        guard let remaining = store.deepExpansion[key], remaining > 0,
-              let id = object.objectId, let list = store.properties[id] else { return }
+        guard let remaining = store.deepExpansion[key],
+              remaining > 0,
+              let id = object.objectId,
+              let list = store.properties[id] else {
+            return
+        }
         for property in list where property.name != "[[Prototype]]" && property.entries == nil {
-            guard let value = property.value, value.expandable, !value.isNode else { continue }
+            guard let value = property.value, value.expandable, !value.isNode else {
+                continue
+            }
             let child = key + "/" + property.name
-            guard !store.expanded.contains(child) else { continue }
+            guard !store.expanded.contains(child) else {
+                continue
+            }
             store.expandRecursively(child, depth: remaining - 1)
             session.loadConsoleProperties(value, targetID: targetID)
         }
@@ -1113,7 +1437,9 @@ struct ConsoleValueLine: View {
     /// The object holding this property, for storing a primitive value.
     var parent: ConsoleRemoteObject?
 
-    private var open: Bool { store.expanded.contains(key) }
+    private var open: Bool {
+        store.expanded.contains(key)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1128,23 +1454,41 @@ struct ConsoleValueLine: View {
                     .textSelection(.enabled)
                     // As in Chrome DevTools, clicking the preview opens it.
                     .simultaneousGesture(TapGesture().onEnded {
-                        if object.expandable, depth < 24 { toggle(recursively: NSEvent.modifierFlags.contains(.option)) }
+                        if object.expandable,
+                           depth < 24 {
+                            toggle(recursively: NSEvent.modifierFlags.contains(.option))
+                        }
                     })
                     .environment(\.openURL, OpenURLAction { url in
-                        if url.scheme == "search-console", url.host() == "node" { session.revealConsoleNode(object, targetID: targetID) }
-                        else { session.openConsoleLink(url) }
+                        if url.scheme == "search-console", url.host() == "node" {
+                            session.revealConsoleNode(
+                                object,
+                                targetID: targetID
+                            )
+                        } else {
+                            session.openConsoleLink(url)
+                        }
                         return .handled
                     })
             }
             .contentShape(Rectangle())
             .onHover { inside in
-                if object.isNode { session.highlightConsoleNode(inside ? object : nil, targetID: targetID) }
+                if object.isNode {
+                    session.highlightConsoleNode(inside ? object : nil, targetID: targetID)
+                }
             }
             .consoleMenu { menu }
             if open, object.expandable {
-                ConsoleObjectChildren(session: session, store: store, object: object, targetID: targetID,
-                                      key: key, depth: depth + 1, path: path)
-                    .padding(.leading, 14)
+                ConsoleObjectChildren(
+                    session: session,
+                    store: store,
+                    object: object,
+                    targetID: targetID,
+                    key: key,
+                    depth: depth + 1,
+                    path: path
+                )
+                .padding(.leading, 14)
             }
         }
     }
@@ -1152,7 +1496,9 @@ struct ConsoleValueLine: View {
     private func toggle(recursively: Bool) {
         let wasOpen = open
         store.toggle(key, recursively: recursively)
-        if !wasOpen { session.loadConsoleProperties(object, targetID: targetID) }
+        if !wasOpen {
+            session.loadConsoleProperties(object, targetID: targetID)
+        }
     }
 
     /// Chrome's menu on a property in an object tree.
@@ -1195,11 +1541,19 @@ struct ConsoleValueLine: View {
             output += piece
             output += AttributedString(": ")
         }
-        var value = AttributedString(thrown ? "[Exception: \(object.description ?? "")]"
-                                     : ConsoleFormat.inline(object, nested: name != nil))
-        if let color = ConsoleTheme.color(for: object) { value.foregroundColor = color }
-        if object.isNode, object.objectId != nil { value.link = URL(string: "search-console://node/0") }
-        if object.type == "function" { value.font = .system(size: 11, design: .monospaced).italic() }
+        var value = AttributedString(
+            thrown ? "[Exception: \(object.description ?? "")]"
+                : ConsoleFormat.inline(object, nested: name != nil)
+        )
+        if let color = ConsoleTheme.color(for: object) {
+            value.foregroundColor = color
+        }
+        if object.isNode, object.objectId != nil {
+            value.link = URL(string: "search-console://node/0")
+        }
+        if object.type == "function" {
+            value.font = .system(size: 11, design: .monospaced).italic()
+        }
         output += value
         return output
     }
@@ -1236,13 +1590,22 @@ private struct ConsoleEntriesLine: View {
                                 Color.clear.frame(width: 11, height: 1)
                                 Text("\(index)").foregroundStyle(ConsoleTheme.property)
                                 Text(": ")
-                                Text(ConsoleFormat.inline(entryKey, nested: true)).foregroundStyle(ConsoleTheme.color(for: entryKey) ?? Palette.ink)
+                                Text(ConsoleFormat.inline(entryKey, nested: true))
+                                    .foregroundStyle(ConsoleTheme.color(for: entryKey) ?? Palette.ink)
                                 Text(" => ")
-                                Text(ConsoleFormat.inline(entry.value, nested: true)).foregroundStyle(ConsoleTheme.color(for: entry.value) ?? Palette.ink)
+                                Text(ConsoleFormat.inline(entry.value, nested: true))
+                                    .foregroundStyle(ConsoleTheme.color(for: entry.value) ?? Palette.ink)
                             }
                         } else {
-                            ConsoleValueLine(session: session, store: store, name: "\(index)", object: entry.value,
-                                             targetID: targetID, key: key + "/\(index)", depth: depth + 1)
+                            ConsoleValueLine(
+                                session: session,
+                                store: store,
+                                name: "\(index)",
+                                object: entry.value,
+                                targetID: targetID,
+                                key: key + "/\(index)",
+                                depth: depth + 1
+                            )
                         }
                     }
                 }
@@ -1295,11 +1658,16 @@ private struct ConsoleTableView: View {
 
     private func color(_ cell: ConsoleTableCell) -> Color {
         switch cell.type {
-        case "string": return ConsoleTheme.string
-        case "number", "bigint": return ConsoleTheme.number
-        case "boolean": return ConsoleTheme.keyword
-        case "null", "undefined": return ConsoleTheme.null
-        default: return Palette.ink
+        case "string":
+            return ConsoleTheme.string
+        case "number", "bigint":
+            return ConsoleTheme.number
+        case "boolean":
+            return ConsoleTheme.keyword
+        case "null", "undefined":
+            return ConsoleTheme.null
+        default:
+            return Palette.ink
         }
     }
 }
@@ -1320,8 +1688,12 @@ private struct ConsoleStackView: View {
 
     /// A frame of an ignore-listed script, by its compiled or authored file.
     private func isIgnored(_ frame: ConsoleCallFrame) -> Bool {
-        guard !frame.url.isEmpty else { return false }
-        if debugger.isIgnored(frame.url) { return true }
+        guard !frame.url.isEmpty else {
+            return false
+        }
+        if debugger.isIgnored(frame.url) {
+            return true
+        }
         let link = session.sourceMaps.linked(url: frame.url, line: frame.lineNumber, column: frame.columnNumber)
         return link.url != frame.url && debugger.isIgnored(link.url)
     }
@@ -1338,10 +1710,15 @@ private struct ConsoleStackView: View {
                         Text(frame.name).lineLimit(1)
                         if !frame.url.isEmpty {
                             // In the authored file when the script has a source map.
-                            let link = session.sourceMaps.linked(url: frame.url, line: frame.lineNumber, column: frame.columnNumber)
+                            let link = session.sourceMaps.linked(
+                                url: frame.url,
+                                line: frame.lineNumber,
+                                column: frame.columnNumber
+                            )
                             Text(" @ ").foregroundStyle(.secondary)
                             Button { session.revealConsoleSource(url: link.url, line: link.line) } label: {
-                                Text(ConsoleFormat.location(link.url, line: link.line)).underline().foregroundStyle(.secondary).lineLimit(1)
+                                Text(ConsoleFormat.location(link.url, line: link.line)).underline()
+                                    .foregroundStyle(.secondary).lineLimit(1)
                             }
                             .buttonStyle(.plain)
                             .help(link.url + ":\(link.line ?? frame.lineNumber)")
@@ -1397,10 +1774,18 @@ private struct ConsoleNodeLine: View {
     let key: String
     let depth: Int
 
-    private var tree: ConsoleNodeTree? { object?.objectId.flatMap { store.nodeTrees[$0] } }
-    private var info: ConsoleNodeSummary? { summary ?? tree?.summary }
-    private var open: Bool { store.expanded.contains(key) }
-    private var canOpen: Bool { object?.objectId != nil && (info?.children ?? 0) > 0 && depth < 40 }
+    private var tree: ConsoleNodeTree? {
+        object?.objectId.flatMap { store.nodeTrees[$0] }
+    }
+    private var info: ConsoleNodeSummary? {
+        summary ?? tree?.summary
+    }
+    private var open: Bool {
+        store.expanded.contains(key)
+    }
+    private var canOpen: Bool {
+        object?.objectId != nil && (info?.children ?? 0) > 0 && depth < 40
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1413,16 +1798,24 @@ private struct ConsoleNodeLine: View {
                 Text(markup(open: open && canOpen))
                     .lineLimit(info?.type == 3 ? 4 : 1)
                     .textSelection(.enabled)
-                    .simultaneousGesture(TapGesture().onEnded { if canOpen { toggle() } })
+                    .simultaneousGesture(TapGesture().onEnded {
+                        if canOpen {
+                            toggle()
+                        }
+                    })
             }
             .contentShape(Rectangle())
             .onHover { inside in
-                if let object { session.highlightConsoleNode(inside ? object : nil, targetID: targetID) }
+                if let object {
+                    session.highlightConsoleNode(inside ? object : nil, targetID: targetID)
+                }
             }
             .consoleMenu {
                 if let object {
                     Button("Reveal in Elements panel") { session.revealConsoleNode(object, targetID: targetID) }
-                    Button("Store as global variable") { session.storeConsoleObjectAsGlobal(object, targetID: targetID) }
+                    Button("Store as global variable") {
+                        session.storeConsoleObjectAsGlobal(object, targetID: targetID)
+                    }
                     Button("Copy element") { session.copyConsoleObject(object, targetID: targetID) }
                 }
             }
@@ -1430,8 +1823,15 @@ private struct ConsoleNodeLine: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let tree {
                         ForEach(Array(tree.children.enumerated()), id: \.offset) { index, child in
-                            ConsoleNodeLine(session: session, store: store, object: child.object, summary: child.summary,
-                                            targetID: targetID, key: key + "/\(index)", depth: depth + 1)
+                            ConsoleNodeLine(
+                                session: session,
+                                store: store,
+                                object: child.object,
+                                summary: child.summary,
+                                targetID: targetID,
+                                key: key + "/\(index)",
+                                depth: depth + 1
+                            )
                         }
                     } else {
                         Text("Loading…").foregroundStyle(.secondary).padding(.leading, 11)
@@ -1444,14 +1844,18 @@ private struct ConsoleNodeLine: View {
             }
         }
         .onAppear {
-            if let object, summary == nil || open { session.loadConsoleNodeTree(object, targetID: targetID) }
+            if let object, summary == nil || open {
+                session.loadConsoleNodeTree(object, targetID: targetID)
+            }
         }
     }
 
     private func toggle() {
         let wasOpen = open
         store.toggle(key, recursively: false)
-        if !wasOpen, let object { session.loadConsoleNodeTree(object, targetID: targetID) }
+        if !wasOpen, let object {
+            session.loadConsoleNodeTree(object, targetID: targetID)
+        }
     }
 
     private func markup(open: Bool) -> AttributedString {
@@ -1468,11 +1872,16 @@ private struct ConsoleNodeLine: View {
         for (text, kind) in pieces {
             var piece = AttributedString(text)
             switch kind {
-            case .tag, .punctuation: piece.foregroundColor = ConsoleTheme.tag
-            case .attribute: piece.foregroundColor = ConsoleTheme.attribute
-            case .value: piece.foregroundColor = ConsoleTheme.attributeValue
-            case .comment: piece.foregroundColor = ConsoleTheme.null
-            case .text: break
+            case .tag, .punctuation:
+                piece.foregroundColor = ConsoleTheme.tag
+            case .attribute:
+                piece.foregroundColor = ConsoleTheme.attribute
+            case .value:
+                piece.foregroundColor = ConsoleTheme.attributeValue
+            case .comment:
+                piece.foregroundColor = ConsoleTheme.null
+            case .text:
+                break
             }
             output += piece
         }
@@ -1494,7 +1903,9 @@ private struct ConsoleListMonitor: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: MonitorView, context: Context) { update(view) }
+    func updateNSView(_ view: MonitorView, context: Context) {
+        update(view)
+    }
 
     private func update(_ view: MonitorView) {
         view.pinned = pinned
@@ -1504,8 +1915,12 @@ private struct ConsoleListMonitor: NSViewRepresentable {
 
     /// A field or the prompt being edited keeps ⌘A and ⌘C for itself.
     static func editingText(in window: NSWindow?) -> Bool {
-        guard let responder = window?.firstResponder else { return false }
-        if let text = responder as? NSTextView { return text.isEditable }
+        guard let responder = window?.firstResponder else {
+            return false
+        }
+        if let text = responder as? NSTextView {
+            return text.isEditable
+        }
         return responder is NSTextField
     }
 
@@ -1518,45 +1933,67 @@ private struct ConsoleListMonitor: NSViewRepresentable {
         private var lastPinned = true
         private var menuShown = false
 
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             stop()
-            guard window != nil else { return }
+            guard window != nil else {
+                return
+            }
             if let scroll = enclosingScrollView {
                 scroll.contentView.postsBoundsChangedNotifications = true
-                observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
-                                                                  object: scroll.contentView, queue: .main) { [weak self] _ in
+                observer = NotificationCenter.default.addObserver(
+                    forName: NSView.boundsDidChangeNotification,
+                    object: scroll.contentView,
+                    queue: .main
+                ) { [weak self] _ in
                     MainActor.assumeIsolated { self?.report() }
                 }
             }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .rightMouseUp, .keyDown]) { [weak self] event in
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [
+                .leftMouseDown,
+                .rightMouseDown,
+                .rightMouseUp,
+                .keyDown,
+            ]) { [weak self] event in
                 let consumed = MainActor.assumeIsolated { self?.handle(event) ?? false }
                 return consumed ? nil : event
             }
         }
 
         private func stop() {
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-            if let monitor { NSEvent.removeMonitor(monitor) }
+            if let observer {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+            }
             observer = nil
             monitor = nil
         }
 
         private func report() {
-            guard let scroll = enclosingScrollView, let document = scroll.documentView else { return }
+            guard let scroll = enclosingScrollView, let document = scroll.documentView else {
+                return
+            }
             let visible = scroll.contentView.documentVisibleRect
             let height = document.bounds.height
             let bottom = document.isFlipped ? visible.maxY : height - visible.minY
             let atBottom = ConsoleScrollPin.isAtBottom(visibleMaxY: bottom, contentHeight: height)
-            guard atBottom != lastPinned else { return }
+            guard atBottom != lastPinned else {
+                return
+            }
             lastPinned = atBottom
             pinned(atBottom)
         }
 
         private func handle(_ event: NSEvent) -> Bool {
-            guard let window, event.window === window else { return false }
+            guard let window, event.window === window else {
+                return false
+            }
             switch event.type {
             case .leftMouseDown:
                 if let scroll = enclosingScrollView {
@@ -1598,16 +2035,25 @@ struct ConsoleMenuAnchor: NSViewRepresentable {
     /// row's @State would read as it began.
     var items: AnyView
 
-    func makeNSView(context: Context) -> AnchorView { AnchorView() }
+    func makeNSView(context: Context) -> AnchorView {
+        AnchorView()
+    }
 
-    func updateNSView(_ view: AnchorView, context: Context) { view.items = items }
+    func updateNSView(_ view: AnchorView, context: Context) {
+        view.items = items
+    }
 
     /// The innermost row's menu under a right-click, shown; false when no
     /// row is there (the prompt, an empty stretch) or before macOS 15.
     @MainActor
     static func popUp(for event: NSEvent, in window: NSWindow) -> Bool {
-        guard #available(macOS 15, *) else { return false }
-        guard let anchor = innermost(at: event.locationInWindow, in: window), let items = anchor.items else { return false }
+        guard #available(macOS 15, *) else {
+            return false
+        }
+        guard let anchor = innermost(at: event.locationInWindow, in: window),
+              let items = anchor.items else {
+            return false
+        }
         let menu = NSHostingMenu(rootView: items)
         NSMenu.popUpContextMenu(menu, with: event, for: anchor)
         // The system still opens the selectable text's own menu once this
@@ -1616,7 +2062,11 @@ struct ConsoleMenuAnchor: NSViewRepresentable {
         let until = Date().addingTimeInterval(0.5)
         let menuID = ObjectIdentifier(menu)
         var observer: NSObjectProtocol?
-        observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { note in
+        observer = NotificationCenter.default.addObserver(
+            forName: NSMenu.didBeginTrackingNotification,
+            object: nil,
+            queue: .main
+        ) { note in
             MainActor.assumeIsolated {
                 if Date() < until, let other = note.object as? NSMenu, ObjectIdentifier(other) != menuID {
                     DispatchQueue.main.async { other.cancelTracking() }
@@ -1624,7 +2074,9 @@ struct ConsoleMenuAnchor: NSViewRepresentable {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            if let observer { NotificationCenter.default.removeObserver(observer) }
+            if let observer {
+                NotificationCenter.default.removeObserver(observer)
+            }
         }
         return true
     }
@@ -1634,7 +2086,9 @@ struct ConsoleMenuAnchor: NSViewRepresentable {
     @MainActor
     static func innermost(at point: NSPoint, in window: NSWindow) -> AnchorView? {
         AnchorView.live.allObjects.filter { anchor in
-            guard anchor.window === window, !anchor.isHiddenOrHasHiddenAncestor else { return false }
+            guard anchor.window === window, !anchor.isHiddenOrHasHiddenAncestor else {
+                return false
+            }
             let local = anchor.convert(point, from: nil)
             // SwiftUI's hosted views can report a visible rect past their
             // bounds, so both are asked.
@@ -1647,11 +2101,17 @@ struct ConsoleMenuAnchor: NSViewRepresentable {
         @MainActor static let live = NSHashTable<AnchorView>.weakObjects()
         var items: AnyView?
 
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if window == nil { Self.live.remove(self) } else { Self.live.add(self) }
+            if window == nil {
+                Self.live.remove(self)
+            } else {
+                Self.live.add(self)
+            }
         }
     }
 }
@@ -1668,15 +2128,19 @@ struct DeveloperConsoleHistoryCursor: Equatable {
     /// Keeps `text` and moves `offset` entries; the text to show, or nil
     /// when there is no history.
     mutating func move(_ offset: Int, from text: String, in history: [String]) -> String? {
-        guard !history.isEmpty else { return nil }
-        if let index, history.indices.contains(index) { edits[index] = text == history[index] ? nil : text }
-        else { draft = text }
+        guard !history.isEmpty else {
+            return nil
+        }
+        if let index, history.indices.contains(index) {
+            edits[index] = text == history[index] ? nil : text
+        } else {
+            draft = text
+        }
         let next = min(history.count, max(0, (index ?? history.count) + offset))
         index = next == history.count ? nil : next
         return index.map { edits[$0] ?? history[$0] } ?? draft
     }
 }
-
 
 private struct ConsolePrompt: View {
     @ObservedObject var session: DeveloperToolsSession
@@ -1709,17 +2173,25 @@ private struct ConsolePrompt: View {
                     .foregroundStyle(DeveloperToolsStyle.tint)
                     .frame(width: 13, height: 15)
                 Color.clear.frame(width: 11, height: 1)
-                ConsolePromptEditor(text: $text, height: $height, focusToken: focusToken, externalEdits: externalEdits,
-                                    accept: $accept, ghost: ghost,
-                                    keys: handle, changed: changed, clear: session.clearConsole)
-                    .frame(height: max(15, height))
-                    .overlay(alignment: .topLeading) {
-                        if text.isEmpty {
-                            Text("Evaluate JavaScript").font(DeveloperToolsStyle.code).foregroundStyle(.tertiary)
-                                .allowsHitTesting(false)
-                        }
+                ConsolePromptEditor(
+                    text: $text,
+                    height: $height,
+                    focusToken: focusToken,
+                    externalEdits: externalEdits,
+                    accept: $accept,
+                    ghost: ghost,
+                    keys: handle,
+                    changed: changed,
+                    clear: session.clearConsole
+                )
+                .frame(height: max(15, height))
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("Evaluate JavaScript").font(DeveloperToolsStyle.code).foregroundStyle(.tertiary)
+                            .allowsHitTesting(false)
                     }
-                    .accessibilityLabel("Console prompt")
+                }
+                .accessibilityLabel("Console prompt")
             }
             if !suggestions.isEmpty {
                 suggestionList.padding(.leading, 28)
@@ -1753,17 +2225,23 @@ private struct ConsolePrompt: View {
     /// Chrome's grey text after the caret: the rest of the selected
     /// suggestion, shown while the caret is at the end of the prompt.
     private var ghost: String {
-        guard caretAtEnd, suggestions.indices.contains(selection) else { return "" }
+        guard caretAtEnd, suggestions.indices.contains(selection) else {
+            return ""
+        }
         let name = suggestions[selection]
         if name.hasPrefix(Self.historyMark) {
             let entry = String(name.dropFirst())
             return entry.hasPrefix(text) ? String(entry.dropFirst(text.count)) : ""
         }
-        guard name.hasPrefix(prefix) else { return "" }
+        guard name.hasPrefix(prefix) else {
+            return ""
+        }
         return String(name.dropFirst(prefix.count))
     }
 
-    private var shown: [String] { Array(suggestions.prefix(Self.listLimit)) }
+    private var shown: [String] {
+        Array(suggestions.prefix(Self.listLimit))
+    }
 
     private var suggestionList: some View {
         let list = self.shown
@@ -1813,34 +2291,57 @@ private struct ConsolePrompt: View {
         let count = shown.count
         switch key {
         case .submit:
-            if !suggestions.isEmpty { complete(suggestions[selection]); return true }
-            if ConsoleInput.isIncomplete(text) { return false }
+            if !suggestions.isEmpty {
+                complete(suggestions[selection])
+                return true
+            }
+            if ConsoleInput.isIncomplete(text) {
+                return false
+            }
             run()
             return true
         case .up(let firstLine):
-            if !suggestions.isEmpty { selection = selection == 0 ? count - 1 : selection - 1; return true }
-            guard firstLine else { return false }
+            if !suggestions.isEmpty {
+                selection = selection == 0 ? count - 1 : selection - 1
+                return true
+            }
+            guard firstLine else {
+                return false
+            }
             moveHistory(-1)
             return true
         case .down(let lastLine):
-            if !suggestions.isEmpty { selection = selection >= count - 1 ? 0 : selection + 1; return true }
-            guard lastLine else { return false }
+            if !suggestions.isEmpty {
+                selection = selection >= count - 1 ? 0 : selection + 1
+                return true
+            }
+            guard lastLine else {
+                return false
+            }
             moveHistory(1)
             return true
         case .pageUp:
-            guard !suggestions.isEmpty else { return false }
+            guard !suggestions.isEmpty else {
+                return false
+            }
             selection = max(0, selection - Self.visibleRows)
             return true
         case .pageDown:
-            guard !suggestions.isEmpty else { return false }
+            guard !suggestions.isEmpty else {
+                return false
+            }
             selection = min(count - 1, selection + Self.visibleRows)
             return true
         case .tab, .right:
-            guard !suggestions.isEmpty else { return false }
+            guard !suggestions.isEmpty else {
+                return false
+            }
             complete(suggestions[selection])
             return true
         case .escape:
-            guard !suggestions.isEmpty else { return false }
+            guard !suggestions.isEmpty else {
+                return false
+            }
             suggestions = []
             return true
         }
@@ -1848,7 +2349,9 @@ private struct ConsolePrompt: View {
 
     private func run() {
         let expression = text
-        guard !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
         session.evaluateInConsole(expression)
         historyCursor = DeveloperConsoleHistoryCursor()
         text = ""
@@ -1858,7 +2361,9 @@ private struct ConsolePrompt: View {
     }
 
     private func moveHistory(_ offset: Int) {
-        guard let shown = historyCursor.move(offset, from: text, in: store.history) else { return }
+        guard let shown = historyCursor.move(offset, from: text, in: store.history) else {
+            return
+        }
         text = shown
         externalEdits += 1
         suggestions = []
@@ -1872,7 +2377,9 @@ private struct ConsolePrompt: View {
             return
         }
         accept = String(name.dropFirst(min(prefix.count, name.count)))
-        if !name.hasPrefix(prefix) { accept = "\u{0}" + String(prefix.count) + "\u{0}" + name }
+        if !name.hasPrefix(prefix) {
+            accept = "\u{0}" + String(prefix.count) + "\u{0}" + name
+        }
         suggestions = []
     }
 
@@ -1883,10 +2390,16 @@ private struct ConsolePrompt: View {
         caretAtEnd = atEnd
         let current = text
         lookup = Task {
-            if !force { try? await Task.sleep(for: .milliseconds(110)) }
-            guard !Task.isCancelled else { return }
+            if !force {
+                try? await Task.sleep(for: .milliseconds(110))
+            }
+            guard !Task.isCancelled else {
+                return
+            }
             let preview = store.settings.eagerEvaluation ? await session.consoleEagerPreview(current) : nil
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                return
+            }
             if let preview {
                 let shown = ConsoleFormat.inline(preview, nested: true)
                 eager = shown == current.trimmingCharacters(in: .whitespacesAndNewlines) ? nil : shown
@@ -1899,11 +2412,17 @@ private struct ConsolePrompt: View {
                 return
             }
             let result = await session.consoleCompletions(beforeCaret, force: force)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                return
+            }
             prefix = result.prefix
             // Earlier commands that start the same way come first.
             let earlier = store.settings.historyAutocomplete && atEnd && !current.isEmpty && !current.contains("\n")
-                ? Array(store.history.reversed().filter { $0 != current && $0.hasPrefix(current) && !$0.contains("\n") }.prefix(3))
+                ?
+                Array(
+                    store.history.reversed()
+                        .filter { $0 != current && $0.hasPrefix(current) && !$0.contains("\n") }.prefix(3)
+                )
                 : []
             suggestions = earlier.map { Self.historyMark + $0 } + result.names
             selection = 0
@@ -1928,7 +2447,9 @@ private struct ConsolePromptEditor: NSViewRepresentable {
     var changed: (_ beforeCaret: String, _ atEnd: Bool, _ force: Bool) -> Void
     var clear: () -> Void = {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
 
     func makeNSView(context: Context) -> NSTextView {
         let view = PromptTextView()
@@ -1952,7 +2473,9 @@ private struct ConsolePromptEditor: NSViewRepresentable {
         view.isHorizontallyResizable = false
         view.setAccessibilityIdentifier("developer-console-prompt")
         view.requestCompletions = { [weak coordinator = context.coordinator, weak view] in
-            guard let coordinator, let view else { return }
+            guard let coordinator, let view else {
+                return
+            }
             coordinator.report(view, force: true)
         }
         return view
@@ -2025,20 +2548,33 @@ private struct ConsolePromptEditor: NSViewRepresentable {
         override func keyDown(with event: NSEvent) {
             lastKey = max(lastKey, event.timestamp)
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if flags == .control, event.charactersIgnoringModifiers?.lowercased() == "l" { clear(); return }
+            if flags == .control, event.charactersIgnoringModifiers?.lowercased() == "l" {
+                clear()
+                return
+            }
             // ⌃Space opens the completions on demand, as in Chrome.
-            if flags == .control, event.keyCode == 49 { requestCompletions(); return }
+            if flags == .control, event.keyCode == 49 {
+                requestCompletions()
+                return
+            }
             super.keyDown(with: event)
         }
 
         /// ⌥Esc and F5, AppKit's own "complete", do the same.
-        override func complete(_ sender: Any?) { requestCompletions() }
+        override func complete(_ sender: Any?) {
+            requestCompletions()
+        }
 
         override func draw(_ dirtyRect: NSRect) {
             super.draw(dirtyRect)
             let length = (string as NSString).length
-            guard !ghost.isEmpty, selectedRange().length == 0, selectedRange().location == length,
-                  let layout = layoutManager, let container = textContainer else { return }
+            guard !ghost.isEmpty,
+                  selectedRange().length == 0,
+                  selectedRange().location == length,
+                  let layout = layoutManager,
+                  let container = textContainer else {
+                return
+            }
             let origin = textContainerOrigin
             var point = NSPoint(x: origin.x, y: origin.y)
             if length > 0 {
@@ -2061,7 +2597,9 @@ private struct ConsolePromptEditor: NSViewRepresentable {
         }
 
         override var intrinsicContentSize: NSSize {
-            guard let container = textContainer, let layout = layoutManager else { return super.intrinsicContentSize }
+            guard let container = textContainer, let layout = layoutManager else {
+                return super.intrinsicContentSize
+            }
             layout.ensureLayout(for: container)
             return NSSize(width: NSView.noIntrinsicMetric, height: layout.usedRect(for: container).height)
         }
@@ -2076,18 +2614,28 @@ private struct ConsolePromptEditor: NSViewRepresentable {
         var reported: Set<String> = []
         var externalEdits = 0
 
-        init(_ parent: ConsolePromptEditor) { self.parent = parent }
+        init(_ parent: ConsolePromptEditor) {
+            self.parent = parent
+        }
 
         func measure(_ view: NSTextView) {
-            guard let container = view.textContainer, let layout = view.layoutManager else { return }
+            guard let container = view.textContainer, let layout = view.layoutManager else {
+                return
+            }
             layout.ensureLayout(for: container)
             let used = max(15, ceil(layout.usedRect(for: container).height))
-            if abs(parent.height - used) > 0.5 { DispatchQueue.main.async { self.parent.height = used } }
+            if abs(parent.height - used) > 0.5 {
+                DispatchQueue.main.async { self.parent.height = used }
+            }
         }
 
         func textDidChange(_ notification: Notification) {
-            guard let view = notification.object as? NSTextView else { return }
-            if reported.count > 64 { reported.removeAll() }
+            guard let view = notification.object as? NSTextView else {
+                return
+            }
+            if reported.count > 64 {
+                reported.removeAll()
+            }
             reported.insert(parent.text)
             reported.insert(view.string)
             parent.text = view.string
@@ -2111,7 +2659,9 @@ private struct ConsolePromptEditor: NSViewRepresentable {
             let caret = view.selectedRange().location
             if value.hasPrefix("\u{0}") {
                 let parts = value.split(separator: "\u{0}", omittingEmptySubsequences: true)
-                guard parts.count == 2, let count = Int(parts[0]) else { return }
+                guard parts.count == 2, let count = Int(parts[0]) else {
+                    return
+                }
                 let start = max(0, caret - count)
                 view.insertText(String(parts[1]), replacementRange: NSRange(location: start, length: caret - start))
             } else {
@@ -2124,7 +2674,9 @@ private struct ConsolePromptEditor: NSViewRepresentable {
             let caret = view.selectedRange().location
             switch selector {
             case #selector(NSResponder.insertNewline(_:)):
-                if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { return false }
+                if NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
+                    return false
+                }
                 return parent.keys(.submit)
             case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
                 view.insertText("\n", replacementRange: view.selectedRange())

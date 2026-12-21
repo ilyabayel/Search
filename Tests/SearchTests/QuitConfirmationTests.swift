@@ -48,10 +48,18 @@ final class QuitConfirmationTests: XCTestCase {
 
     func testEscapeDeclinesQuit() {
         XCTAssertFalse(answer {
-            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                                        windowNumber: NSApp.modalWindow!.windowNumber, context: nil,
-                                        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
-                                        isARepeat: false, keyCode: 53)!
+            let event = NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: NSApp.modalWindow!.windowNumber,
+                context: nil,
+                characters: "\u{1b}",
+                charactersIgnoringModifiers: "\u{1b}",
+                isARepeat: false,
+                keyCode: 53
+            )!
             NSApp.sendEvent(event)
         })
     }
@@ -66,11 +74,19 @@ final class QuitConfirmationTests: XCTestCase {
 
     func testConfirmationWithoutBrowserWindowsAndOverExistingSheet() {
         XCTAssertTrue(answer("Quit"))
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 400, height: 200),
-                              styleMask: .titled, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 400, height: 200),
+            styleMask: .titled,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
-        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
-                             styleMask: .titled, backing: .buffered, defer: false)
+        let sheet = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: .titled,
+            backing: .buffered,
+            defer: false
+        )
         sheet.isReleasedWhenClosed = false
         window.beginSheet(sheet)
         XCTAssertFalse(answer("Cancel"))
@@ -111,14 +127,20 @@ final class QuitConfirmationTests: XCTestCase {
         var answered = false
         let fallback = Timer(timeInterval: 2, repeats: false) { _ in
             MainActor.assumeIsolated {
-                if !answered { NSApp.stopModal(withCode: .abort) }
+                if !answered {
+                    NSApp.stopModal(withCode: .abort)
+                }
             }
         }
         RunLoop.main.add(fallback, forMode: .common)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            guard let window = NSApp.modalWindow else { return XCTFail("No quit confirmation") }
+            guard let window = NSApp.modalWindow else {
+                return XCTFail("No quit confirmation")
+            }
             whileAsking?()
-            guard let title else { return }
+            guard let title else {
+                return
+            }
             if let button = self.buttons(window.contentView).first(where: { $0.title == title }) {
                 button.performClick(nil)
             } else {
@@ -133,12 +155,16 @@ final class QuitConfirmationTests: XCTestCase {
     }
 
     private func buttons(_ view: NSView?) -> [NSButton] {
-        guard let view else { return [] }
+        guard let view else {
+            return []
+        }
         return (view as? NSButton).map { [$0] } ?? view.subviews.flatMap { buttons($0) }
     }
 
     private func labels(_ view: NSView?) -> [String] {
-        guard let view else { return [] }
+        guard let view else {
+            return []
+        }
         let mine = (view as? NSTextField).map { [$0.stringValue] } ?? []
         return mine + view.subviews.flatMap { labels($0) }
     }

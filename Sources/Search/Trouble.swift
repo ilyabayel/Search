@@ -13,7 +13,9 @@ struct Trouble: View {
     var back: (() -> Void)? = nil
     let retry: () -> Void
 
-    private var words: Wording { Wording(message) }
+    private var words: Wording {
+        Wording(message)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -130,7 +132,7 @@ private struct ActionButton: View {
             .padding(.vertical, 9.5)
             .background(
                 filled ? Palette.ink.opacity(hovering ? 0.85 : 1)
-                       : (hovering ? Palette.hover : Palette.ground),
+                    : (hovering ? Palette.hover : Palette.ground),
                 in: Capsule()
             )
             .overlay(Capsule().strokeBorder(filled ? Color.clear : Palette.hairline, lineWidth: 1))
@@ -172,29 +174,53 @@ private struct Wording {
         hint = lines.count > 1 ? lines[1] : nil
         switch message {
         case "The site refused the connection.":
-            kind = .refused; lead = "The site refused"; tail = "the connection."
+            kind = .refused
+            lead = "The site refused"
+            tail = "the connection."
         case "No connection.":
-            kind = .offline; lead = "No"; tail = "connection."
+            kind = .offline
+            lead = "No"
+            tail = "connection."
         case "The site took too long to answer.":
-            kind = .timeout; lead = "The site took"; tail = "too long to answer."
+            kind = .timeout
+            lead = "The site took"
+            tail = "too long to answer."
         case "The connection isn't secure.":
-            kind = .insecure; lead = "The connection isn't"; tail = "secure."
+            kind = .insecure
+            lead = "The connection isn't"
+            tail = "secure."
         case DNSRetryPolicy.gaveUp:
-            kind = .notFound; lead = "Couldn't find"; tail = "this site."
+            kind = .notFound
+            lead = "Couldn't find"
+            tail = "this site."
         case DNSRetryPolicy.trying:
-            kind = .retrying; lead = "Couldn't find"; tail = "this site."
+            kind = .retrying
+            lead = "Couldn't find"
+            tail = "this site."
         case "This page kept crashing.":
-            kind = .crashed; lead = "This page kept"; tail = "crashing."
+            kind = .crashed
+            lead = "This page kept"
+            tail = "crashing."
         case "This page kept running out of memory.":
-            kind = .memory; lead = "This page kept"; tail = "running out of memory."
+            kind = .memory
+            lead = "This page kept"
+            tail = "running out of memory."
         case "This Wi-Fi needs you to sign in first.":
-            kind = .captive; lead = "This Wi-Fi needs you"; tail = "to sign in first."
+            kind = .captive
+            lead = "This Wi-Fi needs you"
+            tail = "to sign in first."
         case "Opening the document was cancelled.":
-            kind = .document; lead = "Opening the document"; tail = "was cancelled."
+            kind = .document
+            lead = "Opening the document"
+            tail = "was cancelled."
         case "The page didn't load.":
-            kind = .other; lead = "The page didn't"; tail = "load."
+            kind = .other
+            lead = "The page didn't"
+            tail = "load."
         default:
-            kind = .other; lead = ""; tail = first
+            kind = .other
+            lead = ""
+            tail = first
         }
     }
 
@@ -214,39 +240,57 @@ private struct Wording {
                 .foregroundStyle(Palette.ink)
         }
         func withSite(_ before: String, _ after: String, _ fallback: String) -> Text {
-            guard let site else { return base(fallback) }
+            guard let site else {
+                return base(fallback)
+            }
             return base(before) + code(site.text) + base(after)
         }
         switch kind {
         case .refused:
             if site?.local == true {
-                return withSite("Nothing answered at ",
-                                ". If it's your own server, make sure it's running, then try again.",
-                                "Nothing answered at this address. If it's your own server, make sure it's running, then try again.")
+                return withSite(
+                    "Nothing answered at ",
+                    ". If it's your own server, make sure it's running, then try again.",
+                    "Nothing answered at this address. If it's your own server, make sure it's running, then try again."
+                )
             }
-            return withSite("The server at ",
-                            " refused the connection. It may be down or not accepting requests right now.",
-                            "The server refused the connection. It may be down or not accepting requests right now.")
+            return withSite(
+                "The server at ",
+                " refused the connection. It may be down or not accepting requests right now.",
+                "The server refused the connection. It may be down or not accepting requests right now."
+            )
         case .offline:
-            return base("Your Mac isn't connected to the internet. Check your Wi-Fi or network connection, then try again.")
+            return base(
+                "Your Mac isn't connected to the internet. Check your Wi-Fi or network connection, then try again."
+            )
         case .timeout:
-            return withSite("The site at ",
-                            " didn't answer in time. It may be busy or temporarily unreachable.",
-                            "The site didn't answer in time. It may be busy or temporarily unreachable.")
+            return withSite(
+                "The site at ",
+                " didn't answer in time. It may be busy or temporarily unreachable.",
+                "The site didn't answer in time. It may be busy or temporarily unreachable."
+            )
         case .insecure:
-            return withSite("Search couldn't make a secure connection to ",
-                            ". The site's certificate may be invalid, expired, or not trusted.",
-                            "Search couldn't make a secure connection. The site's certificate may be invalid, expired, or not trusted.")
+            return withSite(
+                "Search couldn't make a secure connection to ",
+                ". The site's certificate may be invalid, expired, or not trusted.",
+                "Search couldn't make a secure connection. The site's certificate may be invalid, expired, or not trusted."
+            )
         case .notFound:
-            return withSite("Search couldn't find a site at ",
-                            ". Check the address for typos, or make sure you're connected to the internet.",
-                            "Search couldn't find this site. Check the address for typos, or make sure you're connected to the internet.")
+            return withSite(
+                "Search couldn't find a site at ",
+                ". Check the address for typos, or make sure you're connected to the internet.",
+                "Search couldn't find this site. Check the address for typos, or make sure you're connected to the internet."
+            )
         case .retrying:
-            return withSite("Search couldn't find a site at ",
-                            ". It's trying again on its own, and this page will load as soon as the site answers.",
-                            "Search couldn't find this site. It's trying again on its own, and this page will load as soon as the site answers.")
+            return withSite(
+                "Search couldn't find a site at ",
+                ". It's trying again on its own, and this page will load as soon as the site answers.",
+                "Search couldn't find this site. It's trying again on its own, and this page will load as soon as the site answers."
+            )
         case .crashed:
-            return base("The page stopped more than once while loading. Try again; if it keeps happening, the site may be having trouble.")
+            return base(
+                "The page stopped more than once while loading. Try again; if it keeps happening, the site may be having trouble."
+            )
         case .memory:
             return base("The page ran out of memory more than once. Closing a few other tabs may help, then try again.")
         case .captive:
@@ -254,7 +298,9 @@ private struct Wording {
         case .document:
             return base("The document closed before it finished opening. Try opening it again.")
         case .other:
-            if let hint { return base(hint) }
+            if let hint {
+                return base(hint)
+            }
             return base("Something went wrong while loading this page. Try again, or check the address.")
         }
     }
@@ -268,7 +314,9 @@ private struct SiteLabel {
     let local: Bool
 
     init?(_ url: URL?) {
-        guard let url else { return nil }
+        guard let url else {
+            return nil
+        }
         if let host = url.host(percentEncoded: false), !host.isEmpty {
             let lower = host.lowercased()
             local = lower == "localhost" || lower == "127.0.0.1" || lower == "::1" || lower.hasSuffix(".local")
@@ -297,9 +345,11 @@ private struct TroubleArt: View {
                 // Each arc is 10 whole dash periods ([4, 10]) long, so its
                 // dashes are never cut short.
                 for start in [orbit.perimeter * 0.125, orbit.perimeter * 0.625] {
-                    canvas.stroke(orbit.path(from: start - 70, length: 140),
-                                  with: .color(Palette.ink.opacity(0.22)),
-                                  style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 10]))
+                    canvas.stroke(
+                        orbit.path(from: start - 70, length: 140),
+                        with: .color(Palette.ink.opacity(0.22)),
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 10])
+                    )
                 }
             }
             TroubleMark()
@@ -328,10 +378,16 @@ private struct TroubleMark: View {
                 lines.addLine(to: CGPoint(x: x + span, y: top))
                 x += 8.5
             }
-            hatch.stroke(lines, with: .color(ink.opacity(0.20)),
-                         style: StrokeStyle(lineWidth: 1, lineCap: .butt))
-            canvas.stroke(mark, with: .color(ink.opacity(0.33)),
-                          style: StrokeStyle(lineWidth: 1.25, lineJoin: .round))
+            hatch.stroke(
+                lines,
+                with: .color(ink.opacity(0.20)),
+                style: StrokeStyle(lineWidth: 1, lineCap: .butt)
+            )
+            canvas.stroke(
+                mark,
+                with: .color(ink.opacity(0.33)),
+                style: StrokeStyle(lineWidth: 1.25, lineJoin: .round)
+            )
         }
     }
 }
@@ -360,8 +416,10 @@ private struct SquircleOrbit {
         let exponent: CGFloat = 2 / 5
         func raw(_ angle: CGFloat) -> CGPoint {
             let c = cos(angle), s = sin(angle)
-            return CGPoint(x: centre.x + (c < 0 ? -1 : 1) * pow(abs(c), exponent) * half,
-                           y: centre.y + (s < 0 ? -1 : 1) * pow(abs(s), exponent) * half)
+            return CGPoint(
+                x: centre.x + (c < 0 ? -1 : 1) * pow(abs(c), exponent) * half,
+                y: centre.y + (s < 0 ? -1 : 1) * pow(abs(s), exponent) * half
+            )
         }
 
         let samples = 1024
@@ -369,8 +427,10 @@ private struct SquircleOrbit {
         rawPoints.append(rawPoints[0])
         var lengths: [CGFloat] = [0]
         for i in 1..<rawPoints.count {
-            lengths.append(lengths[i - 1] + hypot(rawPoints[i].x - rawPoints[i - 1].x,
-                                                  rawPoints[i].y - rawPoints[i - 1].y))
+            lengths.append(lengths[i - 1] + hypot(
+                rawPoints[i].x - rawPoints[i - 1].x,
+                rawPoints[i].y - rawPoints[i - 1].y
+            ))
         }
         let perimeter = lengths[lengths.count - 1]
         let count = Int(perimeter.rounded())
@@ -380,7 +440,9 @@ private struct SquircleOrbit {
         var sample = 0
         for i in 0..<count {
             let distance = CGFloat(i) * step
-            while sample + 1 < samples, lengths[sample + 1] < distance { sample += 1 }
+            while sample + 1 < samples, lengths[sample + 1] < distance {
+                sample += 1
+            }
             let a = rawPoints[sample], b = rawPoints[sample + 1]
             let f = (distance - lengths[sample]) / (lengths[sample + 1] - lengths[sample])
             points.append(CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f))
@@ -391,7 +453,9 @@ private struct SquircleOrbit {
     /// The point `distance` along the squircle, wrapping round.
     func point(at distance: CGFloat) -> CGPoint {
         var wrapped = distance.truncatingRemainder(dividingBy: perimeter)
-        if wrapped < 0 { wrapped += perimeter }
+        if wrapped < 0 {
+            wrapped += perimeter
+        }
         let position = wrapped / step
         let index = Int(position) % points.count
         let next = (index + 1) % points.count
@@ -406,7 +470,11 @@ private struct SquircleOrbit {
         let steps = max(24, Int(length * 0.5))
         for i in 0...steps {
             let point = point(at: start + length * CGFloat(i) / CGFloat(steps))
-            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            if i == 0 {
+                path.move(to: point)
+            } else {
+                path.addLine(to: point)
+            }
         }
         return path
     }

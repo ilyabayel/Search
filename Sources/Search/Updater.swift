@@ -71,7 +71,9 @@ final class Updater: ObservableObject {
         /// A release that wants a newer macOS than this one is not newer for
         /// this Mac, and is not offered.
         var runsHere: Bool {
-            guard let need = minimumSystemVersion else { return true }
+            guard let need = minimumSystemVersion else {
+                return true
+            }
             let parts = need.split(separator: ".").map { Int($0) ?? 0 }
             let least = OperatingSystemVersion(
                 majorVersion: parts.count > 0 ? parts[0] : 0,
@@ -114,10 +116,14 @@ final class Updater: ObservableObject {
         Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
     }
 
-    private var lastKey: String { "update.checked" }
+    private var lastKey: String {
+        "update.checked"
+    }
     nonisolated static let installKey = "update.install"
     /// Settings › About › Install updates on its own. On unless switched off.
-    private var installsOnItsOwn: Bool { Store.settings.object(forKey: Updater.installKey) as? Bool ?? true }
+    private var installsOnItsOwn: Bool {
+        Store.settings.object(forKey: Updater.installKey) as? Bool ?? true
+    }
     /// Where a line goes when there is one to say, handed over at launch.
     private var say: ((String) -> Void)?
 
@@ -125,7 +131,9 @@ final class Updater: ObservableObject {
         // The bundle a swap set aside goes once this process is done with
         // it — see Swap.sweep for why not sooner.
         NotificationCenter.default.addObserver(
-            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
         ) { _ in Swap.sweep() }
     }
 
@@ -151,7 +159,9 @@ final class Updater: ObservableObject {
     /// Every hour, give or take the clock's tolerance: one small signed file.
     private func checkIfDue() {
         let last = Store.settings.object(forKey: lastKey) as? Date ?? .distantPast
-        guard Updater.overridden || Date().timeIntervalSince(last) > 60 * 50 else { return }
+        guard Updater.overridden || Date().timeIntervalSince(last) > 60 * 50 else {
+            return
+        }
         check { _ in }
     }
 
@@ -165,13 +175,21 @@ final class Updater: ObservableObject {
         case .fetching(let next):
             say?("Search \(next.version) is downloading…")
             return
-        default: break
+        default:
+            break
         }
-        guard !checking else { return }
+        guard !checking else {
+            return
+        }
         say?("Checking for updates…")
         check(byHand: true) { [weak self] found in
-            guard let self else { return }
-            if found == nil { self.say?("Search is up to date"); return }
+            guard let self else {
+                return
+            }
+            if found == nil {
+                self.say?("Search is up to date")
+                return
+            }
             // The waiting branch or `take` announces the next state afterward.
         }
     }
@@ -180,11 +198,15 @@ final class Updater: ObservableObject {
     /// names, or nil when this is the latest; what becomes of it after that
     /// is said through the line handed to `checkIfDue`.
     func check(byHand: Bool = false, then done: @escaping (Release?) -> Void) {
-        guard !checking else { return }
+        guard !checking else {
+            return
+        }
         checking = true
         Task { [weak self] in
             let found = await Updater.fetch()
-            guard let self else { return }
+            guard let self else {
+                return
+            }
             checking = false
             lastChecked = Date()
             Store.settings.set(Date(), forKey: lastKey)
@@ -203,15 +225,19 @@ final class Updater: ObservableObject {
                     take(found)
                 } else {
                     switch stage {
-                    case .fetching, .ready: break
-                    case .none, .offered, .waiting: stage = .offered(found)
+                    case .fetching, .ready:
+                        break
+                    case .none, .offered, .waiting:
+                        stage = .offered(found)
                     }
                 }
                 return
             }
             switch stage {
-            case .fetching, .ready: break
-            case .waiting(let known) where known == found: break
+            case .fetching, .ready:
+                break
+            case .waiting(let known) where known == found:
+                break
             case .none, .offered, .waiting:
                 stage = .waiting(found)
                 say?("Search \(found.version) is out — choose Install Update in the Search menu")
@@ -229,7 +255,9 @@ final class Updater: ObservableObject {
 
     private var failedInstall: Failure? {
         guard let build = Store.settings.object(forKey: Updater.failedBuildKey) as? Int,
-              let at = Store.settings.object(forKey: Updater.failedAtKey) as? Date else { return nil }
+              let at = Store.settings.object(forKey: Updater.failedAtKey) as? Date else {
+            return nil
+        }
         let sha = (Store.settings.string(forKey: Updater.failedShaKey)).flatMap { $0.isEmpty ? nil : $0 }
         return (build, sha, at, max(1, Store.settings.integer(forKey: Updater.failedCountKey)))
     }
@@ -240,7 +268,9 @@ final class Updater: ObservableObject {
     /// clock set back past the failure, a new file under the same build, or
     /// Check for Updates… tries at once.
     nonisolated static func retries(_ release: Release, failed: Failure?, now: Date) -> Bool {
-        guard let failed, failed.build == release.build, failed.sha == release.sha256 else { return true }
+        guard let failed, failed.build == release.build, failed.sha == release.sha256 else {
+            return true
+        }
         let age = now.timeIntervalSince(failed.at)
         let wait = Double(min(7, 1 << min(failed.count - 1, 3))) * 24 * 60 * 60
         return age < 0 || age >= wait
@@ -254,8 +284,10 @@ final class Updater: ObservableObject {
         // now, and one on its way is left to land: forgotten here, `landed`
         // would drop it, and the next check would swap again under the
         // bundle this process is running from (see `take`).
-        case .fetching, .ready: return stage
-        case .none, .offered, .waiting: return .none
+        case .fetching, .ready:
+            return stage
+        case .none, .offered, .waiting:
+            return .none
         }
     }
 
@@ -267,18 +299,30 @@ final class Updater: ObservableObject {
     static var diskVerdict = ""
 
     func openDisk() {
-        guard case .offered(let release) = stage, !fetchingDisk else { return }
+        guard case .offered(let release) = stage, !fetchingDisk else {
+            return
+        }
         fetchingDisk = true
         say?("Downloading Search \(release.version)…")
         Task.detached(priority: .utility) {
             let result: Result<URL, Error>
-            do { result = .success(try await Swap.disk(release)) } catch { result = .failure(error) }
+            do {
+                result = .success(try await Swap.disk(release))
+            } catch {
+                result = .failure(error)
+            }
             await MainActor.run { [weak self] in
-                guard let self else { return }
+                guard let self else {
+                    return
+                }
                 fetchingDisk = false
                 switch result {
                 case .success(let dmg):
-                    if Store.testing { Updater.diskVerdict = "verified" } else { NSWorkspace.shared.open(dmg) }
+                    if Store.testing {
+                        Updater.diskVerdict = "verified"
+                    } else {
+                        NSWorkspace.shared.open(dmg)
+                    }
                 case .failure(let error):
                     Updater.diskVerdict = "refused: \(error)"
                     say?("That download didn't check out — get Search from searchbrowser.app")
@@ -290,7 +334,9 @@ final class Updater: ObservableObject {
     /// Install, because somebody pressed it: the same fetch, checks and swap
     /// as on its own.
     func install() {
-        guard case .waiting(let release) = stage else { return }
+        guard case .waiting(let release) = stage else {
+            return
+        }
         take(release)
     }
 
@@ -300,8 +346,10 @@ final class Updater: ObservableObject {
     /// next launch takes the next one.
     private func take(_ release: Release) {
         switch stage {
-        case .fetching, .ready: return
-        case .none, .offered, .waiting: break
+        case .fetching, .ready:
+            return
+        case .none, .offered, .waiting:
+            break
         }
         stage = .fetching(release)
         say?("Search \(release.version) is downloading…")
@@ -318,7 +366,9 @@ final class Updater: ObservableObject {
     }
 
     private func landed(_ release: Release, worked: Bool) {
-        guard case .fetching(let fetching) = stage, fetching == release else { return }
+        guard case .fetching(let fetching) = stage, fetching == release else {
+            return
+        }
         if worked {
             for key in [Updater.failedBuildKey, Updater.failedAtKey, Updater.failedShaKey, Updater.failedCountKey] {
                 Store.settings.removeObject(forKey: key)
@@ -332,15 +382,19 @@ final class Updater: ObservableObject {
             Store.settings.set(count, forKey: Updater.failedCountKey)
         }
         stage = worked ? .ready(release) : .offered(release)
-        say?(worked
-            ? "Search \(release.version) is ready — it's there the next time you open it"
-            : "Search \(release.version) is out — choose Download Update in the Search menu")
+        say?(
+            worked
+                ? "Search \(release.version) is ready — it's there the next time you open it"
+                : "Search \(release.version) is out — choose Download Update in the Search menu"
+        )
     }
 
     /// A test run's stage, set as told (the bench's `update stage`, and the
     /// notice's tests): never in the browser people use.
     func setStageForTest(_ stage: Stage) {
-        guard Store.testing else { return }
+        guard Store.testing else {
+            return
+        }
         self.stage = stage
     }
 
@@ -356,10 +410,14 @@ final class Updater: ObservableObject {
 
     private var relaunchRequested = false
 
-    func cancelRelaunch() { relaunchRequested = false }
+    func cancelRelaunch() {
+        relaunchRequested = false
+    }
 
     func relaunchAfterQuit() {
-        guard relaunchRequested else { return }
+        guard relaunchRequested else {
+            return
+        }
         relaunchRequested = false
         let waiter = Process()
         waiter.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -377,13 +435,17 @@ final class Updater: ObservableObject {
         // signature (build.sh). Only what comes out of it, checked, is read:
         // a feed a server or a hijacked answer made up is no feed at all.
         guard let packed = await get(feed.appendingPathExtension("zip"), limit: 1 << 20),
-              let data = await Task.detached(priority: .utility, operation: { Updater.opened(packed) }).value,
+              let data = await Task.detached(priority: .utility, operation: {
+                  Updater.opened(packed)
+              }).value,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let version = json["version"] as? String,
               let build = (json["build"] as? Int) ?? Int(json["build"] as? String ?? ""),
               let archive = link(json["url"]),
               let dmg = link(json["dmg"])
-        else { return nil }
+        else {
+            return nil
+        }
         let sha = (json["sha256"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let dmgSha = (json["dmgSha256"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let notes = (json["notes"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -401,9 +463,13 @@ final class Updater: ObservableObject {
         // signed as the release itself (see AIEngine).
         if let engine = (json["ai"] as? [String: Any])?["engine"] as? [String: Any],
            let version = (engine["version"] as? Int) ?? Int(engine["version"] as? String ?? ""),
-           let url = link(engine["url"]), url.scheme?.lowercased() == "https",
-           let sha = (engine["sha256"] as? String)?.lowercased(), sha.count == 64,
-           let size = (engine["size"] as? NSNumber)?.int64Value, size > 0, size < 64 << 20 {
+           let url = link(engine["url"]),
+           url.scheme?.lowercased() == "https",
+           let sha = (engine["sha256"] as? String)?.lowercased(),
+           sha.count == 64,
+           let size = (engine["size"] as? NSNumber)?.int64Value,
+           size > 0,
+           size < 64 << 20 {
             let offer = AIEngine.Offer(version: version, url: url, sha256: sha, size: size)
             await MainActor.run {
                 AIEngine.shared.offered = offer
@@ -426,7 +492,9 @@ final class Updater: ObservableObject {
         guard let (data, response) = try? await ProxyNetwork.session.data(for: request),
               (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
               data.count <= limit
-        else { return nil }
+        else {
+            return nil
+        }
         return data
     }
 
@@ -441,32 +509,49 @@ final class Updater: ObservableObject {
     /// No new key to keep: the one that signs the app signs its feed.
     nonisolated static func opened(_ packed: Data) -> Data? {
         let files = FileManager.default
-        let folder = files.temporaryDirectory.appendingPathComponent("search-feed-\(UUID().uuidString)", isDirectory: true)
-        guard (try? files.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return nil }
+        let folder = files.temporaryDirectory.appendingPathComponent(
+            "search-feed-\(UUID().uuidString)",
+            isDirectory: true
+        )
+        guard (try? files.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else {
+            return nil
+        }
         defer { try? files.removeItem(at: folder) }
         let zip = folder.appendingPathComponent("appcast.json.zip")
         let out = folder.appendingPathComponent("out", isDirectory: true)
-        guard (try? packed.write(to: zip)) != nil, (try? Swap.unzip(zip, into: out)) != nil else { return nil }
+        guard (try? packed.write(to: zip)) != nil, (try? Swap.unzip(zip, into: out)) != nil else {
+            return nil
+        }
         let file = out.appendingPathComponent("appcast.json")
         // The file itself, not a link to one somewhere else.
         guard let kind = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-              kind.isRegularFile == true, kind.isSymbolicLink != true,
-              let data = try? Data(contentsOf: file), data.count <= 1 << 20
-        else { return nil }
+              kind.isRegularFile == true,
+              kind.isSymbolicLink != true,
+              let data = try? Data(contentsOf: file),
+              data.count <= 1 << 20
+        else {
+            return nil
+        }
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess, let code,
+        guard SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess,
+              let code,
               let requirement = Swap.developerID(team: team, identifier: feedIdentifier),
               SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess
-        else { return nil }
+        else {
+            return nil
+        }
         // On top of the code signature, never instead of it: a post-quantum
         // one beside the file, when there is one (idea 1722).
         let verdict = postQuantum(data, signatureBeside: file)
         log.notice("feed: post-quantum signature \(String(describing: verdict), privacy: .public)")
-        guard verdict.passes else { return nil }
+        guard verdict.passes else {
+            return nil
+        }
         return data
     }
 
     // MARK: Post-quantum signature (ML-DSA-65), on top of Developer ID
+
     //
     // build.sh signs appcast.json's exact bytes with ML-DSA-65 and puts the
     // signature in the same ZIP, as appcast.json.mldsa65, when it is handed
@@ -501,11 +586,15 @@ final class Updater: ObservableObject {
         /// Before macOS 26, no ML-DSA in CryptoKit: skipped.
         case unsupported
 
-        var passes: Bool { self != .invalid }
+        var passes: Bool {
+            self != .invalid
+        }
     }
 
     nonisolated static var postQuantumSupported: Bool {
-        if #available(macOS 26, *) { return true }
+        if #available(macOS 26, *) {
+            return true
+        }
         return false
     }
 
@@ -513,8 +602,10 @@ final class Updater: ObservableObject {
     /// file next to it, if any. A signature file that is there but isn't a
     /// plain, small file counts as a bad signature, not as a missing one.
     nonisolated static func postQuantum(
-        _ feed: Data, signatureBeside file: URL,
-        key: String = postQuantumKey, supported: Bool = postQuantumSupported
+        _ feed: Data,
+        signatureBeside file: URL,
+        key: String = postQuantumKey,
+        supported: Bool = postQuantumSupported
     ) -> PostQuantum {
         let path = file.deletingLastPathComponent().appendingPathComponent(postQuantumFile).path
         // attributesOfItem doesn't follow a link: one there is there.
@@ -523,23 +614,40 @@ final class Updater: ObservableObject {
         }
         // Size from the listing first: nothing past 16 KB is read at all.
         guard attributes[.type] as? FileAttributeType == .typeRegular,
-              let size = (attributes[.size] as? NSNumber)?.intValue, size <= 16 << 10,
-              let signature = FileManager.default.contents(atPath: path), signature.count <= 16 << 10
-        else { return key.isEmpty ? .noKey : (supported ? .invalid : .unsupported) }
+              let size = (attributes[.size] as? NSNumber)?.intValue,
+              size <= 16 << 10,
+              let signature = FileManager.default.contents(atPath: path),
+              signature.count <= 16 << 10
+        else {
+            return key.isEmpty ? .noKey : (supported ? .invalid : .unsupported)
+        }
         return postQuantum(feed, signature: signature, key: key, supported: supported)
     }
 
     nonisolated static func postQuantum(
-        _ feed: Data, signature: Data?, key: String = postQuantumKey, supported: Bool = postQuantumSupported
+        _ feed: Data,
+        signature: Data?,
+        key: String = postQuantumKey,
+        supported: Bool = postQuantumSupported
     ) -> PostQuantum {
-        guard !key.isEmpty else { return .noKey }
-        guard supported else { return .unsupported }
-        guard let signature else { return .unsigned }
-        guard #available(macOS 26, *) else { return .unsupported }
+        guard !key.isEmpty else {
+            return .noKey
+        }
+        guard supported else {
+            return .unsupported
+        }
+        guard let signature else {
+            return .unsigned
+        }
+        guard #available(macOS 26, *) else {
+            return .unsupported
+        }
         // A key that doesn't read is a feed that can't be checked: refused,
         // like a bad signature (publish.sh checks against the same line).
         guard let raw = Data(base64Encoded: key), let publicKey = try? MLDSA65.PublicKey(rawRepresentation: raw)
-        else { return .invalid }
+        else {
+            return .invalid
+        }
         return publicKey.isValidSignature(signature, for: feed, context: postQuantumContext) ? .valid : .invalid
     }
 
@@ -550,9 +658,15 @@ final class Updater: ObservableObject {
     /// that a compromised host or a hijacked DNS answer could redirect must
     /// not be able to point that line at some other address.
     private static func link(_ value: Any?) -> URL? {
-        guard let url = (value as? String).flatMap(URL.init(string:)) else { return nil }
-        guard url.scheme == "https" || (overridden && url.scheme == "http") else { return nil }
-        guard url.host == feed.host else { return nil }
+        guard let url = (value as? String).flatMap(URL.init(string:)) else {
+            return nil
+        }
+        guard url.scheme == "https" || (overridden && url.scheme == "http") else {
+            return nil
+        }
+        guard url.host == feed.host else {
+            return nil
+        }
         return url
     }
 }
@@ -566,7 +680,9 @@ private enum Swap {
     }
 
     /// Where the bundle lives, and so where the new one goes.
-    static var target: URL { Bundle.main.bundleURL }
+    static var target: URL {
+        Bundle.main.bundleURL
+    }
 
     /// The bundle set aside during a swap: a sibling, so the move is a rename
     /// on the same volume and not a copy.
@@ -579,7 +695,9 @@ private enum Swap {
         // No Team ID on this build means it was signed ad hoc — a development
         // build. Nothing is ever swapped in under an app that could not be
         // told apart from anything else.
-        guard let team = teamID(of: target) else { throw Refused.unsignedHere }
+        guard let team = teamID(of: target) else {
+            throw Refused.unsignedHere
+        }
         // The folder the app is in has to take a rename, or nothing here can
         // be done: /Applications owned by another account, a disk image.
         guard files.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
@@ -589,7 +707,10 @@ private enum Swap {
         // A scratch folder on the same volume as the app, so the last move is
         // a rename too. Cleared whatever happens.
         let scratch = (try? files.url(
-            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true
+            for: .itemReplacementDirectory,
+            in: .userDomainMask,
+            appropriateFor: target,
+            create: true
         )) ?? files.temporaryDirectory.appendingPathComponent("search-update-\(release.build)", isDirectory: true)
         try files.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: scratch) }
@@ -598,12 +719,16 @@ private enum Swap {
         try await download(release.archive, to: zip)
         // A feed with no checksum is refused as a wrong one would be: build.sh
         // always writes it, so one missing is a feed that isn't ours.
-        guard let expected = release.sha256, try digest(of: zip) == expected else { throw Refused.hash }
+        guard let expected = release.sha256, try digest(of: zip) == expected else {
+            throw Refused.hash
+        }
         let unpacked = scratch.appendingPathComponent("unpacked", isDirectory: true)
         try extract(zip, into: unpacked)
         guard let fresh = try files.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: nil)
             .first(where: { $0.pathExtension == "app" })
-        else { throw Refused.archive }
+        else {
+            throw Refused.archive
+        }
         try verify(fresh, team: team)
         try swap(fresh)
     }
@@ -635,7 +760,9 @@ private enum Swap {
     /// nothing it downloads carries the flag, and there is none to strip.
     /// Keep it that way: the checking is done here, in verify, not by
     /// Gatekeeper at the next launch.
-    static func unzip(_ zip: URL, into folder: URL) throws { try extract(zip, into: folder) }
+    static func unzip(_ zip: URL, into folder: URL) throws {
+        try extract(zip, into: folder)
+    }
 
     private static func extract(_ zip: URL, into folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -646,7 +773,9 @@ private enum Swap {
         ditto.standardError = FileHandle.nullDevice
         try ditto.run()
         ditto.waitUntilExit()
-        guard ditto.terminationStatus == 0 else { throw Refused.archive }
+        guard ditto.terminationStatus == 0 else {
+            throw Refused.archive
+        }
     }
 
     /// A bundle is not trusted because it arrived. It is trusted because it
@@ -660,7 +789,9 @@ private enum Swap {
         let plist = bundle.appendingPathComponent("Contents/Info.plist")
         guard let data = try? Data(contentsOf: plist),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        else { throw Refused.plist }
+        else {
+            throw Refused.plist
+        }
         guard info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier else {
             throw Refused.wrongApp
         }
@@ -671,11 +802,20 @@ private enum Swap {
         guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess, let code else {
             throw Refused.unsigned
         }
-        guard let identifier = Bundle.main.bundleIdentifier, let requirement = developerID(team: team, identifier: identifier)
-        else { throw Refused.unsigned }
+        guard let identifier = Bundle.main.bundleIdentifier, let requirement = developerID(
+            team: team,
+            identifier: identifier
+        )
+        else {
+            throw Refused.unsigned
+        }
         let strict = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures | kSecCSCheckNestedCode)
-        guard SecStaticCodeCheckValidity(code, strict, requirement) == errSecSuccess else { throw Refused.unsigned }
-        guard teamID(of: bundle) == team else { throw Refused.wrongTeam }
+        guard SecStaticCodeCheckValidity(code, strict, requirement) == errSecSuccess else {
+            throw Refused.unsigned
+        }
+        guard teamID(of: bundle) == team else {
+            throw Refused.wrongTeam
+        }
     }
 
     /// The requirement every Developer ID app from this team meets, the one
@@ -685,17 +825,27 @@ private enum Swap {
     /// The disk image, fetched, checked against the signed feed's hash and
     /// against Developer ID for the team. Its name is the build's own.
     static func disk(_ release: Updater.Release) async throws -> URL {
-        guard let expected = release.dmgSha256 else { throw Refused.hash }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("search-disk-\(UUID().uuidString)", isDirectory: true)
+        guard let expected = release.dmgSha256 else {
+            throw Refused.hash
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "search-disk-\(UUID().uuidString)",
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let dmg = folder.appendingPathComponent("Search \(release.version).dmg")
         try await download(release.dmg, to: dmg)
-        guard try digest(of: dmg) == expected else { throw Refused.hash }
+        guard try digest(of: dmg) == expected else {
+            throw Refused.hash
+        }
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(dmg as CFURL, [], &code) == errSecSuccess, let code,
+        guard SecStaticCodeCreateWithPath(dmg as CFURL, [], &code) == errSecSuccess,
+              let code,
               let requirement = developerID(team: Updater.team, identifier: nil),
               SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess
-        else { throw Refused.unsigned }
+        else {
+            throw Refused.unsigned
+        }
         return dmg
     }
 
@@ -705,7 +855,9 @@ private enum Swap {
             + " and certificate leaf[field.1.2.840.113635.100.6.1.13]"
             + " and certificate leaf[subject.OU] = \"\(team)\""
         var requirement: SecRequirement?
-        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess else { return nil }
+        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess else {
+            return nil
+        }
         return requirement
     }
 
@@ -718,9 +870,11 @@ private enum Swap {
         }
         var info: CFDictionary?
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
-                == errSecSuccess,
-              let signing = info as? [String: Any]
-        else { return nil }
+            == errSecSuccess,
+            let signing = info as? [String: Any]
+        else {
+            return nil
+        }
         return signing[kSecCodeInfoTeamIdentifier as String] as? String
     }
 
@@ -731,7 +885,9 @@ private enum Swap {
     private static func swap(_ fresh: URL) throws {
         let files = FileManager.default
         sweep()
-        guard !files.fileExists(atPath: aside.path) else { throw Refused.move }
+        guard !files.fileExists(atPath: aside.path) else {
+            throw Refused.move
+        }
         try files.moveItem(at: target, to: aside)
         do {
             try files.moveItem(at: fresh, to: target)
@@ -750,7 +906,9 @@ private enum Swap {
         guard let data = try? Data(contentsOf: plist),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier
-        else { return }
+        else {
+            return
+        }
         try? FileManager.default.removeItem(at: aside)
     }
 }

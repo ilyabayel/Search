@@ -22,7 +22,9 @@ final class PinLooksAwakeTests: XCTestCase {
         _ = NSApplication.shared
         let tab = Tab()
         tab.restore(url: site, title: "Pinned")
-        if pinned { tab.pin = "P" }
+        if pinned {
+            tab.pin = "P"
+        }
         return tab
     }
 
@@ -61,7 +63,10 @@ final class PinLooksAwakeTests: XCTestCase {
     func testDimWaitingPinsSwitch() {
         XCTAssertFalse(Tab.looksAsleep(asleep: true, pinned: true, restored: true, dimsWaitingPins: false))
         XCTAssertTrue(Tab.looksAsleep(asleep: true, pinned: true, restored: true, dimsWaitingPins: true))
-        XCTAssertFalse(Tab.looksAsleep(asleep: false, pinned: true, restored: false, dimsWaitingPins: true), "an open pin stays awake")
+        XCTAssertFalse(
+            Tab.looksAsleep(asleep: false, pinned: true, restored: false, dimsWaitingPins: true),
+            "an open pin stays awake"
+        )
         XCTAssertTrue(Tab.looksAsleep(asleep: true, pinned: false, restored: true, dimsWaitingPins: false))
     }
 

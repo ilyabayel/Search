@@ -32,8 +32,12 @@ final class DuplicateTabHistoryTests: XCTestCase {
         defer { server.stop() }
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         defer { window.close() }
 
@@ -72,7 +76,9 @@ final class DuplicateTabHistoryTests: XCTestCase {
         let forward = duplicate.pages(back: false).map(\.url)
         XCTAssertEqual(back, [a])
         XCTAssertEqual(forward, [c])
-        guard back == [a], forward == [c] else { return }
+        guard back == [a], forward == [c] else {
+            return
+        }
 
         duplicate.forward()
         try await waitFor(c, in: duplicate)
@@ -88,9 +94,16 @@ final class DuplicateTabHistoryTests: XCTestCase {
         }
     }
 
-    private func waitFor(_ url: URL, in tab: Search.Tab, file: StaticString = #filePath, line: UInt = #line) async throws {
+    private func waitFor(
+        _ url: URL,
+        in tab: Search.Tab,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws {
         for _ in 0..<200 {
-            if tab.committed == url, !tab.web.isLoading { return }
+            if tab.committed == url, !tab.web.isLoading {
+                return
+            }
             try await Task.sleep(for: .milliseconds(25))
         }
         XCTAssertEqual(tab.committed, url, file: file, line: line)

@@ -142,7 +142,7 @@ final class TabNavigationTests: XCTestCase {
             "/first": .init(type: "text/html", body: "<p>First</p>"),
             "/second": .init(type: "text/html", body: "<p>Second</p>"),
             "/third": .init(type: "text/html", body: "<p>Third</p>"),
-            "/pending": .init(type: "text/html", body: "<p>Pending</p>", beforeHeaders: gate)
+            "/pending": .init(type: "text/html", body: "<p>Pending</p>", beforeHeaders: gate),
         ])
         let browser = Browser(record: WindowRecord())
         let testing = Swipe.testing
@@ -159,8 +159,14 @@ final class TabNavigationTests: XCTestCase {
         let page = tab.web
         page.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
         func wheel(_ phase: Int64, dx: Int32 = 0) throws {
-            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
-                                              wheelCount: 2, wheel1: 0, wheel2: dx, wheel3: 0))
+            let event = try XCTUnwrap(CGEvent(
+                scrollWheelEvent2Source: nil,
+                units: .pixel,
+                wheelCount: 2,
+                wheel1: 0,
+                wheel2: dx,
+                wheel3: 0
+            ))
             event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
             event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
             event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(dx))
@@ -171,7 +177,11 @@ final class TabNavigationTests: XCTestCase {
         // The third response can arrive while the page is answering the swipe.
         for path in ["/first", "/second", "/third"] {
             let respondAtLift = path == "/third"
-            defer { if !respondAtLift { gate.signal() } }
+            defer {
+                if !respondAtLift {
+                    gate.signal()
+                }
+            }
             let url = server.url(path)
             tab.go(to: url)
             try await waitUntil(path) { page.url == url && !page.isLoading }
@@ -184,9 +194,13 @@ final class TabNavigationTests: XCTestCase {
                 page.url == pending && page.pendingPage != nil && server.requests.dropFirst(start).contains("/pending")
             }
             try wheel(1)
-            for _ in 0..<6 { try wheel(2, dx: 18) }
+            for _ in 0..<6 {
+                try wheel(2, dx: 18)
+            }
             try wheel(4)
-            if respondAtLift { gate.signal() }
+            if respondAtLift {
+                gate.signal()
+            }
             try await waitUntil("back at " + path) { !page.isLoading && page.url == url }
             XCTAssertTrue(page.backForwardList.currentItem === item)
             XCTAssertEqual(page.canGoBack, path != "/first")
@@ -196,7 +210,9 @@ final class TabNavigationTests: XCTestCase {
     private func show(_ text: String, in tab: Search.Tab, at address: String) async throws {
         tab.web.loadHTMLString("<html><body><h1>\(text)</h1></body></html>", baseURL: URL(string: address))
         try await waitUntil("\"\(text)\" loaded") {
-            guard !tab.web.isLoading, !tab.nav.loading else { return false }
+            guard !tab.web.isLoading, !tab.nav.loading else {
+                return false
+            }
             let body = try? await tab.web.evaluateJavaScript("document.body.innerText")
             return (body as? String)?.contains(text) == true
         }
@@ -205,7 +221,9 @@ final class TabNavigationTests: XCTestCase {
     private func waitUntil(_ what: String, _ done: () async -> Bool) async throws {
         let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
-            if await done() { return }
+            if await done() {
+                return
+            }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTFail("never: \(what)")

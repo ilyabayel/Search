@@ -25,8 +25,12 @@ final class WakeLatencyTests: XCTestCase {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         browser = Browser(record: WindowRecord())
-        window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
-                          styleMask: [.borderless], backing: .buffered, defer: false)
+        window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.orderFrontRegardless()
         // The second time a page is asked for, it stops after its first
@@ -34,7 +38,10 @@ final class WakeLatencyTests: XCTestCase {
         // with a slow picture or script is for seconds after it shows.
         server = try SlowServer { _, count in
             let words = String(repeating: "A page that has drawn something to look at. ", count: 200)
-            return .init(body: "<!doctype html><title>Woken</title><body style='margin:0'><p>\(words)</p>", stalls: count > 1)
+            return .init(
+                body: "<!doctype html><title>Woken</title><body style='margin:0'><p>\(words)</p>",
+                stalls: count > 1
+            )
         }
     }
 
@@ -79,8 +86,17 @@ final class WakeLatencyTests: XCTestCase {
         attach(tab)
         spin(for: 10) { tab.built?.isLoading == false && tab.built?.url?.path == "/page" }
         let rep = try XCTUnwrap(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 40, pixelsHigh: 30, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            bitmapDataPlanes: nil,
+            pixelsWide: 40,
+            pixelsHigh: 30,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ))
         tab.sleep(picture: rep.representation(using: .jpeg, properties: [:]))
         XCTAssertTrue(tab.asleep)
         return tab
@@ -124,8 +140,16 @@ final class WakeLatencyTests: XCTestCase {
         let tab = try asleep()
         var drawn: CFTimeInterval?
         var off: CFTimeInterval?
-        tab.$painted.dropFirst().sink { if $0, drawn == nil { drawn = CACurrentMediaTime() } }.store(in: &watching)
-        tab.$cover.dropFirst().sink { if $0 == nil, off == nil { off = CACurrentMediaTime() } }.store(in: &watching)
+        tab.$painted.dropFirst().sink {
+            if $0, drawn == nil {
+                drawn = CACurrentMediaTime()
+            }
+        }.store(in: &watching)
+        tab.$cover.dropFirst().sink {
+            if $0 == nil, off == nil {
+                off = CACurrentMediaTime()
+            }
+        }.store(in: &watching)
 
         tab.wake()
         XCTAssertNotNil(tab.cover, "The picture covers the page while it comes back")
@@ -134,7 +158,10 @@ final class WakeLatencyTests: XCTestCase {
 
         let first = try XCTUnwrap(drawn, "The page never drew")
         let gone = try XCTUnwrap(off, "The picture never came off")
-        XCTAssertTrue(tab.built?.isLoading == true, "The load is meant to still be going, so only the first frame can have done it")
+        XCTAssertTrue(
+            tab.built?.isLoading == true,
+            "The load is meant to still be going, so only the first frame can have done it"
+        )
         XCTAssertGreaterThanOrEqual(gone, first, "Not before there is a page to see")
         XCTAssertLessThan(gone - first, 0.3, "The picture stayed on long after the page had drawn")
     }
@@ -159,7 +186,9 @@ private final class SlowServer: @unchecked Sendable {
     init(_ reply: @escaping (String, Int) -> Reply) throws {
         self.reply = reply
         let server = Darwin.socket(AF_INET, SOCK_STREAM, 0)
-        guard server >= 0 else { throw Self.failure("socket") }
+        guard server >= 0 else {
+            throw Self.failure("socket")
+        }
         socket = server
         var reuse: Int32 = 1
         _ = setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
@@ -190,7 +219,9 @@ private final class SlowServer: @unchecked Sendable {
         Thread.detachNewThread { [weak self] in
             while let self, !self.isStopped {
                 let client = Darwin.accept(self.socket, nil, nil)
-                guard client >= 0 else { return }
+                guard client >= 0 else {
+                    return
+                }
                 Thread.detachNewThread { [weak self] in self?.serve(client) }
             }
         }
@@ -219,7 +250,9 @@ private final class SlowServer: @unchecked Sendable {
         let first = !stopped
         stopped = true
         lock.unlock()
-        guard first else { return }
+        guard first else {
+            return
+        }
         shutdown(socket, SHUT_RDWR)
         Darwin.close(socket)
     }
@@ -232,12 +265,16 @@ private final class SlowServer: @unchecked Sendable {
         var buffer = [UInt8](repeating: 0, count: 4096)
         while data.count < 64 * 1024, data.range(of: Data("\r\n\r\n".utf8)) == nil {
             let count = recv(client, &buffer, buffer.count, 0)
-            guard count > 0 else { return }
+            guard count > 0 else {
+                return
+            }
             data.append(contentsOf: buffer.prefix(count))
         }
         guard let header = String(data: data, encoding: .utf8),
               let target = header.components(separatedBy: "\r\n").first?.split(separator: " ").dropFirst().first
-        else { return }
+        else {
+            return
+        }
         let path = URLComponents(string: "http://fixture\(target)")?.path ?? String(target)
         lock.lock()
         let count = (counts[path] ?? 0) + 1
@@ -249,17 +286,25 @@ private final class SlowServer: @unchecked Sendable {
         // Never kept: waking has to ask again.
         let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n"
             + "\(answer.stalls ? "" : "Content-Length: \(body.count)\r\n")Connection: close\r\n\r\n"
-        guard send(client, Data(head.utf8) + body), answer.stalls else { return }
-        while !isStopped { usleep(50_000) }
+        guard send(client, Data(head.utf8) + body), answer.stalls else {
+            return
+        }
+        while !isStopped {
+            usleep(50_000)
+        }
     }
 
     private func send(_ client: Int32, _ data: Data) -> Bool {
         data.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return true }
+            guard let base = raw.baseAddress else {
+                return true
+            }
             var sent = 0
             while sent < raw.count {
                 let count = Darwin.send(client, base.advanced(by: sent), raw.count - sent, 0)
-                guard count > 0 else { return false }
+                guard count > 0 else {
+                    return false
+                }
                 sent += count
             }
             return true
@@ -267,6 +312,10 @@ private final class SlowServer: @unchecked Sendable {
     }
 
     private static func failure(_ operation: String) -> NSError {
-        NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSLocalizedDescriptionKey: "\(operation) failed"])
+        NSError(
+            domain: NSPOSIXErrorDomain,
+            code: Int(errno),
+            userInfo: [NSLocalizedDescriptionKey: "\(operation) failed"]
+        )
     }
 }

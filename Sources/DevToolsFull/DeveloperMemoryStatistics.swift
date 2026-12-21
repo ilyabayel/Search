@@ -12,20 +12,52 @@ enum DeveloperHeapCategory: String, CaseIterable, Identifiable, Sendable {
     case dom = "DOM nodes"
     case other = "Other JS objects"
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     private static let typedArrayNames: Set<String> = [
-        "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array",
-        "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
-        "ArrayBuffer", "SharedArrayBuffer", "DataView",
+        "Int8Array",
+        "Uint8Array",
+        "Uint8ClampedArray",
+        "Int16Array",
+        "Uint16Array",
+        "Int32Array",
+        "Uint32Array",
+        "Float16Array",
+        "Float32Array",
+        "Float64Array",
+        "BigInt64Array",
+        "BigUint64Array",
+        "ArrayBuffer",
+        "SharedArrayBuffer",
+        "DataView",
     ]
 
     private static let systemNames: Set<String> = [
-        "Structure", "StructureChain", "StructureRareData", "SymbolTable", "PropertyTable",
-        "JSPropertyNameEnumerator", "SparseArrayValueMap", "GetterSetter", "CustomGetterSetter",
-        "JSLexicalEnvironment", "LexicalEnvironment", "JSGlobalLexicalEnvironment", "JSSourceCode",
-        "JSScriptFetcher", "JSScriptFetchParameters", "InferredValue", "JSTemplateObjectDescriptor",
-        "WeakMapImpl", "HashMapImpl", "JSCallee", "Exception", "JSModuleRecord", "JSWebAssemblyModule",
+        "Structure",
+        "StructureChain",
+        "StructureRareData",
+        "SymbolTable",
+        "PropertyTable",
+        "JSPropertyNameEnumerator",
+        "SparseArrayValueMap",
+        "GetterSetter",
+        "CustomGetterSetter",
+        "JSLexicalEnvironment",
+        "LexicalEnvironment",
+        "JSGlobalLexicalEnvironment",
+        "JSSourceCode",
+        "JSScriptFetcher",
+        "JSScriptFetchParameters",
+        "InferredValue",
+        "JSTemplateObjectDescriptor",
+        "WeakMapImpl",
+        "HashMapImpl",
+        "JSCallee",
+        "Exception",
+        "JSModuleRecord",
+        "JSWebAssemblyModule",
     ]
 
     /// Which category an object of `className` falls in; `isInternal` is
@@ -33,12 +65,24 @@ enum DeveloperHeapCategory: String, CaseIterable, Identifiable, Sendable {
     static func of(className: String, isInternal: Bool, domNode: Bool) -> DeveloperHeapCategory {
         let name = className.hasPrefix("JS") && className.count > 2 ? String(className.dropFirst(2)) : className
         if name == "Function" || name.hasSuffix("Function") || name.hasSuffix("Executable")
-            || name.contains("CodeBlock") { return .code }
-        if name == "string" || name == "String" || name == "RopeString" { return .strings }
-        if typedArrayNames.contains(name) { return .typedArrays }
-        if name == "Array" || name == "ArrayStorage" { return .arrays }
-        if domNode { return .dom }
-        if isInternal || systemNames.contains(className) || systemNames.contains(name) { return .system }
+            || name.contains("CodeBlock") {
+            return .code
+        }
+        if name == "string" || name == "String" || name == "RopeString" {
+            return .strings
+        }
+        if typedArrayNames.contains(name) {
+            return .typedArrays
+        }
+        if name == "Array" || name == "ArrayStorage" {
+            return .arrays
+        }
+        if domNode {
+            return .dom
+        }
+        if isInternal || systemNames.contains(className) || systemNames.contains(name) {
+            return .system
+        }
         return .other
     }
 }
@@ -49,7 +93,9 @@ struct DeveloperHeapStatistics: Equatable, Sendable {
         let category: DeveloperHeapCategory
         var count = 0
         var size = 0
-        var id: DeveloperHeapCategory { category }
+        var id: DeveloperHeapCategory {
+            category
+        }
     }
 
     /// Every category, in Chrome's order, empty ones included.
@@ -63,8 +109,11 @@ struct DeveloperHeapStatistics: Equatable, Sendable {
 
 extension DeveloperHeapSnapshot {
     func category(of node: Int) -> DeveloperHeapCategory {
-        DeveloperHeapCategory.of(className: classNames[classIndexes[node]], isInternal: isInternal(node),
-                                 domNode: suggestsDOMNode(node))
+        DeveloperHeapCategory.of(
+            className: classNames[classIndexes[node]],
+            isInternal: isInternal(node),
+            domNode: suggestsDOMNode(node)
+        )
     }
 
     /// Statistics for the whole snapshot, the GC roots left out.

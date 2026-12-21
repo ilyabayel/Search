@@ -20,7 +20,10 @@ final class PinlessWindowTests: XCTestCase {
             Store.settings.removeObject(forKey: "tabs.outPinless")
             XCTAssertFalse(Preferences().tabsOutPinless, "off unless turned on")
             XCTAssertFalse(browser.offersPinless, "nobody who never turned it on sees Hide Pins")
-            XCTAssertFalse(browser.newWindowRecord().pinless == true, "a dragged-out window keeps its pins with the switch off")
+            XCTAssertFalse(
+                browser.newWindowRecord().pinless == true,
+                "a dragged-out window keeps its pins with the switch off"
+            )
             prefs.tabsOutPinless = true
             XCTAssertTrue(browser.offersPinless)
             XCTAssertEqual(browser.newWindowRecord().pinless, true)
@@ -68,11 +71,15 @@ final class PinlessWindowTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         defer {
             browser.pinless = false
-            for tab in browser.tabs where tab.pin != nil { browser.unpin(tab) }
+            for tab in browser.tabs where tab.pin != nil {
+                browser.unpin(tab)
+            }
             browser.closeAll()
         }
         for number in 1...3 {
-            if number > 1 { browser.newTab() }
+            if number > 1 {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "https://example.com/\(number)")!, title: "Tab \(number)")
         }
         let tabs = browser.tabs

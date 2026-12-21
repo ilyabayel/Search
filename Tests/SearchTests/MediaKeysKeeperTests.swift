@@ -8,7 +8,9 @@ import XCTest
 final class MediaKeysKeeperTests: XCTestCase {
     final class FakeTab: HandsKeysBack {
         var handed = 0
-        func handBack() { handed += 1 }
+        func handBack() {
+            handed += 1
+        }
     }
 
     private func keeper(active: Bool, keepsInBackground: Bool = false) -> (MediaKeysKeeper, () -> Void) {
@@ -85,7 +87,10 @@ final class MediaKeysKeeperTests: XCTestCase {
 
         let first = FakeTab(), second = FakeTab()
         XCTAssertNil(keeper.paused(first))
-        XCTAssertFalse(keeper.handsBack(first), "with keep-in-background on, ten seconds in the background still keeps the keys")
+        XCTAssertFalse(
+            keeper.handsBack(first),
+            "with keep-in-background on, ten seconds in the background still keeps the keys"
+        )
         XCTAssertTrue(keeper.keeping)
         XCTAssertNil(keeper.left(), "going to the background does not hand back while the setting is on")
         XCTAssertTrue(keeper.keeping)
@@ -120,7 +125,10 @@ final class MediaKeysKeeperTests: XCTestCase {
 
         let prefs = Preferences()
         XCTAssertFalse(prefs.keepsMediaKeys)
-        XCTAssertTrue(SettingsIndex.find("media keys").contains { $0.id == "media.keepKeys" && $0.advanced && $0.within == "mouse.habits" })
+        XCTAssertTrue(
+            SettingsIndex.find("media keys")
+                .contains { $0.id == "media.keepKeys" && $0.advanced && $0.within == "mouse.habits" }
+        )
         XCTAssertTrue(SettingsIndex.find("apple music").contains { $0.id == "media.keepKeys" })
         XCTAssertTrue(SettingsIndex.apply("media.keepKeys", true, to: prefs))
         XCTAssertTrue(prefs.keepsMediaKeys)

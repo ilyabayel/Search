@@ -25,7 +25,9 @@ final class NewTabFieldFocusTests: XCTestCase {
             Session.write(now: true, space: browser.spaceID, Session.Shape(tabs: [], active: -1))
         }
         restorePrefs?()
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         browsers.removeAll()
         try await super.tearDown()
     }
@@ -139,8 +141,10 @@ final class NewTabFieldFocusTests: XCTestCase {
         ground.updateTrackingAreas()
 
         XCTAssertNil(ground.hitTest(NSPoint(x: 100, y: 100)), "CursorGroundView must let clicks pass through")
-        XCTAssertTrue(ground.trackingAreas.contains { $0.options.contains(.cursorUpdate) },
-                      "CursorGroundView must install a cursorUpdate tracking area")
+        XCTAssertTrue(
+            ground.trackingAreas.contains { $0.options.contains(.cursorUpdate) },
+            "CursorGroundView must install a cursorUpdate tracking area"
+        )
 
         NSCursor.iBeam.set()
         let event = try XCTUnwrap(NSEvent.mouseEvent(
@@ -155,7 +159,11 @@ final class NewTabFieldFocusTests: XCTestCase {
             pressure: 0
         ))
         ground.cursorUpdate(with: event)
-        XCTAssertEqual(NSCursor.current, NSCursor.arrow, "leaving the address field onto CursorGround must restore the arrow cursor")
+        XCTAssertEqual(
+            NSCursor.current,
+            NSCursor.arrow,
+            "leaving the address field onto CursorGround must restore the arrow cursor"
+        )
     }
 
     func testNewTabAddressFieldRestoresArrowOnExit() async throws {
@@ -170,8 +178,10 @@ final class NewTabFieldFocusTests: XCTestCase {
         window.makeFirstResponder(field)
         XCTAssertNotNil(field.currentEditor())
         field.updateTrackingAreas()
-        XCTAssertTrue(field.trackingAreas.contains { $0.owner === field && $0.options.contains(.mouseEnteredAndExited) },
-                      "AppKit must notify the field when the pointer leaves its bounds")
+        XCTAssertTrue(
+            field.trackingAreas.contains { $0.owner === field && $0.options.contains(.mouseEnteredAndExited) },
+            "AppKit must notify the field when the pointer leaves its bounds"
+        )
 
         let rect = field.convert(field.bounds, to: nil)
         let outside = [
@@ -182,9 +192,17 @@ final class NewTabFieldFocusTests: XCTestCase {
         ]
         for point in outside {
             XCTAssertTrue(content.bounds.contains(content.convert(point, from: nil)))
-            let exited = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseExited, location: point,
-                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                eventNumber: 0, trackingNumber: 0, userData: nil))
+            let exited = try XCTUnwrap(NSEvent.enterExitEvent(
+                with: .mouseExited,
+                location: point,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                trackingNumber: 0,
+                userData: nil
+            ))
             NSCursor.iBeam.set()
             field.mouseExited(with: exited)
             XCTAssertEqual(NSCursor.current, .arrow, "leaving the field at \(point) should restore the arrow")
@@ -205,7 +223,10 @@ final class NewTabFieldFocusTests: XCTestCase {
 
         // The pane of the page just left, made after the window's field and
         // gone before it has a window.
-        let pane = NSHostingView(rootView: AddressField(browser: browser, tab: left, size: 14).frame(width: 300, height: 32))
+        let pane = NSHostingView(rootView: AddressField(browser: browser, tab: left, size: 14).frame(
+            width: 300,
+            height: 32
+        ))
         pane.frame = NSRect(x: 0, y: 0, width: 320, height: 80)
         pane.layoutSubtreeIfNeeded()
         let stale = try XCTUnwrap(findField(in: pane), "expected the left page's AddressField.Field")
@@ -347,7 +368,11 @@ final class NewTabFieldFocusTests: XCTestCase {
                 browser.prefs.fieldOnWindow = centred
                 for gesture in [false, true] {
                     try await until { findField(in: content) == nil }
-                    if gesture { stroke(-160) } else { browser.goToSpace(other) }
+                    if gesture {
+                        stroke(-160)
+                    } else {
+                        browser.goToSpace(other)
+                    }
                     // Drive the halfway callback without scheduling the column's
                     // delayed landing. Only the fade can then activate New Tab.
                     XCTAssertEqual(browser.spaceComing, other)
@@ -378,9 +403,21 @@ final class NewTabFieldFocusTests: XCTestCase {
         browsers.append(browser)
 
         let prefs = browser.prefs
-        let saved = (prefs.floatingNewTab, prefs.splitView, prefs.fieldOnWindow, prefs.newTabEveryTime, prefs.addressLine)
+        let saved = (
+            prefs.floatingNewTab,
+            prefs.splitView,
+            prefs.fieldOnWindow,
+            prefs.newTabEveryTime,
+            prefs.addressLine
+        )
         restorePrefs = {
-            (prefs.floatingNewTab, prefs.splitView, prefs.fieldOnWindow, prefs.newTabEveryTime, prefs.addressLine) = saved
+            (
+                prefs.floatingNewTab,
+                prefs.splitView,
+                prefs.fieldOnWindow,
+                prefs.newTabEveryTime,
+                prefs.addressLine
+            ) = saved
         }
 
         prefs.splitView = true
@@ -411,9 +448,12 @@ final class NewTabFieldFocusTests: XCTestCase {
         }
 
         func assertFieldFocused(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-            XCTAssertTrue(fieldHasTheKeys(window),
-                          "\(label): expected address field focus, got \(String(describing: window.firstResponder))",
-                          file: file, line: line)
+            XCTAssertTrue(
+                fieldHasTheKeys(window),
+                "\(label): expected address field focus, got \(String(describing: window.firstResponder))",
+                file: file,
+                line: line
+            )
         }
 
         // Start with a web tab loaded.
@@ -447,7 +487,9 @@ final class NewTabFieldFocusTests: XCTestCase {
                 // Hand focus off to another control before selecting the blank tab,
                 // as clicking a tab row or invoking a menu/shortcut can leave the
                 // previous field unfocused while fieldShowing remains true -> true.
-                for current in findFields(in: content) { current.handedOff = true }
+                for current in findFields(in: content) {
+                    current.handedOff = true
+                }
                 window.makeFirstResponder(otherControl)
                 browser.select(blank1)
                 try await Task.sleep(for: .milliseconds(300))
@@ -457,7 +499,9 @@ final class NewTabFieldFocusTests: XCTestCase {
                 prefs.floatingNewTab = false
                 let blank2 = browser.newTab()
                 try await Task.sleep(for: .milliseconds(300))
-                for current in findFields(in: content) { current.handedOff = true }
+                for current in findFields(in: content) {
+                    current.handedOff = true
+                }
                 window.makeFirstResponder(otherControl)
                 try await Task.sleep(for: .milliseconds(50))
                 XCTAssertTrue(window.firstResponder === otherControl)
@@ -469,7 +513,9 @@ final class NewTabFieldFocusTests: XCTestCase {
                 prefs.addressLine = true
                 browser.edit(inAddressLine: true)
                 try await Task.sleep(for: .milliseconds(250))
-                for current in findFields(in: content) { current.handedOff = true }
+                for current in findFields(in: content) {
+                    current.handedOff = true
+                }
                 window.makeFirstResponder(otherControl)
                 browser.dismiss()
                 try await Task.sleep(for: .milliseconds(300))
@@ -515,15 +561,25 @@ final class NewTabFieldFocusTests: XCTestCase {
             (prefs.usesSpaces, prefs.sidebar, prefs.splitView, prefs.fieldOnWindow, prefs.wrapSpaces) = saved
             browser.spaces = spaces
         }
-        (prefs.usesSpaces, prefs.sidebar, prefs.splitView, prefs.fieldOnWindow, prefs.wrapSpaces) = (true, true, true, false, false)
+        (prefs.usesSpaces, prefs.sidebar, prefs.splitView, prefs.fieldOnWindow, prefs.wrapSpaces) = (
+            true,
+            true,
+            true,
+            false,
+            false
+        )
         (Motion.instant, Motion.testReduceMotion, SpaceSwipe.glidesHidden) = (false, false, true)
         browser.spaces = [browser.space, Space(id: other, name: "Two", colour: 2)]
         let web = try XCTUnwrap(browser.active)
         web.go(to: URL(string: "about:blank")!)
         try await until { !web.web.isLoading && web.web.url?.absoluteString == "about:blank" }
         web.web.showFirstFrame()
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1100, height: 760),
-                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 1100, height: 760),
+            styleMask: [.titled, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         let content = NSHostingView(rootView: ContentView(browser: browser))
         window.contentView = content
@@ -541,10 +597,15 @@ final class NewTabFieldFocusTests: XCTestCase {
         try await check(browser, window, blank)
     }
 
-    private func until(_ ready: () -> Bool,
-                       file: StaticString = #filePath, line: UInt = #line) async throws {
+    private func until(
+        _ ready: () -> Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws {
         let deadline = CACurrentMediaTime() + 5
-        while !ready(), CACurrentMediaTime() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        while !ready(), CACurrentMediaTime() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         XCTAssertTrue(ready(), file: file, line: line)
     }
 
@@ -555,9 +616,18 @@ final class NewTabFieldFocusTests: XCTestCase {
     private func typeFirstKey(in window: NSWindow, browser: Browser) throws {
         // Sending a key can itself land a space. Verify focus first.
         XCTAssertTrue(fieldHasTheKeys(window))
-        let key = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
-            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "q",
-            charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12))
+        let key = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: window.windowNumber,
+            context: nil,
+            characters: "q",
+            charactersIgnoringModifiers: "q",
+            isARepeat: false,
+            keyCode: 12
+        ))
         window.sendEvent(key)
         XCTAssertEqual(browser.typed, "q")
     }
@@ -577,7 +647,10 @@ final class NewTabFieldFocusTests: XCTestCase {
     }
 
     private func hostField(for browser: Browser) async throws -> (NSWindow, AddressField.Field, NSView) {
-        let host = NSHostingView(rootView: AddressField(browser: browser, tab: browser.activeID, size: 14).frame(width: 300, height: 32))
+        let host = NSHostingView(rootView: AddressField(browser: browser, tab: browser.activeID, size: 14).frame(
+            width: 300,
+            height: 32
+        ))
         host.frame = NSRect(x: 0, y: 0, width: 320, height: 80)
 
         let focusable = FocusableView(frame: NSRect(x: 0, y: 40, width: 100, height: 30))
@@ -608,7 +681,9 @@ final class NewTabFieldFocusTests: XCTestCase {
 
     private func findFields(in view: NSView) -> [AddressField.Field] {
         var found: [AddressField.Field] = []
-        if let f = view as? AddressField.Field { found.append(f) }
+        if let f = view as? AddressField.Field {
+            found.append(f)
+        }
         for sub in view.subviews {
             found.append(contentsOf: findFields(in: sub))
         }
@@ -617,5 +692,7 @@ final class NewTabFieldFocusTests: XCTestCase {
 }
 
 private final class FocusableView: NSView {
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool {
+        true
+    }
 }

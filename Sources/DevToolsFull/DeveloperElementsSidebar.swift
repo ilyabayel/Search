@@ -31,22 +31,38 @@ struct DeveloperStylesPane: View {
         VStack(spacing: 0) {
             HStack(spacing: DeveloperToolsStyle.controlSpacing) {
                 TextField("Filter", text: $filter).developerToolsField()
-                toggle(":hov", .states, help: "Toggle element state", active: !(session.forcedStates[node]?.isEmpty ?? true))
+                toggle(
+                    ":hov",
+                    .states,
+                    help: "Toggle element state",
+                    active: !(session.forcedStates[node]?.isEmpty ?? true)
+                )
                 toggle(".cls", .classes, help: "Element classes", active: false)
                 DeveloperPanelIcon(symbol: "plus", title: "New Style Rule") { session.addRule(for: node) }
             }
             .padding(.horizontal, DeveloperToolsStyle.gutter).frame(height: DeveloperToolsStyle.toolbarHeight)
             .background(DeveloperToolsStyle.chrome)
-            if pane == .states { statesPane }
-            if pane == .classes { classesPane }
+            if pane == .states {
+                statesPane
+            }
+            if pane == .classes {
+                classesPane
+            }
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(shownRules(), id: \.rule.id) { item in
-                            if item.opensSection, let section = item.rule.section { header(section, rule: item.rule) }
-                            DeveloperStyleRuleView(session: session, elements: elements, rule: item.rule,
-                                                   shown: item.shown, contrast: contrast.flatMap { $0.node == node ? $0.value : nil })
+                            if item.opensSection, let section = item.rule.section {
+                                header(section, rule: item.rule)
+                            }
+                            DeveloperStyleRuleView(
+                                session: session,
+                                elements: elements,
+                                rule: item.rule,
+                                shown: item.shown,
+                                contrast: contrast.flatMap { $0.node == node ? $0.value : nil }
+                            )
                             Divider().padding(.vertical, 5)
                         }
                     }
@@ -54,15 +70,24 @@ struct DeveloperStylesPane: View {
                     // A click on the pane's blank space closes the open
                     // editor, keeping what was typed, as in DevTools.
                     .contentShape(Rectangle())
-                    .onTapGesture { if elements.styleEdit != nil { session.finishStyleEdit() } }
+                    .onTapGesture {
+                        if elements.styleEdit != nil {
+                            session.finishStyleEdit()
+                        }
+                    }
                 }
                 .font(DeveloperToolsStyle.code)
                 .onAppear { reveal(proxy) }
                 .onChange(of: elements.flash) { _, _ in reveal(proxy) }
                 .onChange(of: elements.pendingName) { _, pending in
-                    guard let pending else { return }
+                    guard let pending else {
+                        return
+                    }
                     // A filter may hide the rule: the move stops, as at the pane's end.
-                    guard filter.isEmpty else { elements.pendingName = nil; return }
+                    guard filter.isEmpty else {
+                        elements.pendingName = nil
+                        return
+                    }
                     proxy.scrollTo(pending.rule)
                 }
             }
@@ -70,10 +95,14 @@ struct DeveloperStylesPane: View {
         .task(id: contrastInputs) {
             // The old ratio stays until the new one arrives, rather than
             // flickering out while the styles reload.
-            guard !session.styles.isEmpty else { return }
+            guard !session.styles.isEmpty else {
+                return
+            }
             let node = node
             let result = await session.styleContrast(of: node)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                return
+            }
             contrast = (node, result)
         }
     }
@@ -81,8 +110,12 @@ struct DeveloperStylesPane: View {
     /// A var() link or Computed's → button: the rule holding the
     /// declaration scrolled into view (it flashes in DeveloperStyleRuleView).
     private func reveal(_ proxy: ScrollViewProxy) {
-        guard let flash = elements.flash else { return }
-        if !filter.isEmpty { filter = "" }
+        guard let flash = elements.flash else {
+            return
+        }
+        if !filter.isEmpty {
+            filter = ""
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(flash.rule, anchor: .center) }
         }
@@ -111,7 +144,10 @@ struct DeveloperStylesPane: View {
                 let property = rule.properties[$0]
                 return (!rule.inherited || property.inheritable) && matches(property.name + " " + property.value)
             }
-            guard !shown.isEmpty || (filter.isEmpty && !rule.inherited && (rule.inline || rule.editable)) else { continue }
+            guard !shown.isEmpty || (filter.isEmpty && !rule.inherited && (rule.inline || rule.editable))
+            else {
+                continue
+            }
             result.append(ShownRule(rule: rule, shown: shown, opensSection: rule.section != nil && !sectionShown))
             sectionShown = true
         }
@@ -141,8 +177,10 @@ struct DeveloperStylesPane: View {
             Text(title).font(DeveloperToolsStyle.code)
                 .foregroundStyle(pane == value || active ? DeveloperToolsStyle.tint : .secondary)
                 .padding(.horizontal, 4).frame(height: DeveloperToolsStyle.controlHeight)
-                .background(pane == value ? DeveloperToolsStyle.selected : .clear,
-                            in: RoundedRectangle(cornerRadius: DeveloperToolsStyle.controlRadius))
+                .background(
+                    pane == value ? DeveloperToolsStyle.selected : .clear,
+                    in: RoundedRectangle(cornerRadius: DeveloperToolsStyle.controlRadius)
+                )
         }
         .buttonStyle(.plain).help(help).accessibilityLabel(help)
     }
@@ -188,14 +226,26 @@ struct DeveloperStylesPane: View {
             TextField("Add new class", text: $newClass)
                 .developerToolsField()
                 .onSubmit {
-                    for name in newClass.split(whereSeparator: \.isWhitespace) { session.setClass(String(name), on: true, for: node) }
+                    for name in newClass.split(whereSeparator: \.isWhitespace) {
+                        session.setClass(
+                            String(name),
+                            on: true,
+                            for: node
+                        )
+                    }
                     newClass = ""
                 }
             // In rows of three.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), spacing: 3) {
                 ForEach(current + off.filter { !current.contains($0) }, id: \.self) { name in
-                    Toggle(name, isOn: Binding(get: { current.contains(name) }, set: { session.setClass(name, on: $0, for: node) }))
-                        .toggleStyle(.developerCheckbox)
+                    Toggle(
+                        name,
+                        isOn: Binding(
+                            get: { current.contains(name) },
+                            set: { session.setClass(name, on: $0, for: node) }
+                        )
+                    )
+                    .toggleStyle(.developerCheckbox)
                 }
             }
         }
@@ -208,7 +258,9 @@ struct DeveloperStylesPane: View {
         (session.nodes[node]?.attribute("class") ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
     }
 
-    private func matches(_ text: String) -> Bool { DeveloperStyleFilter.matches(text, filter) }
+    private func matches(_ text: String) -> Bool {
+        DeveloperStyleFilter.matches(text, filter)
+    }
 }
 
 /// The Styles and Computed filters, as in Chrome: plain text, or `/pattern/`
@@ -216,9 +268,16 @@ struct DeveloperStylesPane: View {
 /// doesn't compile).
 enum DeveloperStyleFilter {
     static func matches(_ text: String, _ filter: String) -> Bool {
-        if filter.isEmpty { return true }
-        if filter.count > 2, filter.hasPrefix("/"), filter.hasSuffix("/"),
-           let regex = try? NSRegularExpression(pattern: String(filter.dropFirst().dropLast()), options: .caseInsensitive) {
+        if filter.isEmpty {
+            return true
+        }
+        if filter.count > 2,
+           filter.hasPrefix("/"),
+           filter.hasSuffix("/"),
+           let regex = try? NSRegularExpression(
+               pattern: String(filter.dropFirst().dropLast()),
+               options: .caseInsensitive
+           ) {
             return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
         }
         return text.localizedCaseInsensitiveContains(filter)
@@ -262,18 +321,30 @@ struct DeveloperComputedPane: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if group {
                             ForEach(DeveloperComputedCategory.order, id: \.self) { category in
-                                let members = list.filter { DeveloperComputedCategory.categories(of: $0.name).contains(category) }
+                                let members = list
+                                    .filter { DeveloperComputedCategory.categories(of: $0.name).contains(category) }
                                 if !members.isEmpty {
                                     let closed = closedGroups.contains(category)
                                     HStack(spacing: 4) {
-                                        Image(systemName: closed ? "arrowtriangle.right.fill" : "arrowtriangle.down.fill")
-                                            .font(.system(size: 7)).foregroundStyle(.secondary)
+                                        Image(
+                                            systemName: closed ? "arrowtriangle.right.fill" :
+                                                "arrowtriangle.down.fill"
+                                        )
+                                        .font(.system(size: 7)).foregroundStyle(.secondary)
                                         Text(category).fontWeight(.semibold)
                                         Spacer(minLength: 0)
                                     }
                                     .frame(height: 20).contentShape(Rectangle())
-                                    .onTapGesture { if closed { closedGroups.remove(category) } else { closedGroups.insert(category) } }
-                                    if !closed { ForEach(members) { property in row(property).padding(.leading, 10) } }
+                                    .onTapGesture {
+                                        if closed {
+                                            closedGroups.remove(category)
+                                        } else {
+                                            closedGroups.insert(category)
+                                        }
+                                    }
+                                    if !closed {
+                                        ForEach(members) { property in row(property).padding(.leading, 10) }
+                                    }
                                 }
                             }
                         } else {
@@ -289,12 +360,19 @@ struct DeveloperComputedPane: View {
         .task(id: node) { session.loadFonts(node) }
         .onAppear(perform: takeFilter)
         .onChange(of: elements.computedFilter) { _, _ in takeFilter() }
-        .onChange(of: filter) { _, now in if now != exact { exact = nil } }
+        .onChange(of: filter) {
+            _, now in
+            if now != exact {
+                exact = nil
+            }
+        }
     }
 
     /// View computed value in Styles: the property alone, its trace open.
     private func takeFilter() {
-        guard let name = elements.computedFilter else { return }
+        guard let name = elements.computedFilter else {
+            return
+        }
         DispatchQueue.main.async {
             elements.computedFilter = nil
             exact = name
@@ -305,7 +383,10 @@ struct DeveloperComputedPane: View {
 
     /// The → button Chrome shows on a hovered row: Styles, scrolled to the
     /// declaration and flashing it.
-    private func navigate(_ rule: DeveloperToolsSession.StyleRule, _ declaration: DeveloperToolsSession.Detail) -> some View {
+    private func navigate(
+        _ rule: DeveloperToolsSession.StyleRule,
+        _ declaration: DeveloperToolsSession.Detail
+    ) -> some View {
         Button { session.revealDeclaration(declaration.name, in: rule.id) } label: {
             Image(systemName: "arrow.right.circle").font(.system(size: 10)).foregroundStyle(.secondary)
         }
@@ -318,8 +399,11 @@ struct DeveloperComputedPane: View {
         var map: [String: [(DeveloperToolsSession.StyleRule, DeveloperToolsSession.Detail)]] = [:]
         for rule in session.matchedStyles where rule.pseudo == nil && !rule.atRule {
             for property in rule.properties where property.enabled && (!rule.inherited || property.inheritable) {
-                let names = property.longhands.isEmpty ? [property.name] : [property.name] + property.longhands.map(\.name)
-                for name in names { map[name, default: []].append((rule, property)) }
+                let names = property.longhands.isEmpty ? [property.name] : [property.name] + property.longhands
+                    .map(\.name)
+                for name in names {
+                    map[name, default: []].append((rule, property))
+                }
             }
         }
         return map
@@ -330,7 +414,9 @@ struct DeveloperComputedPane: View {
         return session.styles
             .filter { showAll || set[$0.name] != nil }
             .filter { property in
-                if let exact, exact == filter { return property.name == exact }
+                if let exact, exact == filter {
+                    return property.name == exact
+                }
                 return DeveloperStyleFilter.matches(property.name + " " + property.value, filter)
             }
             .sorted { a, b in
@@ -357,11 +443,21 @@ struct DeveloperComputedPane: View {
         .frame(minHeight: 18)
         .contentShape(Rectangle())
         .onHover { inside in
-            if inside { hovered = property.name } else if hovered == property.name { hovered = nil }
+            if inside {
+                hovered = property.name
+            } else if hovered == property.name {
+                hovered = nil
+            }
         }
         .onTapGesture {
-            guard !trace.isEmpty else { return }
-            if expanded { open.remove(property.name) } else { open.insert(property.name) }
+            guard !trace.isEmpty else {
+                return
+            }
+            if expanded {
+                open.remove(property.name)
+            } else {
+                open.insert(property.name)
+            }
         }
         if expanded {
             ForEach(Array(trace.enumerated()), id: \.offset) { _, item in
@@ -370,11 +466,13 @@ struct DeveloperComputedPane: View {
                     : declaration.longhands.first { $0.name == property.name }?.value ?? declaration.value
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     navigate(rule, declaration)
-                    Text(value).strikethrough(declaration.overridden).foregroundStyle(declaration.overridden ? .secondary : Palette.ink)
+                    Text(value).strikethrough(declaration.overridden)
+                        .foregroundStyle(declaration.overridden ? .secondary : Palette.ink)
                     Text(rule.selector).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 0)
                     // In the authored file when a CSS source map has the rule, as in Chrome.
-                    let location = session.authoredLocation(of: rule).map { ConsoleFormat.location($0.url, line: $0.line) }
+                    let location = session.authoredLocation(of: rule)
+                        .map { ConsoleFormat.location($0.url, line: $0.line) }
                         ?? rule.location(document: session.address)
                     if rule.sourceURL != nil, !location.isEmpty, rule.origin != "user-agent" {
                         Button(location) { session.openRule(rule) }.buttonStyle(.plain)
@@ -403,7 +501,9 @@ struct DeveloperComputedPane: View {
                     HStack(spacing: 6) {
                         Text("Font origin:").foregroundStyle(.secondary)
                         Text(font.origin + " (\(font.glyphs) \(font.glyphs == 1 ? "glyph" : "glyphs"))")
-                        if font.synthesized { Text("synthesized").foregroundStyle(.secondary) }
+                        if font.synthesized {
+                            Text("synthesized").foregroundStyle(.secondary)
+                        }
                     }
                     .padding(.bottom, 3)
                 }
@@ -442,7 +542,9 @@ struct DeveloperBoxModel: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func positioned(_ position: String) -> Bool { position != "static" && !position.isEmpty }
+    private func positioned(_ position: String) -> Bool {
+        position != "static" && !position.isEmpty
+    }
 
     private var margin: some View {
         layer("margin", prefix: "margin", color: .orange) {
@@ -464,12 +566,21 @@ struct DeveloperBoxModel: View {
     }
 
     /// One box: its name in the corner, a value on each side.
-    private func layer<Content: View>(_ name: String, prefix: String?, suffix: String = "", color: Color,
-                                      dashed: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
+    private func layer<Content: View>(
+        _ name: String,
+        prefix: String?,
+        suffix: String = "",
+        color: Color,
+        dashed: Bool = false,
+        @ViewBuilder _ content: () -> Content
+    ) -> some View {
         let property = { (side: String) in prefix.map { "\($0)-\(side)\(suffix)" } ?? side }
         return VStack(spacing: 1) {
             ZStack {
-                HStack { Text(name).foregroundStyle(.secondary); Spacer() }
+                HStack {
+                    Text(name).foregroundStyle(.secondary)
+                    Spacer()
+                }
                 cell(property("top"))
             }
             HStack(spacing: 4) {
@@ -482,8 +593,10 @@ struct DeveloperBoxModel: View {
         .padding(4)
         .background(color.opacity(0.14))
         .overlay {
-            Rectangle().strokeBorder(dashed ? Palette.ink.opacity(0.35) : color.opacity(0.5),
-                                     style: StrokeStyle(lineWidth: 1, dash: dashed ? [3, 2] : []))
+            Rectangle().strokeBorder(
+                dashed ? Palette.ink.opacity(0.35) : color.opacity(0.5),
+                style: StrokeStyle(lineWidth: 1, dash: dashed ? [3, 2] : [])
+            )
         }
         .onHover { hover(name, $0) }
     }
@@ -491,7 +604,9 @@ struct DeveloperBoxModel: View {
     /// The innermost layer under the pointer highlighted on the page.
     private func hover(_ layer: String, _ inside: Bool) {
         hovered.removeAll { $0 == layer }
-        if inside { hovered.append(layer) }
+        if inside {
+            hovered.append(layer)
+        }
         guard let top = hovered.last else {
             session.highlightBox(nil)
             return
@@ -506,11 +621,25 @@ struct DeveloperBoxModel: View {
     @ViewBuilder
     private func cell(_ property: String) -> some View {
         if editing == property {
-            DeveloperStyleField(text: $draft, alignment: .center,
-                                onKey: { key, text, selection in handle(key, property: property, text: text, selection: selection) },
-                                onEnd: { if editing == property { commit(property) } })
-                .frame(width: 46)
-                .background(DeveloperToolsStyle.surface)
+            DeveloperStyleField(
+                text: $draft,
+                alignment: .center,
+                onKey: { key, text, selection in
+                    handle(
+                        key,
+                        property: property,
+                        text: text,
+                        selection: selection
+                    )
+                },
+                onEnd: {
+                    if editing == property {
+                        commit(property)
+                    }
+                }
+            )
+            .frame(width: 46)
+            .background(DeveloperToolsStyle.surface)
         } else {
             Text(display(property))
                 .onTapGesture(count: 2) { start(property) }
@@ -525,10 +654,16 @@ struct DeveloperBoxModel: View {
     }
 
     /// What a side's editor opens with: its value, 0 for "-".
-    private func firstDraft(_ property: String) -> String { display(property) == "-" ? "0" : display(property) }
+    private func firstDraft(_ property: String) -> String {
+        display(property) == "-" ? "0" : display(property)
+    }
 
-    private func handle(_ key: DeveloperStyleField.Key, property: String, text: String,
-                        selection: NSRange) -> DeveloperStyleField.Reply {
+    private func handle(
+        _ key: DeveloperStyleField.Key,
+        property: String,
+        text: String,
+        selection: NSRange
+    ) -> DeveloperStyleField.Reply {
         switch key {
         case .up(let flags), .down(let flags), .pageUp(let flags), .pageDown(let flags):
             let up = key.isUp, page = key.isPage
@@ -537,24 +672,33 @@ struct DeveloperBoxModel: View {
             let base = text.trimmingCharacters(in: .whitespaces) == "-" ? "0" : text
             let amount = DeveloperStyleEditing.stepAmount(flags, page: page) * (up ? 1 : -1)
             guard let step = DeveloperStyleEditing.step(base, caret: base == text ? caret : nil, by: amount)
-            else { return .handled }
+            else {
+                return .handled
+            }
             draft = step.text
             written = true
             session.previewInlineValue(property, Self.typed(step.text))
             return .replace(step.text, step.range)
         case .tab, .backtab:
             let order = DeveloperStyleEditing.boxOrder(positioned: positioned(value("position")))
-            let next = order.firstIndex(of: property).map { order[($0 + (key == .tab ? 1 : -1) + order.count) % order.count] }
+            let next = order.firstIndex(of: property)
+                .map { order[($0 + (key == .tab ? 1 : -1) + order.count) % order.count] }
             let nextDraft = next.map(firstDraft)
             commit(property)
-            if let next, let nextDraft { draft = nextDraft; written = false; editing = next }
+            if let next, let nextDraft {
+                draft = nextDraft
+                written = false
+                editing = next
+            }
             return .handled
         case .enter:
             commit(property)
             return .handled
         case .escape:
             editing = nil
-            if written { session.restoreInlineStyle() }
+            if written {
+                session.restoreInlineStyle()
+            }
             written = false
             return .handled
         case .right:
@@ -569,9 +713,15 @@ struct DeveloperBoxModel: View {
     /// As DevTools shows a side: pixels without the unit, "-" for zero.
     private func display(_ property: String) -> String {
         let raw = value(property)
-        if raw.isEmpty { return "-" }
-        guard raw.hasSuffix("px"), let number = Double(raw.dropLast(2)) else { return raw }
-        if number == 0 { return "-" }
+        if raw.isEmpty {
+            return "-"
+        }
+        guard raw.hasSuffix("px"), let number = Double(raw.dropLast(2)) else {
+            return raw
+        }
+        if number == 0 {
+            return "-"
+        }
         return number == number.rounded() ? String(Int(number)) : String(format: "%.2f", number)
             .replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
     }
@@ -579,18 +729,26 @@ struct DeveloperBoxModel: View {
     /// What a typed side means: a bare number is pixels, "-" is zero.
     private static func typed(_ draft: String) -> String {
         var typed = draft.trimmingCharacters(in: .whitespaces)
-        if typed == "-" { typed = "0" }
-        if Double(typed) != nil { typed += "px" }
+        if typed == "-" {
+            typed = "0"
+        }
+        if Double(typed) != nil {
+            typed += "px"
+        }
         return typed
     }
 
     private func commit(_ property: String) {
-        guard editing == property else { return }
+        guard editing == property else {
+            return
+        }
         editing = nil
         let typed = Self.typed(draft)
         let stepped = written
         written = false
-        guard stepped || typed != value(property) else { return }
+        guard stepped || typed != value(property) else {
+            return
+        }
         session.setInlineValue(property, typed)
     }
 }
@@ -603,10 +761,19 @@ struct DeveloperLayoutPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            section("Grid / grid lanes", overlays: "Grid / grid lanes overlays",
-                    empty: "No grid or grid lanes layouts found on this page", kind: "grid")
+            section(
+                "Grid / grid lanes",
+                overlays: "Grid / grid lanes overlays",
+                empty: "No grid or grid lanes layouts found on this page",
+                kind: "grid"
+            )
             Divider()
-            section("Flexbox", overlays: "Flexbox overlays", empty: "No flexbox layouts found on this page", kind: "flex")
+            section(
+                "Flexbox",
+                overlays: "Flexbox overlays",
+                empty: "No flexbox layouts found on this page",
+                kind: "flex"
+            )
         }
         .padding(8)
         .task { session.loadLayout() }
@@ -635,14 +802,19 @@ struct DeveloperLayoutPane: View {
         let list = elements.containers.filter { $0.kind == kind }
         return VStack(alignment: .leading, spacing: 5) {
             Text(title).fontWeight(.semibold)
-            if kind == "grid" { gridSettings }
+            if kind == "grid" {
+                gridSettings
+            }
             Text(overlays).foregroundStyle(.secondary)
             if list.isEmpty {
                 Text(empty).foregroundStyle(.secondary).padding(.leading, 6)
             }
             ForEach(list) { container in
                 HStack(spacing: 6) {
-                    Toggle(isOn: Binding(get: { container.showing }, set: { session.setOverlay(container.id, on: $0) })) {
+                    Toggle(isOn: Binding(
+                        get: { container.showing },
+                        set: { session.setOverlay(container.id, on: $0) }
+                    )) {
                         Text(container.label).foregroundStyle(DeveloperToolsStyle.tint).lineLimit(1)
                     }
                     .toggleStyle(.developerCheckbox)
@@ -651,8 +823,8 @@ struct DeveloperLayoutPane: View {
                         get: { DeveloperColor.parse(container.color ?? "") ?? .purple },
                         set: { session.setOverlay(container.id, on: true, color: DeveloperColor.hex($0)) }
                     ), supportsOpacity: false)
-                    .labelsHidden()
-                    .help("Choose the overlay color for this element")
+                        .labelsHidden()
+                        .help("Choose the overlay color for this element")
                     DeveloperPanelIcon(symbol: "scope", title: "Show element in the Elements panel") {
                         session.selectNode(container.id)
                     }
@@ -666,53 +838,102 @@ struct DeveloperLayoutPane: View {
 /// CSS colours read and written the way the Styles pane needs them.
 enum DeveloperColor {
     static let names: [String: (Double, Double, Double)] = [
-        "black": (0, 0, 0), "white": (255, 255, 255), "red": (255, 0, 0), "green": (0, 128, 0),
-        "blue": (0, 0, 255), "yellow": (255, 255, 0), "orange": (255, 165, 0), "purple": (128, 0, 128),
-        "gray": (128, 128, 128), "grey": (128, 128, 128), "silver": (192, 192, 192), "maroon": (128, 0, 0),
-        "navy": (0, 0, 128), "teal": (0, 128, 128), "olive": (128, 128, 0), "lime": (0, 255, 0),
-        "aqua": (0, 255, 255), "cyan": (0, 255, 255), "fuchsia": (255, 0, 255), "magenta": (255, 0, 255),
-        "pink": (255, 192, 203), "brown": (165, 42, 42), "gold": (255, 215, 0), "indigo": (75, 0, 130),
-        "rebeccapurple": (102, 51, 153), "tomato": (255, 99, 71), "coral": (255, 127, 80),
+        "black": (0, 0, 0),
+        "white": (255, 255, 255),
+        "red": (255, 0, 0),
+        "green": (0, 128, 0),
+        "blue": (0, 0, 255),
+        "yellow": (255, 255, 0),
+        "orange": (255, 165, 0),
+        "purple": (128, 0, 128),
+        "gray": (128, 128, 128),
+        "grey": (128, 128, 128),
+        "silver": (192, 192, 192),
+        "maroon": (128, 0, 0),
+        "navy": (0, 0, 128),
+        "teal": (0, 128, 128),
+        "olive": (128, 128, 0),
+        "lime": (0, 255, 0),
+        "aqua": (0, 255, 255),
+        "cyan": (0, 255, 255),
+        "fuchsia": (255, 0, 255),
+        "magenta": (255, 0, 255),
+        "pink": (255, 192, 203),
+        "brown": (165, 42, 42),
+        "gold": (255, 215, 0),
+        "indigo": (75, 0, 130),
+        "rebeccapurple": (102, 51, 153),
+        "tomato": (255, 99, 71),
+        "coral": (255, 127, 80),
     ]
 
     static func nsColor(_ value: String) -> NSColor? {
         let text = value.trimmingCharacters(in: .whitespaces).lowercased()
-        if text == "transparent" { return NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0) }
-        if let rgb = names[text] { return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1) }
+        if text == "transparent" {
+            return NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0)
+        }
+        if let rgb = names[text] {
+            return NSColor(srgbRed: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1)
+        }
         if text.hasPrefix("#") {
             let hex = Array(text.dropFirst())
-            guard [3, 4, 6, 8].contains(hex.count), hex.allSatisfy(\.isHexDigit) else { return nil }
+            guard [3, 4, 6, 8].contains(hex.count), hex.allSatisfy(\.isHexDigit) else {
+                return nil
+            }
             let digits = hex.count <= 4 ? hex.flatMap { [$0, $0] } : hex
-            let parts = stride(from: 0, to: digits.count, by: 2).map { Double(Int(String(digits[$0...$0 + 1]), radix: 16) ?? 0) / 255 }
+            let parts = stride(from: 0, to: digits.count, by: 2).map {
+                Double(Int(
+                    String(digits[$0...$0 + 1]),
+                    radix: 16
+                ) ?? 0) / 255
+            }
             return NSColor(srgbRed: parts[0], green: parts[1], blue: parts[2], alpha: parts.count > 3 ? parts[3] : 1)
         }
-        guard let open = text.firstIndex(of: "("), text.hasSuffix(")") else { return nil }
+        guard let open = text.firstIndex(of: "("), text.hasSuffix(")") else {
+            return nil
+        }
         let function = text[..<open]
         let numbers = text[text.index(after: open)..<text.index(before: text.endIndex)]
             .split(whereSeparator: { ", /".contains($0) }).map(String.init)
         func number(_ part: String, scale: Double) -> Double? {
-            if part.hasSuffix("%") { return Double(part.dropLast()).map { $0 / 100 } }
+            if part.hasSuffix("%") {
+                return Double(part.dropLast()).map { $0 / 100 }
+            }
             return Double(part).map { $0 / scale }
         }
-        guard numbers.count >= 3 else { return nil }
+        guard numbers.count >= 3 else {
+            return nil
+        }
         let alpha = numbers.count > 3 ? number(numbers[3], scale: 1) ?? 1 : 1
         if function == "rgb" || function == "rgba" {
-            guard let r = number(numbers[0], scale: 255), let g = number(numbers[1], scale: 255),
-                  let b = number(numbers[2], scale: 255) else { return nil }
+            guard let r = number(numbers[0], scale: 255),
+                  let g = number(numbers[1], scale: 255),
+                  let b = number(numbers[2], scale: 255) else {
+                return nil
+            }
             return NSColor(srgbRed: r, green: g, blue: b, alpha: alpha)
         }
         if function == "hsl" || function == "hsla" {
             guard let h = Double(numbers[0].replacingOccurrences(of: "deg", with: "")),
-                  let s = number(numbers[1], scale: 100), let l = number(numbers[2], scale: 100) else { return nil }
+                  let s = number(numbers[1], scale: 100),
+                  let l = number(numbers[2], scale: 100) else {
+                return nil
+            }
             let v = l + s * min(l, 1 - l)
             let saturation = v == 0 ? 0 : 2 * (1 - l / v)
-            return NSColor(hue: (h.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 360,
-                           saturation: saturation, brightness: v, alpha: alpha)
+            return NSColor(
+                hue: (h.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 360,
+                saturation: saturation,
+                brightness: v,
+                alpha: alpha
+            )
         }
         return nil
     }
 
-    static func parse(_ value: String) -> Color? { nsColor(value).map(Color.init(nsColor:)) }
+    static func parse(_ value: String) -> Color? {
+        nsColor(value).map(Color.init(nsColor:))
+    }
 
     static func hex(_ color: Color) -> String {
         css(NSColor(color), like: "#")
@@ -729,20 +950,27 @@ enum DeveloperColor {
             let base = String(format: "#%02x%02x%02x", r, g, b)
             return a >= 0.999 ? base : base + String(format: "%02x", Int((a * 255).rounded()))
         }
-        if a >= 0.999 { return "rgb(\(r), \(g), \(b))" }
+        if a >= 0.999 {
+            return "rgb(\(r), \(g), \(b))"
+        }
         return "rgba(\(r), \(g), \(b), \(String(format: "%.2f", a).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)))"
     }
 
     /// Colours inside a value: whole hex, functional or named tokens.
     /// Made once: swatches look for colours each time a value is drawn.
     private static let tokenExpression = try? NSRegularExpression(
-        pattern: #"#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\b[a-zA-Z]+\b"#)
+        pattern: #"#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\b[a-zA-Z]+\b"#
+    )
 
     static func tokens(in value: String) -> [String] {
-        guard let expression = tokenExpression else { return [] }
+        guard let expression = tokenExpression else {
+            return []
+        }
         let range = NSRange(value.startIndex..., in: value)
         return expression.matches(in: value, range: range).compactMap { match in
-            guard let range = Range(match.range, in: value) else { return nil }
+            guard let range = Range(match.range, in: value) else {
+                return nil
+            }
             let token = String(value[range])
             return nsColor(token) == nil ? nil : token
         }
@@ -764,8 +992,12 @@ struct DeveloperColorSwatch: View {
             HStack(spacing: 4) {
                 swatch(token, color: color)
                 if let contrast, let rgb = color.usingColorSpace(.sRGB) {
-                    let foreground = DeveloperCSSColor(red: rgb.redComponent * 255, green: rgb.greenComponent * 255,
-                                                       blue: rgb.blueComponent * 255, alpha: rgb.alphaComponent)
+                    let foreground = DeveloperCSSColor(
+                        red: rgb.redComponent * 255,
+                        green: rgb.greenComponent * 255,
+                        blue: rgb.blueComponent * 255,
+                        alpha: rgb.alphaComponent
+                    )
                     // As in Chrome's color picker: the ratio opens the AA
                     // and AAA lines, each failing one with a fix.
                     Button { contrastShown = true } label: { contrastBadge(foreground, contrast) }
@@ -780,9 +1012,14 @@ struct DeveloperColorSwatch: View {
 
     /// A suggested colour written over `token`, in its notation.
     private func applyFix(_ token: String) -> ((DeveloperCSSColor) -> Void)? {
-        guard let onChange else { return nil }
+        guard let onChange else {
+            return nil
+        }
         return { fix in
-            onChange(value.replacingOccurrences(of: token, with: DeveloperColor.css(DeveloperContrastFix.nsColor(fix), like: token)))
+            onChange(value.replacingOccurrences(
+                of: token,
+                with: DeveloperColor.css(DeveloperContrastFix.nsColor(fix), like: token)
+            ))
             contrastShown = false
         }
     }
@@ -823,9 +1060,14 @@ struct DeveloperColorSwatch: View {
 
     private func swatch(_ token: String, color: NSColor) -> some View {
         Button {
-            guard let onChange else { return }
+            guard let onChange else {
+                return
+            }
             if NSEvent.modifierFlags.contains(.shift) {
-                onChange(value.replacingOccurrences(of: token, with: DeveloperColorFormats.next(after: token, color: color)))
+                onChange(value.replacingOccurrences(
+                    of: token,
+                    with: DeveloperColorFormats.next(after: token, color: color)
+                ))
                 return
             }
             DeveloperColorPicking.shared.open(color) { picked in
@@ -891,7 +1133,9 @@ final class DeveloperColorPicking: NSObject {
 
     /// The same colour to the 8-bit sRGB channels CSS writes.
     static func same(_ a: NSColor, _ b: NSColor) -> Bool {
-        guard let a = a.usingColorSpace(.sRGB), let b = b.usingColorSpace(.sRGB) else { return false }
+        guard let a = a.usingColorSpace(.sRGB), let b = b.usingColorSpace(.sRGB) else {
+            return false
+        }
         func bytes(_ c: NSColor) -> [Int] {
             [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map { Int(($0 * 255).rounded()) }
         }
@@ -903,8 +1147,12 @@ final class DeveloperColorPicking: NSObject {
         // Dragging in the panel sends many changes; write the last of each burst.
         pending?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            if let opened, Self.same(opened, color) { return }
+            guard let self else {
+                return
+            }
+            if let opened, Self.same(opened, color) {
+                return
+            }
             opened = nil
             handler?(color)
         }
@@ -915,27 +1163,124 @@ final class DeveloperColorPicking: NSObject {
 
 /// Chromium's PropertyNameCategories, for Computed › Group.
 enum DeveloperComputedCategory {
-    static let order = ["Layout", "Text", "Appearance", "Animation", "CSS Variables", "Grid", "Flex", "Table",
-                        "Generated Content", "Other"]
+    static let order = [
+        "Layout",
+        "Text",
+        "Appearance",
+        "Animation",
+        "CSS Variables",
+        "Grid",
+        "Flex",
+        "Table",
+        "Generated Content",
+        "Other",
+    ]
     private static let lists: [(String, [String])] = [
-        ("Layout", ["display", "margin", "padding", "height", "width", "position", "top", "right", "bottom", "left",
-                    "z-index", "float", "clear", "overflow", "resize", "clip", "visibility", "box-sizing",
-                    "align-content", "align-items", "align-self", "flex", "flex-basis", "flex-direction", "flex-flow",
-                    "flex-grow", "flex-shrink", "flex-wrap", "justify-content", "order", "inline-size", "block-size",
-                    "min-inline-size", "min-block-size", "max-inline-size", "max-block-size", "min-width",
-                    "max-width", "min-height", "max-height"]),
-        ("Text", ["font", "font-family", "font-size", "font-size-adjust", "font-stretch", "font-style",
-                  "font-variant", "font-weight", "font-smoothing", "direction", "tab-size", "text-align",
-                  "text-align-last", "text-decoration", "text-decoration-color", "text-decoration-line",
-                  "text-decoration-style", "text-indent", "text-justify", "text-overflow", "text-shadow",
-                  "text-transform", "text-size-adjust", "line-height", "vertical-align", "letter-spacing",
-                  "word-spacing", "white-space", "word-break", "word-wrap"]),
-        ("Appearance", ["color", "outline", "outline-color", "outline-offset", "outline-style", "Outline-width",
-                        "border", "border-image", "background", "cursor", "box-shadow", "≈", "tap-highlight-color"]),
-        ("Animation", ["animation", "animation-delay", "animation-direction", "animation-duration",
-                       "animation-fill-mode", "animation-iteration-count", "animation-name", "animation-play-state",
-                       "animation-timing-function", "transition", "transition-delay", "transition-duration",
-                       "transition-property", "transition-timing-function"]),
+        ("Layout", [
+            "display",
+            "margin",
+            "padding",
+            "height",
+            "width",
+            "position",
+            "top",
+            "right",
+            "bottom",
+            "left",
+            "z-index",
+            "float",
+            "clear",
+            "overflow",
+            "resize",
+            "clip",
+            "visibility",
+            "box-sizing",
+            "align-content",
+            "align-items",
+            "align-self",
+            "flex",
+            "flex-basis",
+            "flex-direction",
+            "flex-flow",
+            "flex-grow",
+            "flex-shrink",
+            "flex-wrap",
+            "justify-content",
+            "order",
+            "inline-size",
+            "block-size",
+            "min-inline-size",
+            "min-block-size",
+            "max-inline-size",
+            "max-block-size",
+            "min-width",
+            "max-width",
+            "min-height",
+            "max-height",
+        ]),
+        ("Text", [
+            "font",
+            "font-family",
+            "font-size",
+            "font-size-adjust",
+            "font-stretch",
+            "font-style",
+            "font-variant",
+            "font-weight",
+            "font-smoothing",
+            "direction",
+            "tab-size",
+            "text-align",
+            "text-align-last",
+            "text-decoration",
+            "text-decoration-color",
+            "text-decoration-line",
+            "text-decoration-style",
+            "text-indent",
+            "text-justify",
+            "text-overflow",
+            "text-shadow",
+            "text-transform",
+            "text-size-adjust",
+            "line-height",
+            "vertical-align",
+            "letter-spacing",
+            "word-spacing",
+            "white-space",
+            "word-break",
+            "word-wrap",
+        ]),
+        ("Appearance", [
+            "color",
+            "outline",
+            "outline-color",
+            "outline-offset",
+            "outline-style",
+            "Outline-width",
+            "border",
+            "border-image",
+            "background",
+            "cursor",
+            "box-shadow",
+            "≈",
+            "tap-highlight-color",
+        ]),
+        ("Animation", [
+            "animation",
+            "animation-delay",
+            "animation-direction",
+            "animation-duration",
+            "animation-fill-mode",
+            "animation-iteration-count",
+            "animation-name",
+            "animation-play-state",
+            "animation-timing-function",
+            "transition",
+            "transition-delay",
+            "transition-duration",
+            "transition-property",
+            "transition-timing-function",
+        ]),
         ("Grid", ["grid", "grid-column", "grid-row", "order", "place-items", "place-content", "place-self"]),
         ("Flex", ["flex", "order", "place-items", "place-content", "place-self"]),
         ("Table", ["border-collapse", "border-spacing", "caption-side", "empty-cells", "table-layout"]),
@@ -943,12 +1288,18 @@ enum DeveloperComputedCategory {
     ]
     private static let byName: [String: [String]] = {
         var map: [String: [String]] = [:]
-        for (category, names) in lists { for name in names { map[name, default: []].append(category) } }
+        for (category, names) in lists {
+            for name in names {
+                map[name, default: []].append(category)
+            }
+        }
         return map
     }()
 
     private static func match(_ name: String) -> [String] {
-        if let found = byName[name] { return found }
+        if let found = byName[name] {
+            return found
+        }
         return name.hasPrefix("--") ? ["CSS Variables"] : []
     }
 
@@ -957,12 +1308,16 @@ enum DeveloperComputedCategory {
     static func categories(of name: String) -> [String] {
         let canonical = name.replacingOccurrences(of: #"^-(webkit|moz|ms|o)-"#, with: "", options: .regularExpression)
         let direct = match(canonical)
-        if !direct.isEmpty { return direct }
+        if !direct.isEmpty {
+            return direct
+        }
         var parts = canonical.split(separator: "-").map(String.init)
         while parts.count > 1 {
             parts.removeLast()
             let found = match(parts.joined(separator: "-"))
-            if !found.isEmpty { return found }
+            if !found.isEmpty {
+                return found
+            }
         }
         return ["Other"]
     }

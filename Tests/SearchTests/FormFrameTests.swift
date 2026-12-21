@@ -63,19 +63,23 @@ final class FormFrameTests: XCTestCase {
         controller.add(Quiet(), contentWorld: Web.world, name: FormRelay.name)
         controller.add(told, contentWorld: Web.world, name: "fr1655")
         controller.addUserScript(WKUserScript(source: """
-            (function () {
-              var own = Object.getOwnPropertyDescriptor(window, 'frameElement')
-                || Object.getOwnPropertyDescriptor(Window.prototype, 'frameElement');
-              window.__reached = 0;
-              Object.defineProperty(window, 'frameElement', { configurable: true,
-                get: function () { window.__reached++; return own.get.call(window); } });
-            })();
-            """, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Web.world))
-        controller.addUserScript(WKUserScript(source: FormRelay.script, injectionTime: .atDocumentEnd,
-                                              forMainFrameOnly: false, in: Web.world))
+        (function () {
+          var own = Object.getOwnPropertyDescriptor(window, 'frameElement')
+            || Object.getOwnPropertyDescriptor(Window.prototype, 'frameElement');
+          window.__reached = 0;
+          Object.defineProperty(window, 'frameElement', { configurable: true,
+            get: function () { window.__reached++; return own.get.call(window); } });
+        })();
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Web.world))
+        controller.addUserScript(WKUserScript(
+            source: FormRelay.script,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false,
+            in: Web.world
+        ))
         controller.addUserScript(WKUserScript(source: """
-            webkit.messageHandlers.fr1655.postMessage({ at: location.href, forms: !!window.__officeForms, reached: window.__reached });
-            """, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: Web.world))
+        webkit.messageHandlers.fr1655.postMessage({ at: location.href, forms: !!window.__officeForms, reached: window.__reached });
+        """, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: Web.world))
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: configuration)
         holding += [served, told, web]
         web.load(URLRequest(url: URL(string: "fr1655://site-a/")!))
@@ -84,14 +88,20 @@ final class FormFrameTests: XCTestCase {
 
     private final class Served: NSObject, WKURLSchemeHandler {
         let pages: [String: String]
-        init(pages: [String: String]) { self.pages = pages }
+        init(pages: [String: String]) {
+            self.pages = pages
+        }
 
         func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
             let url = task.request.url!
             let path = url.path.isEmpty ? "/" : url.path
             let body = Data((pages[path] ?? "").utf8)
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-                                            headerFields: ["Content-Type": "text/html; charset=utf-8"])!)
+            task.didReceive(HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "text/html; charset=utf-8"]
+            )!)
             task.didReceive(body)
             task.didFinish()
         }
@@ -108,20 +118,31 @@ final class FormFrameTests: XCTestCase {
         private var heard: [String: Bool] = [:]
         private var reached: [String: Int] = [:]
         private var continuation: CheckedContinuation<([String: Bool], [String: Int]), Error>?
-        init(expect: Int) { self.expect = expect }
+        init(expect: Int) {
+            self.expect = expect
+        }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let body = message.body as? [String: Any], let at = body["at"] as? String else { return }
+            guard let body = message.body as? [String: Any], let at = body["at"] as? String else {
+                return
+            }
             heard[at] = body["forms"] as? Bool ?? false
             reached[at] = body["reached"] as? Int ?? -1
-            if heard.count >= expect { continuation?.resume(returning: (heard, reached)); continuation = nil }
+            if heard.count >= expect {
+                continuation?.resume(returning: (heard, reached))
+                continuation = nil
+            }
         }
 
         func wait() async throws -> ([String: Bool], [String: Int]) {
-            if heard.count >= expect { return (heard, reached) }
+            if heard.count >= expect {
+                return (heard, reached)
+            }
             let timeout = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
-                guard let self, let waiting = self.continuation else { return }
+                guard let self, let waiting = self.continuation else {
+                    return
+                }
                 self.continuation = nil
                 waiting.resume(returning: (self.heard, self.reached))
             }

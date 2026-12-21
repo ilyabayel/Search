@@ -32,7 +32,11 @@ final class ScrollRelayTests: XCTestCase {
 
         let height = try XCTUnwrap(tab.screens)
         _ = try await tab.web.callAsyncJavaScript(
-            "document.body.style.height = '8000px';", arguments: [:], in: nil, contentWorld: Web.world)
+            "document.body.style.height = '8000px';",
+            arguments: [:],
+            in: nil,
+            contentWorld: Web.world
+        )
         try await waitFor("the new page height while progress is off") { (tab.screens ?? 0) > height }
 
         try await scroll(tab, to: 500)
@@ -53,13 +57,18 @@ final class ScrollRelayTests: XCTestCase {
     private func scroll(_ tab: Tab, to y: Int) async throws {
         _ = try await tab.web.callAsyncJavaScript(
             "window.scrollTo(0, y); window.dispatchEvent(new Event('scroll'));",
-            arguments: ["y": y], in: nil, contentWorld: Web.world)
+            arguments: ["y": y],
+            in: nil,
+            contentWorld: Web.world
+        )
         try await Task.sleep(for: .milliseconds(250))
     }
 
     private func waitFor(_ report: String, _ condition: () -> Bool) async throws {
         for _ in 0..<100 {
-            if condition() { return }
+            if condition() {
+                return
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
         XCTFail("The page did not report \(report)")

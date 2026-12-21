@@ -1,6 +1,6 @@
+import AppKit
 import Foundation
 import XCTest
-import AppKit
 @testable import Search
 
 /// Open tabs and tab groups read from a Chromium session file. The vectors
@@ -71,7 +71,9 @@ final class SessionImportTests: XCTestCase {
 
     private func raw(_ ints: Int32...) -> Data {
         var out = Data()
-        for v in ints { wi32(v, into: &out) }
+        for v in ints {
+            wi32(v, into: &out)
+        }
         return out
     }
 
@@ -113,7 +115,9 @@ final class SessionImportTests: XCTestCase {
     private func session(_ frames: Data...) -> Data {
         var out = Data("SNSS".utf8)
         wi32(3, into: &out)
-        for f in frames { out.append(f) }
+        for f in frames {
+            out.append(f)
+        }
         return out
     }
 
@@ -152,8 +156,10 @@ final class SessionImportTests: XCTestCase {
         let read = SessionImport.read(data)
         XCTAssertEqual(read.windows.count, 1)
         let tabs = read.windows[0]
-        XCTAssertEqual(tabs.map(\.url.absoluteString),
-                       ["https://a.example/", "https://b.example/", "https://c.example/"])
+        XCTAssertEqual(
+            tabs.map(\.url.absoluteString),
+            ["https://a.example/", "https://b.example/", "https://c.example/"]
+        )
         XCTAssertEqual(tabs[0].title, "A")
         XCTAssertFalse(tabs[0].pinned)
         XCTAssertTrue(tabs[2].pinned)
@@ -251,8 +257,10 @@ final class SessionImportTests: XCTestCase {
         let started = Date()
         let read = SessionImport.read(data)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1)
-        XCTAssertEqual(read.windows.joined().map(\.url.absoluteString),
-                       ["https://three.example/", "https://kept.example/"])
+        XCTAssertEqual(
+            read.windows.joined().map(\.url.absoluteString),
+            ["https://three.example/", "https://kept.example/"]
+        )
     }
 
     func testPruneOverTheShowingEntryShowsTheOneBefore() {
@@ -300,20 +308,25 @@ final class SessionImportTests: XCTestCase {
 
         // Noise after a good header, the same noise every run: never a trap.
         var generator = SplitMix(seed: 841)
-        for _ in 0 ..< 200 {
+        for _ in 0..<200 {
             var noise = session()
-            noise.append(contentsOf: (0 ..< Int(generator.next() % 4096)).map { _ in UInt8(truncatingIfNeeded: generator.next()) })
+            noise
+                .append(contentsOf: (0..<Int(generator.next() % 4096)).map { _ in
+                    UInt8(truncatingIfNeeded: generator.next())
+                })
             _ = SessionImport.read(noise)
         }
     }
 
     func testAtMostTheLimitComeOver() {
         var frames = Data()
-        for tab in Int32(1) ... 400 {
+        for tab in Int32(1)...400 {
             frames.append(frame(id: 0, body: raw(7, tab)))
             frames.append(frame(id: 2, body: raw(tab, tab)))
             frames.append(navigation(tab: tab, index: 0, url: "https://\(tab).example/", title: "\(tab)"))
-            if tab > 290 { frames.append(grouping(tab: tab, high: UInt64(tab), low: 1)) }
+            if tab > 290 {
+                frames.append(grouping(tab: tab, high: UInt64(tab), low: 1))
+            }
         }
         let read = SessionImport.read(session(frames))
         XCTAssertEqual(read.tabs, 400)
@@ -381,23 +394,43 @@ final class SessionImportTests: XCTestCase {
     private func sessionFile(_ name: String, in profile: URL, _ data: Data, date: Date? = nil) throws {
         let file = profile.appendingPathComponent(name)
         try data.write(to: file)
-        if let date { try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path) }
+        if let date {
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        }
     }
 
     func testNewestSessionWins() throws {
         let root = try fixtureRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let profile = root.appendingPathComponent("Default")
-        let one = session(frame(id: 0, body: raw(7, 101)),
-                          navigation(tab: 101, index: 0, url: "https://old.example/", title: "Old"))
-        let two = session(frame(id: 0, body: raw(7, 102)),
-                          navigation(tab: 102, index: 0, url: "https://new.example/", title: "New"))
-        try sessionFile("Sessions/Session_100", in: profile, two,
-                        date: Date(timeIntervalSince1970: 1_700_000_000))
-        try sessionFile("Sessions/Session_200", in: profile, one,
-                        date: Date(timeIntervalSince1970: 1_700_000_100))
-        let source = Chromium.Source(name: "Fixture", folder: "", service: "", account: "", app: "",
-                                     rootOverride: root)
+        let one = session(
+            frame(id: 0, body: raw(7, 101)),
+            navigation(tab: 101, index: 0, url: "https://old.example/", title: "Old")
+        )
+        let two = session(
+            frame(id: 0, body: raw(7, 102)),
+            navigation(tab: 102, index: 0, url: "https://new.example/", title: "New")
+        )
+        try sessionFile(
+            "Sessions/Session_100",
+            in: profile,
+            two,
+            date: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        try sessionFile(
+            "Sessions/Session_200",
+            in: profile,
+            one,
+            date: Date(timeIntervalSince1970: 1_700_000_100)
+        )
+        let source = Chromium.Source(
+            name: "Fixture",
+            folder: "",
+            service: "",
+            account: "",
+            app: "",
+            rootOverride: root
+        )
         let read = Chromium.sessions(in: source, profile: "Default")
         // The newer file wins, whatever the names say.
         XCTAssertEqual(read.tabs, 1)
@@ -408,11 +441,22 @@ final class SessionImportTests: XCTestCase {
         let root = try fixtureRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let profile = root.appendingPathComponent("Default")
-        try sessionFile("Current Session", in: profile,
-                        session(frame(id: 0, body: raw(7, 101)),
-                                navigation(tab: 101, index: 0, url: "https://a.example/", title: "A")))
-        let source = Chromium.Source(name: "Fixture", folder: "", service: "", account: "", app: "",
-                                     rootOverride: root)
+        try sessionFile(
+            "Current Session",
+            in: profile,
+            session(
+                frame(id: 0, body: raw(7, 101)),
+                navigation(tab: 101, index: 0, url: "https://a.example/", title: "A")
+            )
+        )
+        let source = Chromium.Source(
+            name: "Fixture",
+            folder: "",
+            service: "",
+            account: "",
+            app: "",
+            rootOverride: root
+        )
         XCTAssertEqual(Chromium.sessions(in: source, profile: "Default").tabs, 1)
     }
 
@@ -423,18 +467,30 @@ final class SessionImportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: parent) }
         let root = parent.appendingPathComponent("browser")
         let outside = parent.appendingPathComponent("browser-other")
-        try FileManager.default.createDirectory(at: root.appendingPathComponent("Default/Sessions"),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Default/Sessions"),
+            withIntermediateDirectories: true
+        )
         try Data("{}".utf8).write(to: root.appendingPathComponent("Default/Bookmarks"))
         try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
         let target = outside.appendingPathComponent("Session_x")
-        try session(frame(id: 0, body: raw(7, 101)),
-                    navigation(tab: 101, index: 0, url: "https://a.example/", title: "A"))
-            .write(to: target)
+        try session(
+            frame(id: 0, body: raw(7, 101)),
+            navigation(tab: 101, index: 0, url: "https://a.example/", title: "A")
+        )
+        .write(to: target)
         try FileManager.default.createSymbolicLink(
-            at: root.appendingPathComponent("Default/Sessions/Session_x"), withDestinationURL: target)
-        let source = Chromium.Source(name: "Fixture", folder: "", service: "", account: "", app: "",
-                                     rootOverride: root)
+            at: root.appendingPathComponent("Default/Sessions/Session_x"),
+            withDestinationURL: target
+        )
+        let source = Chromium.Source(
+            name: "Fixture",
+            folder: "",
+            service: "",
+            account: "",
+            app: "",
+            rootOverride: root
+        )
         XCTAssertTrue(Chromium.sessions(in: source, profile: "Default").windows.isEmpty)
     }
 }
@@ -442,7 +498,9 @@ final class SessionImportTests: XCTestCase {
 /// A small seeded generator, so the noise test reads the same bytes each run.
 private struct SplitMix {
     var state: UInt64
-    init(seed: UInt64) { state = seed }
+    init(seed: UInt64) {
+        state = seed
+    }
     mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
         var z = state

@@ -5,8 +5,10 @@ import XCTest
 /// pure functions, no page and no translator.
 final class TranslateTests: XCTestCase {
     func testJoinedMarksEachPartButTheFirst() {
-        XCTAssertEqual(PageTranslator.joined(["Visit", "the museum", "today."], gaps: [false, true, true]),
-                       "Visit [1]the museum [2]today.")
+        XCTAssertEqual(
+            PageTranslator.joined(["Visit", "the museum", "today."], gaps: [false, true, true]),
+            "Visit [1]the museum [2]today."
+        )
         XCTAssertEqual(PageTranslator.joined(["un", "deux"], gaps: [false, false]), "un[1]deux")
         XCTAssertEqual(PageTranslator.joined(["seul"], gaps: [false]), "seul")
     }
@@ -18,7 +20,10 @@ final class TranslateTests: XCTestCase {
     }
 
     func testSplitBackIntoPieces() {
-        XCTAssertEqual(PageTranslator.split("Visitez [1]le musée [2]aujourd'hui.", count: 3), ["Visitez", "le musée", "aujourd'hui."])
+        XCTAssertEqual(
+            PageTranslator.split("Visitez [1]le musée [2]aujourd'hui.", count: 3),
+            ["Visitez", "le musée", "aujourd'hui."]
+        )
         XCTAssertEqual(PageTranslator.split("a[1][2]c", count: 3), ["a", "", "c"])
         XCTAssertEqual(PageTranslator.split("seul", count: 1), ["seul"])
     }
@@ -33,8 +38,13 @@ final class TranslateTests: XCTestCase {
     func testRoundTripThroughAStandIn() {
         let parts = ["Le", "Louvre", "est à", "Paris", "."]
         let gaps = [false, true, true, true, false]
-        guard let line = PageTranslator.joined(parts, gaps: gaps) else { return XCTFail("no line") }
-        XCTAssertEqual(PageTranslator.split("[fr→en] " + line, count: parts.count), ["[fr→en] Le", "Louvre", "est à", "Paris", "."])
+        guard let line = PageTranslator.joined(parts, gaps: gaps) else {
+            return XCTFail("no line")
+        }
+        XCTAssertEqual(
+            PageTranslator.split("[fr→en] " + line, count: parts.count),
+            ["[fr→en] Le", "Louvre", "est à", "Paris", "."]
+        )
     }
 
     func testBlocksKeepTheirOwnLanguageOnlyWhenClear() {
@@ -46,7 +56,11 @@ final class TranslateTests: XCTestCase {
 
     func testPageLanguageFallsBackToTheLangAttribute() {
         XCTAssertEqual(PageTranslator.detect("", hint: "fr-FR").map(PageTranslator.code), "fr")
-        XCTAssertEqual(PageTranslator.detect("Bonjour à tous, voici la page d'accueil du musée du Louvre à Paris.", hint: "en").map(PageTranslator.code), "fr")
+        XCTAssertEqual(
+            PageTranslator.detect("Bonjour à tous, voici la page d'accueil du musée du Louvre à Paris.", hint: "en")
+                .map(PageTranslator.code),
+            "fr"
+        )
         XCTAssertNil(PageTranslator.detect("", hint: nil))
     }
 
@@ -55,7 +69,10 @@ final class TranslateTests: XCTestCase {
         XCTAssertEqual(PageTranslator.code(Locale.Language(identifier: "zh-Hant")), "zh-Hant")
         XCTAssertEqual(PageTranslator.name("fr"), "French")
         XCTAssertTrue(PageTranslator.same(Locale.Language(identifier: "en-US"), Locale.Language(identifier: "en")))
-        XCTAssertFalse(PageTranslator.same(Locale.Language(identifier: "zh-Hans"), Locale.Language(identifier: "zh-Hant")))
+        XCTAssertFalse(PageTranslator.same(
+            Locale.Language(identifier: "zh-Hans"),
+            Locale.Language(identifier: "zh-Hant")
+        ))
     }
 }
 
@@ -69,17 +86,19 @@ final class TranslateRunTests: XCTestCase {
     }
 
     private static let french = """
-        <html><body><p>Bonjour à tous, voici la page d'accueil du musée du Louvre à Paris.</p>
-        <p>Le musée est ouvert tous les jours sauf le mardi, de neuf heures à dix-huit heures.</p>
-        <script>window.fixtureReady = true</script></body></html>
-        """
+    <html><body><p>Bonjour à tous, voici la page d'accueil du musée du Louvre à Paris.</p>
+    <p>Le musée est ouvert tous les jours sauf le mardi, de neuf heures à dix-huit heures.</p>
+    <script>window.fixtureReady = true</script></body></html>
+    """
 
     private func frenchTab() async throws -> Tab {
         _ = NSApplication.shared
         let tab = Tab(bench: true)
         tab.web.loadHTMLString(Self.french, baseURL: URL(string: "https://translate-run.invalid/"))
         for _ in 0..<200 {
-            if (try? await tab.web.evaluateJavaScript("window.fixtureReady")) as? Bool == true { return tab }
+            if (try? await tab.web.evaluateJavaScript("window.fixtureReady")) as? Bool == true {
+                return tab
+            }
             try await Task.sleep(for: .milliseconds(25))
         }
         XCTFail("Timed out loading the French page")

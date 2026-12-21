@@ -30,10 +30,18 @@ final class PairSeparateTests: XCTestCase {
 
     override func tearDown() async throws {
         TabDrag.testPointer = nil
-        for window in windows { window.contentView = nil; window.close() }
-        for browser in browsers { browser.window = nil; browser.closeAll() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
+        for browser in browsers {
+            browser.window = nil
+            browser.closeAll()
+        }
         restorePreferences?()
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         windows.removeAll()
         browsers.removeAll()
         try await Task.sleep(for: .milliseconds(250))
@@ -110,12 +118,18 @@ final class PairSeparateTests: XCTestCase {
     /// The column with a separation shown, for looking at by eye: only when
     /// PAIR_SEPARATE_SHOTS names a folder.
     func testLooks() async throws {
-        guard let folder = ProcessInfo.processInfo.environment["PAIR_SEPARATE_SHOTS"] else { return }
+        guard let folder = ProcessInfo.processInfo.environment["PAIR_SEPARATE_SHOTS"] else {
+            return
+        }
         let (_, _, window) = try await setUpColumn()
         func shoot(_ name: String) throws {
-            guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            guard let view = window.contentView,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                return
+            }
             view.cacheDisplay(in: view.bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+            try rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
         }
         try await carry(from: 82, to: 94, in: window)
         try shoot("carried")
@@ -145,14 +159,20 @@ final class PairSeparateTests: XCTestCase {
         browser.prefs.listsPins = false
         browser.prefs.roomyTabs = false
         for word in ["one", "two", "three", "four", "five"] {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
+            if browser.tabs.last?.isBlank == false {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "about:blank#\(word)")!, title: word)
         }
         let t = browser.tabs
         browser.pair(t[2], with: t[1], onLeft: false)
         browser.select(t[0])
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.sideWidth, height: 400),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.sideWidth, height: 400),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs))
         window.orderFrontRegardless()
@@ -181,8 +201,14 @@ final class PairSeparateTests: XCTestCase {
         let point = NSPoint(x: 70, y: window.frame.height - Metrics.strip - y)
         TabDrag.testPointer = window.convertToScreen(NSRect(origin: point, size: .zero)).origin
         let event = try XCTUnwrap(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+            with: type,
+            location: point,
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
             pressure: type == .leftMouseUp ? 0 : 1
         ))
         window.sendEvent(event)

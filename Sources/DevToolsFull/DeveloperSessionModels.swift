@@ -29,22 +29,30 @@ enum DeveloperSessionModels {
     private static var entries: [Key: Entry] = [:]
 
     /// The session's model of this type, made with `make` the first time.
-    static func model<Model: AnyObject>(for session: DeveloperToolsSession,
-                                        make: (DeveloperToolsSession) -> Model) -> Model {
+    static func model<Model: AnyObject>(
+        for session: DeveloperToolsSession,
+        make: (DeveloperToolsSession) -> Model
+    ) -> Model {
         let key = Key(session: ObjectIdentifier(session), model: ObjectIdentifier(Model.self))
-        if let entry = entries[key], entry.session === session, let model = entry.model as? Model { return model }
+        if let entry = entries[key], entry.session === session, let model = entry.model as? Model {
+            return model
+        }
         pruneGoneSessions()
         let model = make(session)
         // Not kept for a session that has closed already: closed()
         // never comes again for it, so the model would outlive it.
-        if !session.isClosed { entries[key] = Entry(session: session, model: model) }
+        if !session.isClosed {
+            entries[key] = Entry(session: session, model: model)
+        }
         return model
     }
 
     /// The session's model of this type if one was made; never makes one.
     static func existing<Model: AnyObject>(_ type: Model.Type, for session: DeveloperToolsSession) -> Model? {
         let key = Key(session: ObjectIdentifier(session), model: ObjectIdentifier(type))
-        guard let entry = entries[key], entry.session === session else { return nil }
+        guard let entry = entries[key], entry.session === session else {
+            return nil
+        }
         return entry.model as? Model
     }
 
@@ -52,16 +60,28 @@ enum DeveloperSessionModels {
     static func closed(_ session: DeveloperToolsSession) {
         let id = ObjectIdentifier(session)
         let closing = entries.filter { $0.key.session == id }
-        guard !closing.isEmpty else { return }
-        for key in closing.keys { entries[key] = nil }
-        for entry in closing.values { (entry.model as? any DeveloperSessionModel)?.sessionClosed() }
+        guard !closing.isEmpty else {
+            return
+        }
+        for key in closing.keys {
+            entries[key] = nil
+        }
+        for entry in closing.values {
+            (entry.model as? any DeveloperSessionModel)?.sessionClosed()
+        }
     }
 
     /// Models whose session went away without closing (tests, mostly).
     private static func pruneGoneSessions() {
         let gone = entries.filter { $0.value.session == nil }
-        guard !gone.isEmpty else { return }
-        for key in gone.keys { entries[key] = nil }
-        for entry in gone.values { (entry.model as? any DeveloperSessionModel)?.sessionClosed() }
+        guard !gone.isEmpty else {
+            return
+        }
+        for key in gone.keys {
+            entries[key] = nil
+        }
+        for entry in gone.values {
+            (entry.model as? any DeveloperSessionModel)?.sessionClosed()
+        }
     }
 }

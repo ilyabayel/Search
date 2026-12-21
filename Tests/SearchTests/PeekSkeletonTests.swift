@@ -17,8 +17,12 @@ final class PeekSkeletonTests: XCTestCase {
     func testSweepDoesNotKeepLayingOutTheWindow() async throws {
         _ = NSApplication.shared
         let host = Host(rootView: PeekSkeleton(reducedMotion: false))
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.orderFrontRegardless()
@@ -34,8 +38,12 @@ final class PeekSkeletonTests: XCTestCase {
     func testSweepAppearsOnlyWithMotionAndStopsOutsideAWindow() async throws {
         _ = NSApplication.shared
         let host = Host(rootView: PeekSkeleton(reducedMotion: false))
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 800, height: 600),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.orderFrontRegardless()
@@ -46,7 +54,9 @@ final class PeekSkeletonTests: XCTestCase {
         var parent = view.layer
         var masked = false
         while let layer = parent {
-            if layer.mask != nil { masked = true }
+            if layer.mask != nil {
+                masked = true
+            }
             parent = layer.superlayer
         }
         XCTAssertTrue(masked, "The light is confined to the bones")
@@ -73,7 +83,9 @@ final class PeekSkeletonTests: XCTestCase {
     }
 
     private func sweep(in view: NSView) -> PeekSweep.SweepView? {
-        if let sweep = view as? PeekSweep.SweepView { return sweep }
+        if let sweep = view as? PeekSweep.SweepView {
+            return sweep
+        }
         return view.subviews.compactMap { sweep(in: $0) }.first
     }
 }

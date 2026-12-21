@@ -29,12 +29,16 @@ final class SpotifyTests: XCTestCase {
             var source = SpotifySource(
                 running: { [weak self] in self?.pid },
                 permission: { [weak self] _, ask in
-                    guard let self else { return .failed }
+                    guard let self else {
+                        return .failed
+                    }
                     self.asked.append(ask)
                     return self.permissionReply
                 },
                 query: { [weak self] in
-                    guard let self else { return .failed }
+                    guard let self else {
+                        return .failed
+                    }
                     self.queries += 1
                     if self.holdNextQuery {
                         self.holdNextQuery = false
@@ -51,15 +55,27 @@ final class SpotifyTests: XCTestCase {
     }
 
     private func withPrefs(_ body: (Preferences) throws -> Void) rethrows {
-        let keys = ["sidebar", "sidebar.icons", "sidebar.player", SpotifyPlayer.settingKey, SpotifyRowStyle.key,
-                    "sidebar.narrowIcons", "sidebar.narrowed", "sidebar.foldIcons", "sidebar.foldTurned"]
+        let keys = [
+            "sidebar",
+            "sidebar.icons",
+            "sidebar.player",
+            SpotifyPlayer.settingKey,
+            SpotifyRowStyle.key,
+            "sidebar.narrowIcons",
+            "sidebar.narrowed",
+            "sidebar.foldIcons",
+            "sidebar.foldTurned",
+        ]
         let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
         let wasEnabled = Shared.prefs.showsSpotifyPlayer
         defer {
             Shared.prefs.showsSpotifyPlayer = wasEnabled
             for (key, value) in saved {
-                if let value { Store.settings.set(value, forKey: key) }
-                else { Store.settings.removeObject(forKey: key) }
+                if let value {
+                    Store.settings.set(value, forKey: key)
+                } else {
+                    Store.settings.removeObject(forKey: key)
+                }
             }
             SpotifyPlayer.shared.setEnabled(false)
         }
@@ -145,8 +161,12 @@ final class SpotifyTests: XCTestCase {
         // A look at Spotify starts, then the pause button is pressed before
         // Spotify answers that look with the old playing state.
         fake.holdNextQuery = true
-        let stale = Task { await player.refresh() }
-        while fake.heldQuery == nil { await Task.yield() }
+        let stale = Task {
+            await player.refresh()
+        }
+        while fake.heldQuery == nil {
+            await Task.yield()
+        }
         player.pauseFromRow()
         fake.reply = .paused
         let held = fake.heldQuery
@@ -185,8 +205,12 @@ final class SpotifyTests: XCTestCase {
     }
 
     func testEachCommandNamesSpotifysOwnVerb() {
-        for (command, verb) in [(SpotifyCommand.previous, "previous track"), (.pause, "pause"),
-                                (.play, "play"), (.next, "next track")] {
+        for (command, verb) in [
+            (SpotifyCommand.previous, "previous track"),
+            (.pause, "pause"),
+            (.play, "play"),
+            (.next, "next track"),
+        ] {
             let script = SpotifyBridge.script(command)
             XCTAssertTrue(script.contains("tell application id \"com.spotify.client\" to \(verb)"), script)
         }
@@ -339,10 +363,14 @@ final class SpotifyTests: XCTestCase {
     }
 
     func testArtworkAddressesAreReadFromSpotifyAndKeptOnTheTrack() {
-        XCTAssertEqual(SpotifyArtwork.url(from: "spotify:image:abc123")?.absoluteString,
-                       "https://i.scdn.co/image/abc123")
-        XCTAssertEqual(SpotifyArtwork.url(from: "https://i.scdn.co/image/def456")?.absoluteString,
-                       "https://i.scdn.co/image/def456")
+        XCTAssertEqual(
+            SpotifyArtwork.url(from: "spotify:image:abc123")?.absoluteString,
+            "https://i.scdn.co/image/abc123"
+        )
+        XCTAssertEqual(
+            SpotifyArtwork.url(from: "https://i.scdn.co/image/def456")?.absoluteString,
+            "https://i.scdn.co/image/def456"
+        )
         XCTAssertNil(SpotifyArtwork.url(from: nil))
         XCTAssertNil(SpotifyArtwork.url(from: "   "))
         XCTAssertNil(SpotifyArtwork.url(from: "file:///etc/passwd"))
@@ -366,8 +394,11 @@ final class SpotifyTests: XCTestCase {
         defer {
             Shared.prefs.showsSpotifyPlayer = wasEnabled
             for (key, value) in saved {
-                if let value { Store.settings.set(value, forKey: key) }
-                else { Store.settings.removeObject(forKey: key) }
+                if let value {
+                    Store.settings.set(value, forKey: key)
+                } else {
+                    Store.settings.removeObject(forKey: key)
+                }
             }
         }
         keys.forEach(Store.settings.removeObject(forKey:))
@@ -412,8 +443,11 @@ final class SpotifyTests: XCTestCase {
             Shared.prefs.showsSpotifyPlayer = wasEnabled
             SpotifyPlayer.shared.setEnabled(false)
             for (name, value) in [(key, saved), ("sidebar", sidebar), ("sidebar.icons", icons)] {
-                if let value { Store.settings.set(value, forKey: name) }
-                else { Store.settings.removeObject(forKey: name) }
+                if let value {
+                    Store.settings.set(value, forKey: name)
+                } else {
+                    Store.settings.removeObject(forKey: name)
+                }
             }
         }
         Store.settings.removeObject(forKey: key)

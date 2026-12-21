@@ -427,7 +427,9 @@ enum PageScripts {
 
     static func json(_ value: Any) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: [value], options: [.fragmentsAllowed]),
-              let text = String(data: data, encoding: .utf8) else { return "null" }
+              let text = String(data: data, encoding: .utf8) else {
+            return "null"
+        }
         return String(text.dropFirst().dropLast())
     }
 
@@ -445,8 +447,15 @@ enum PageScripts {
     /// "focus", "set" (a list's option too), "submit", "verify" or "state"
     /// (whether a checkbox, radio or switch is on). `strict` refuses file
     /// fields. A nil text for "verify" checks against what "focus" kept.
-    static func touch(key: String, snap: Int, index: Int, how: String, text: String?,
-                      replace: Bool, strict: Bool = false) -> String {
+    static func touch(
+        key: String,
+        snap: Int,
+        index: Int,
+        how: String,
+        text: String?,
+        replace: Bool,
+        strict: Bool = false
+    ) -> String {
         call(touchBody, [key, snap, index, how, text ?? NSNull(), replace, strict])
     }
 
@@ -540,7 +549,6 @@ enum PageScripts {
     });
     """#
 
-
     /// The page scrolled by so many CSS pixels, or to its "top" or "bottom".
     static func scroll(dx: Double, dy: Double, to end: String?) -> String {
         call(#"""
@@ -565,8 +573,15 @@ enum PageHands {
     /// A click at a point in the view's own top-left points. "middle" for
     /// the middle button.
     @discardableResult
-    static func click(_ view: WKWebView, at point: [Double], held: NSEvent.ModifierFlags = [], middle: Bool = false) -> Bool {
-        guard point.count == 2, let window = view.window else { return false }
+    static func click(
+        _ view: WKWebView,
+        at point: [Double],
+        held: NSEvent.ModifierFlags = [],
+        middle: Bool = false
+    ) -> Bool {
+        guard point.count == 2, let window = view.window else {
+            return false
+        }
         // The page measures in its own CSS pixels; zoomed (View › Zoom In,
         // a site's own zoom, Settings' page zoom) each is that many of the
         // view's points. Taken as points, a click at 125% landed a quarter
@@ -578,20 +593,33 @@ enum PageHands {
         let types: [NSEvent.EventType] = middle ? [.otherMouseDown, .otherMouseUp] : [.leftMouseDown, .leftMouseUp]
         for type in types {
             guard var event = NSEvent.mouseEvent(
-                with: type, location: spot, modifierFlags: held,
+                with: type,
+                location: spot,
+                modifierFlags: held,
                 timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil,
-                eventNumber: 0, clickCount: 1, pressure: type == types[0] ? 1 : 0
-            ) else { continue }
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: type == types[0] ? 1 : 0
+            ) else {
+                continue
+            }
             if middle, let raw = event.cgEvent {
                 raw.setIntegerValueField(.mouseEventButtonNumber, value: 2)
-                if let again = NSEvent(cgEvent: raw) { event = again }
+                if let again = NSEvent(cgEvent: raw) {
+                    event = again
+                }
             }
             switch type {
-            case .leftMouseDown: view.mouseDown(with: event)
-            case .otherMouseDown: view.otherMouseDown(with: event)
-            case .otherMouseUp: view.otherMouseUp(with: event)
-            default: view.mouseUp(with: event)
+            case .leftMouseDown:
+                view.mouseDown(with: event)
+            case .otherMouseDown:
+                view.otherMouseDown(with: event)
+            case .otherMouseUp:
+                view.otherMouseUp(with: event)
+            default:
+                view.mouseUp(with: event)
             }
         }
         return true
@@ -600,18 +628,36 @@ enum PageHands {
     /// One key, down and up. Returns the key-down event handed over;
     /// `before` hears it just before the view does.
     @discardableResult
-    static func key(_ view: WKWebView, code: UInt16, characters: String, flags: NSEvent.ModifierFlags = [],
-                    before: (NSEvent) -> Void = { _ in }) -> NSEvent? {
+    static func key(
+        _ view: WKWebView,
+        code: UInt16,
+        characters: String,
+        flags: NSEvent.ModifierFlags = [],
+        before: (NSEvent) -> Void = { _ in }
+    ) -> NSEvent? {
         var down: NSEvent?
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             guard let event = NSEvent.keyEvent(
-                with: type, location: .zero, modifierFlags: flags,
+                with: type,
+                location: .zero,
+                modifierFlags: flags,
                 timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: view.window?.windowNumber ?? 0, context: nil,
-                characters: characters, charactersIgnoringModifiers: characters,
-                isARepeat: false, keyCode: code
-            ) else { continue }
-            if type == .keyDown { down = event; before(event); view.keyDown(with: event) } else { view.keyUp(with: event) }
+                windowNumber: view.window?.windowNumber ?? 0,
+                context: nil,
+                characters: characters,
+                charactersIgnoringModifiers: characters,
+                isARepeat: false,
+                keyCode: code
+            ) else {
+                continue
+            }
+            if type == .keyDown {
+                down = event
+                before(event)
+                view.keyDown(with: event)
+            } else {
+                view.keyUp(with: event)
+            }
         }
         return down
     }
@@ -625,14 +671,24 @@ enum PageHands {
     }
 
     /// A picture of the page as it is laid out.
-    static func snapshot(_ web: WKWebView, width: Double?, _ done: @escaping (Result<NSBitmapImageRep, Error>) -> Void) {
+    static func snapshot(
+        _ web: WKWebView,
+        width: Double?,
+        _ done: @escaping (Result<NSBitmapImageRep, Error>) -> Void
+    ) {
         let shot = WKSnapshotConfiguration()
         shot.afterScreenUpdates = true
-        if let width { shot.snapshotWidth = NSNumber(value: width) }
+        if let width {
+            shot.snapshotWidth = NSNumber(value: width)
+        }
         web.takeSnapshot(with: shot) { image, error in
             MainActor.assumeIsolated {
                 guard let image, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else {
-                    done(.failure(error ?? NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "no picture"])))
+                    done(.failure(error ?? NSError(
+                        domain: "Search",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "no picture"]
+                    )))
                     return
                 }
                 done(.success(rep))
@@ -654,7 +710,9 @@ final class PageRoom {
 
     /// The room, made the first time it is needed.
     func made() -> NSWindow {
-        if let window { return window }
+        if let window {
+            return window
+        }
         // Off every screen, and never key or main: it exists so that a web
         // view has a window, and for nothing else.
         let window = NSWindow(
@@ -677,7 +735,11 @@ final class PageRoom {
         // screen, and pulls them onto the one left: the room showed as a
         // grey rectangle on the desktop until Search quit (#1421). Put back
         // far off each time the screens change.
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
             MainActor.assumeIsolated { PageRoom.shared.putBack() }
             // And once the window server has settled the new layout.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PageRoom.shared.putBack() }
@@ -689,7 +751,9 @@ final class PageRoom {
 
     /// The room off every screen again, where it was made.
     func putBack() {
-        guard let window, window.frame.origin != Self.far else { return }
+        guard let window, window.frame.origin != Self.far else {
+            return
+        }
         window.setFrameOrigin(Self.far)
     }
 
@@ -698,14 +762,18 @@ final class PageRoom {
     /// takes a window off every screen for one nobody sees.
     static func seen(_ web: WKWebView, always: Bool) {
         let occlusion = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
-        guard web.responds(to: occlusion) else { return }
+        guard web.responds(to: occlusion) else {
+            return
+        }
         typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
         unsafeBitCast(web.method(for: occlusion), to: Setter.self)(web, occlusion, !always)
     }
 
     /// Only a script's or an agent's tab, and only while it has no window.
     func house(_ tab: Tab) {
-        guard tab.bench, tab.web.window == nil else { return }
+        guard tab.bench, tab.web.window == nil else {
+            return
+        }
         let window = made()
         tab.web.frame = window.contentView?.bounds ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         tab.web.autoresizingMask = [.width, .height]
@@ -725,10 +793,12 @@ struct SwitchMark {
     let service: String
 
     private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecUseDataProtectionKeychain as String: true,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: Store.world.map { "consent (\($0))" } ?? "consent"]
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: Store.world.map { "consent (\($0))" } ?? "consent",
+        ]
     }
 
     /// The mark is there — or there is nowhere to keep one: a copy built

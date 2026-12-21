@@ -46,7 +46,9 @@ final class Shield: ObservableObject {
     /// Runs `load` now, or, while the list is being prepared, once it is
     /// ready, compiling it failed, or a second has passed.
     func whenReady(_ load: @escaping () -> Void) {
-        guard !settled, enabled, preparing || restoringCustomFilters else { return load() }
+        guard !settled, enabled, preparing || restoringCustomFilters else {
+            return load()
+        }
         if held.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
                 MainActor.assumeIsolated { self?.release() }
@@ -56,13 +58,17 @@ final class Shield: ObservableObject {
     }
 
     func setRestoringCustomFilters(_ restoring: Bool) {
-        guard restoring != restoringCustomFilters else { return }
+        guard restoring != restoringCustomFilters else {
+            return
+        }
         restoringCustomFilters = restoring
         releaseIfReady()
     }
 
     private func releaseIfReady() {
-        if !preparing && !restoringCustomFilters { release() }
+        if !preparing && !restoringCustomFilters {
+            release()
+        }
     }
 
     private func release() {
@@ -93,20 +99,28 @@ final class Shield: ObservableObject {
     }
 
     func isPaused(on host: String?) -> Bool {
-        guard let host else { return false }
+        guard let host else {
+            return false
+        }
         return paused.contains { Self.matches($0, host: host) }
     }
 
     private static func matches(_ site: String, host: String) -> Bool {
         let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        if host == site { return true }
+        if host == site {
+            return true
+        }
         // Single-label hosts can be paused exactly, never as a suffix.
         return site.contains(".") && host.hasSuffix("." + site)
     }
 
     func pause(_ host: String, _ off: Bool) {
         var sites = paused
-        if off { sites.insert(host) } else { sites.remove(host) }
+        if off {
+            sites.insert(host)
+        } else {
+            sites.remove(host)
+        }
         savePaused(sites)
     }
 
@@ -115,7 +129,9 @@ final class Shield: ObservableObject {
     }
 
     private func savePaused(_ sites: Set<String>) {
-        guard sites != paused else { return }
+        guard sites != paused else {
+            return
+        }
         paused = sites
         settings.set(sites.sorted(), forKey: "shield.paused")
         apply()
@@ -142,8 +158,12 @@ final class Shield: ObservableObject {
         let builtIn = on ? list : nil
         let custom = on ? customLists : []
         if page.builtIn !== builtIn {
-            if let old = page.builtIn { controller.remove(old) }
-            if let builtIn { controller.add(builtIn) }
+            if let old = page.builtIn {
+                controller.remove(old)
+            }
+            if let builtIn {
+                controller.add(builtIn)
+            }
             page.builtIn = builtIn
         }
         if !page.custom.elementsEqual(custom, by: { $0 === $1 }) {
@@ -154,9 +174,14 @@ final class Shield: ObservableObject {
     }
 
     func responseScript(for url: URL?, in web: WKWebView) -> WKUserScript? {
-        guard enabled, let url, url.scheme == "https" || url.scheme == "http",
-              let host = url.host()?.lowercased(), !isPaused(on: host),
-              let source = responses.script(for: host) else { return nil }
+        guard enabled,
+              let url,
+              url.scheme == "https" || url.scheme == "http",
+              let host = url.host()?.lowercased(),
+              !isPaused(on: host),
+              let source = responses.script(for: host) else {
+            return nil
+        }
         responding.add(web)
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page)
     }
@@ -164,16 +189,23 @@ final class Shield: ObservableObject {
     private func disableResponses(in web: WKWebView) {
         // A page may have saved the wrapper. Retire it without replacing
         // whatever the site has since assigned to window.fetch.
-        web.evaluateJavaScript("window.dispatchEvent(new Event('search-disable-filter-responses'))", completionHandler: nil)
+        web.evaluateJavaScript(
+            "window.dispatchEvent(new Event('search-disable-filter-responses'))",
+            completionHandler: nil
+        )
         responding.remove(web)
     }
 
     func setCustomList(_ lists: [WKContentRuleList], responses: FilterResponses = FilterResponses()) {
         if self.responses != responses {
-            for web in responding.allObjects { disableResponses(in: web) }
+            for web in responding.allObjects {
+                disableResponses(in: web)
+            }
             self.responses = responses
         }
-        guard !customLists.elementsEqual(lists, by: { $0 === $1 }) else { return }
+        guard !customLists.elementsEqual(lists, by: { $0 === $1 }) else {
+            return
+        }
         customLists = lists
         apply()
     }
@@ -181,27 +213,65 @@ final class Shield: ObservableObject {
     /// Third parties whose only job is to watch or to sell. First-party
     /// requests are untouched: a site's own scripts are the site.
     private static let unwanted = [
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-        "googletagservices.com", "google-analytics.com", "googletagmanager.com",
-        "adservice.google.com", "amazon-adsystem.com", "adnxs.com", "adsrvr.org",
-        "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
-        "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com",
-        "smartadserver.com", "sharethrough.com", "indexww.com", "bidswitch.net",
-        "33across.com", "teads.tv", "moatads.com", "adroll.com",
-        "scorecardresearch.com", "quantserve.com", "chartbeat.com",
-        "hotjar.com", "mouseflow.com", "fullstory.com", "clarity.ms",
-        "mixpanel.com", "amplitude.com", "segment.com", "segment.io",
-        "branch.io", "appsflyer.com", "adjust.com", "analytics.tiktok.com",
-        "connect.facebook.net", "ads-twitter.com", "analytics.twitter.com",
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "googletagservices.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "adservice.google.com",
+        "amazon-adsystem.com",
+        "adnxs.com",
+        "adsrvr.org",
+        "criteo.com",
+        "criteo.net",
+        "taboola.com",
+        "outbrain.com",
+        "rubiconproject.com",
+        "pubmatic.com",
+        "openx.net",
+        "casalemedia.com",
+        "smartadserver.com",
+        "sharethrough.com",
+        "indexww.com",
+        "bidswitch.net",
+        "33across.com",
+        "teads.tv",
+        "moatads.com",
+        "adroll.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "chartbeat.com",
+        "hotjar.com",
+        "mouseflow.com",
+        "fullstory.com",
+        "clarity.ms",
+        "mixpanel.com",
+        "amplitude.com",
+        "segment.com",
+        "segment.io",
+        "branch.io",
+        "appsflyer.com",
+        "adjust.com",
+        "analytics.tiktok.com",
+        "connect.facebook.net",
+        "ads-twitter.com",
+        "analytics.twitter.com",
         // Playwire's ad stack and the scripts that come with it to bring ads
         // back past a blocker, or to see one (albumoftheyear.org): each a
         // whole-domain block in EasyList, as the beacon is in EasyPrivacy.
-        "intergient.com", "btloader.com", "ad-delivery.net", "mentorsticks.com",
-        "dns-finder.com", "confiant-integrations.net", "cloudflareinsights.com",
+        "intergient.com",
+        "btloader.com",
+        "ad-delivery.net",
+        "mentorsticks.com",
+        "dns-finder.com",
+        "confiant-integrations.net",
+        "cloudflareinsights.com",
         // RaiPlay's display and video ads (ad.sxp.smartclip.net, drawn in
         // its s7p_ frames) and Nielsen's audience measurement: a
         // whole-domain block in EasyList and EasyPrivacy respectively.
-        "smartclip.net", "imrworldwide.com",
+        "smartclip.net",
+        "imrworldwide.com",
     ]
 
     /// The few slots that are reliably an advertisement and nothing else. Kept
@@ -214,13 +284,29 @@ final class Shield: ObservableObject {
     /// hiding list, matched as a whole word: an element whose class is
     /// `ad-slot` goes, one whose class merely contains "ad" stays.
     private static let slots = [
-        ".adsbygoogle", "ins.adsbygoogle", "[id^=\"google_ads_\"]",
-        "[id^=\"div-gpt-ad\"]", "[id^=\"taboola-\"]", "#taboola-below-article",
-        "iframe[src*=\"doubleclick.net\"]", "iframe[src*=\"googlesyndication\"]",
+        ".adsbygoogle",
+        "ins.adsbygoogle",
+        "[id^=\"google_ads_\"]",
+        "[id^=\"div-gpt-ad\"]",
+        "[id^=\"taboola-\"]",
+        "#taboola-below-article",
+        "iframe[src*=\"doubleclick.net\"]",
+        "iframe[src*=\"googlesyndication\"]",
         "iframe[src*=\"amazon-adsystem\"]",
-        ".ad-slot", ".ad-slot-container", ".top-banner-ad-container",
-        ".ad-leaderboard", ".ad-billboard", ".ad-giga", ".ad-mpu", ".ad-mrec",
-        ".ad-unit", ".adunit", ".adslot", ".dfp-ad", ".gpt-ad", ".w_ad",
+        ".ad-slot",
+        ".ad-slot-container",
+        ".top-banner-ad-container",
+        ".ad-leaderboard",
+        ".ad-billboard",
+        ".ad-giga",
+        ".ad-mpu",
+        ".ad-mrec",
+        ".ad-unit",
+        ".adunit",
+        ".adslot",
+        ".dfp-ad",
+        ".gpt-ad",
+        ".w_ad",
     ]
 
     /// Slots with names too plain, or too much a site's own, to hide
@@ -240,8 +326,12 @@ final class Shield: ObservableObject {
     /// `shreddit-post`, never one of these. Test runs can add a local
     /// stand-in for Reddit (`test.redditHosts`).
     private static let reddit = [
-        "shreddit-ad-post", "shreddit-comments-page-ad", "shreddit-sidebar-ad",
-        "shreddit-dynamic-ad-link", "comment-tree-ad", ".promotedlink",
+        "shreddit-ad-post",
+        "shreddit-comments-page-ad",
+        "shreddit-sidebar-ad",
+        "shreddit-dynamic-ad-link",
+        "comment-tree-ad",
+        ".promotedlink",
     ]
 
     static var redditSites: [String] {
@@ -256,7 +346,9 @@ final class Shield: ObservableObject {
     }
 
     func compile() {
-        guard list == nil, !preparing else { return }
+        guard list == nil, !preparing else {
+            return
+        }
         trouble = nil
         var rules: [[String: Any]] = Shield.unwanted.map { domain in
             return [
@@ -305,22 +397,30 @@ final class Shield: ObservableObject {
         preparing = true
         store.lookUpContentRuleList(forIdentifier: identifier) { [weak self] found, _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self else {
+                    return
+                }
                 if let found {
                     self.ready(found, store: store, identifier: identifier)
                 } else {
-                    store.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: json) { [weak self] compiled, error in
-                        MainActor.assumeIsolated {
-                            guard let self else { return }
-                            guard let compiled else {
-                                self.preparing = false
-                                self.trouble = error?.localizedDescription ?? "Compiling the block list failed"
-                                self.releaseIfReady()
-                                return
+                    store
+                        .compileContentRuleList(
+                            forIdentifier: identifier,
+                            encodedContentRuleList: json
+                        ) { [weak self] compiled, error in
+                            MainActor.assumeIsolated {
+                                guard let self else {
+                                    return
+                                }
+                                guard let compiled else {
+                                    self.preparing = false
+                                    self.trouble = error?.localizedDescription ?? "Compiling the block list failed"
+                                    self.releaseIfReady()
+                                    return
+                                }
+                                self.ready(compiled, store: store, identifier: identifier)
                             }
-                            self.ready(compiled, store: store, identifier: identifier)
                         }
-                    }
                 }
             }
         }
@@ -353,7 +453,9 @@ final class Shield: ObservableObject {
             disableResponses(in: web)
         }
         for controller in pages.keyEnumerator().allObjects.compactMap({ $0 as? WKUserContentController }) {
-            guard let page = pages.object(forKey: controller) else { continue }
+            guard let page = pages.object(forKey: controller) else {
+                continue
+            }
             set(controller, page: page, on: enabled && !isPaused(on: page.host))
         }
     }

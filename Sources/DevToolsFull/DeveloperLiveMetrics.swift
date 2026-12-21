@@ -9,9 +9,12 @@ enum DeveloperVitalRating: String {
 
     var color: Color {
         switch self {
-        case .good: Color(red: 0.05, green: 0.56, blue: 0.27)
-        case .needsImprovement: Color(red: 0.84, green: 0.48, blue: 0.0)
-        case .poor: Color(red: 0.85, green: 0.19, blue: 0.15)
+        case .good:
+            Color(red: 0.05, green: 0.56, blue: 0.27)
+        case .needsImprovement:
+            Color(red: 0.84, green: 0.48, blue: 0.0)
+        case .poor:
+            Color(red: 0.85, green: 0.19, blue: 0.15)
         }
     }
 }
@@ -23,13 +26,18 @@ enum DeveloperWebVital: String, CaseIterable, Identifiable {
     case cls = "CLS"
     case inp = "INP"
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     var title: String {
         switch self {
-        case .lcp: "Largest Contentful Paint (LCP)"
-        case .cls: "Cumulative Layout Shift (CLS)"
-        case .inp: "Interaction to Next Paint (INP)"
+        case .lcp:
+            "Largest Contentful Paint (LCP)"
+        case .cls:
+            "Cumulative Layout Shift (CLS)"
+        case .inp:
+            "Interaction to Next Paint (INP)"
         }
     }
 
@@ -37,24 +45,34 @@ enum DeveloperWebVital: String, CaseIterable, Identifiable {
     /// can be; above that it is poor. Milliseconds, or a score for CLS.
     var thresholds: (good: Double, poor: Double) {
         switch self {
-        case .lcp: (2_500, 4_000)
-        case .cls: (0.1, 0.25)
-        case .inp: (200, 500)
+        case .lcp:
+            (2_500, 4_000)
+        case .cls:
+            (0.1, 0.25)
+        case .inp:
+            (200, 500)
         }
     }
 
     func rating(_ value: Double) -> DeveloperVitalRating {
-        if value <= thresholds.good { return .good }
-        if value <= thresholds.poor { return .needsImprovement }
+        if value <= thresholds.good {
+            return .good
+        }
+        if value <= thresholds.poor {
+            return .needsImprovement
+        }
         return .poor
     }
 
     /// "1.23 s" or "850 ms" for LCP, "0.05" for CLS, "120 ms" for INP.
     func format(_ value: Double) -> String {
         switch self {
-        case .lcp: value >= 1_000 ? String(format: "%.2f s", value / 1_000) : "\(Int(value.rounded())) ms"
-        case .cls: String(format: "%.2f", value)
-        case .inp: "\(Int(value.rounded())) ms"
+        case .lcp:
+            value >= 1_000 ? String(format: "%.2f s", value / 1_000) : "\(Int(value.rounded())) ms"
+        case .cls:
+            String(format: "%.2f", value)
+        case .inp:
+            "\(Int(value.rounded())) ms"
         }
     }
 }
@@ -102,7 +120,9 @@ struct DeveloperLiveMetrics: Equatable {
     init() {}
 
     init?(raw: Any?) {
-        guard let raw = raw as? [String: Any] else { return nil }
+        guard let raw = raw as? [String: Any] else {
+            return nil
+        }
         let number = DeveloperProtocolValue.measure
         url = raw["url"] as? String
         lcpSupported = raw["lcpSupported"] as? Bool ?? false
@@ -118,12 +138,17 @@ struct DeveloperLiveMetrics: Equatable {
         }
         interactions = (raw["interactions"] as? NSNumber)?.intValue ?? 0
         interactionLog = (raw["interactionLog"] as? [[String: Any]] ?? []).suffix(50).compactMap { item in
-            guard let duration = number(item["duration"]), let time = number(item["time"]),
-                  let name = item["name"] as? String else { return nil }
+            guard let duration = number(item["duration"]),
+                  let time = number(item["time"]),
+                  let name = item["name"] as? String else {
+                return nil
+            }
             return Interaction(name: name, target: item["target"] as? String, duration: duration, time: time)
         }
         shiftLog = (raw["shiftLog"] as? [[String: Any]] ?? []).suffix(50).compactMap { item in
-            guard let value = number(item["value"]), let time = number(item["time"]) else { return nil }
+            guard let value = number(item["value"]), let time = number(item["time"]) else {
+                return nil
+            }
             return Shift(time: time, value: value, elements: item["elements"] as? [String] ?? [])
         }
     }
@@ -131,13 +156,17 @@ struct DeveloperLiveMetrics: Equatable {
     func reading(_ vital: DeveloperWebVital) -> Reading {
         switch vital {
         case .lcp:
-            guard lcpSupported else { return Reading.unavailable }
+            guard lcpSupported else {
+                return Reading.unavailable
+            }
             return lcp.map { Reading.value($0) } ?? Reading.waiting
         // Measured from layout-shift entries, or estimated without them.
         case .cls:
             return Reading.value(cls ?? 0)
         case .inp:
-            guard inpSupported else { return Reading.unavailable }
+            guard inpSupported else {
+                return Reading.unavailable
+            }
             return inp.map { Reading.value($0) } ?? Reading.waiting
         }
     }
@@ -173,9 +202,13 @@ final class DeveloperLiveMetricsModel: ObservableObject {
             models[key] = nil
         }
         let key = ObjectIdentifier(session)
-        if let found = models[key], found.session.value === session { return found.model }
+        if let found = models[key], found.session.value === session {
+            return found.model
+        }
         let model = DeveloperLiveMetricsModel(session: session)
-        if !session.isClosed { models[key] = (WeakSession(value: session), model) }
+        if !session.isClosed {
+            models[key] = (WeakSession(value: session), model)
+        }
         return model
     }
 
@@ -193,7 +226,9 @@ final class DeveloperLiveMetricsModel: ObservableObject {
         self.session = session
     }
 
-    static var world: WKContentWorld { FullPlugin.current?.world ?? .defaultClient }
+    static var world: WKContentWorld {
+        FullPlugin.current?.world ?? .defaultClient
+    }
 
     // MARK: The script in the tab
 
@@ -201,10 +236,21 @@ final class DeveloperLiveMetricsModel: ObservableObject {
     /// host asks the session's pageScripts at each document) and into the
     /// page already loaded.
     func attach() {
-        guard let session, let web = session.web else { return }
-        if observedWeb !== web { removeScript() }
-        guard userScript == nil else { return }
-        userScript = WKUserScript(source: Self.script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world)
+        guard let session, let web = session.web else {
+            return
+        }
+        if observedWeb !== web {
+            removeScript()
+        }
+        guard userScript == nil else {
+            return
+        }
+        userScript = WKUserScript(
+            source: Self.script,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true,
+            in: Self.world
+        )
         observedWeb = web
         FullPlugin.current?.host?.rearm(web)
         web.evaluateJavaScript(Self.script, in: nil, in: Self.world, completionHandler: nil)
@@ -218,8 +264,12 @@ final class DeveloperLiveMetricsModel: ObservableObject {
         let web = observedWeb
         removeScript()
         if let web, session?.recordingTimeline != true {
-            web.evaluateJavaScript("(() => { const api = \(Self.api); return api ? api.stop() : true; })()",
-                                   in: nil, in: Self.world, completionHandler: nil)
+            web.evaluateJavaScript(
+                "(() => { const api = \(Self.api); return api ? api.stop() : true; })()",
+                in: nil,
+                in: Self.world,
+                completionHandler: nil
+            )
         }
         metrics = nil
     }
@@ -228,18 +278,24 @@ final class DeveloperLiveMetricsModel: ObservableObject {
         let web = observedWeb
         userScript = nil
         observedWeb = nil
-        if let web { FullPlugin.current?.host?.rearm(web) }
+        if let web {
+            FullPlugin.current?.host?.rearm(web)
+        }
     }
 
     // MARK: Reading
 
     /// While the landing view is shown: a reading a second.
     func startPolling() {
-        guard poll == nil else { return }
+        guard poll == nil else {
+            return
+        }
         poll = Task { [weak self] in
             // Ends with the model, should it go without stopPolling().
             while !Task.isCancelled {
-                guard let model = self else { return }
+                guard let model = self else {
+                    return
+                }
                 await model.tick()
                 try? await Task.sleep(for: Self.interval)
             }
@@ -252,23 +308,37 @@ final class DeveloperLiveMetricsModel: ObservableObject {
     }
 
     func clearLogs() {
-        guard let session, let web = session.web, !session.paused, !session.recordingTimeline else { return }
+        guard let session, let web = session.web, !session.paused, !session.recordingTimeline else {
+            return
+        }
         metrics?.interactionLog = []
         metrics?.shiftLog = []
-        Task { _ = await Self.call(web, "api.clearLogs()") }
+        Task {
+            _ = await Self.call(web, "api.clearLogs()")
+        }
     }
 
     private func tick() async {
         // Not while recording (the reads would be in the recording), nor
         // while the debugger holds the page, which wouldn't answer.
-        guard let session, session.ready, !session.paused, !session.recordingTimeline, let web = session.web else { return }
+        guard let session,
+              session.ready,
+              !session.paused,
+              !session.recordingTimeline,
+              let web = session.web else {
+            return
+        }
         if session.address != address {
             metrics = nil
             address = session.address
         }
         let read = DeveloperLiveMetrics(raw: await Self.call(web, "api.read()"))
-        guard !Task.isCancelled else { return }
-        if read != metrics { metrics = read }
+        guard !Task.isCancelled else {
+            return
+        }
+        if read != metrics {
+            metrics = read
+        }
     }
 
     /// `call` on the page's metrics script, put there first if it isn't.
@@ -292,148 +362,158 @@ final class DeveloperLiveMetricsModel: ObservableObject {
     /// deepest nesting, most children), counted with a cap so a huge page
     /// answers quickly.
     static let pageInfo = """
-        (() => {
-            const info = {url: location.href};
-            try {
-                const lcp = performance.getEntriesByType("largest-contentful-paint");
-                const last = lcp[lcp.length - 1];
-                if (last && last.url) info.lcpURL = String(last.url);
-                const element = last && last.element;
-                if (element) {
-                    info.lcpTag = String(element.tagName || "").toUpperCase();
-                    info.lcpLoading = String(element.getAttribute("loading") || "").toLowerCase();
-                    info.lcpFetchPriority = String(element.getAttribute("fetchpriority") || "").toLowerCase();
-                }
-                if (last && last.url) {
-                    let preloaded = false;
-                    for (const link of document.querySelectorAll("link[rel~=preload]")) {
-                        if (link.href === last.url) {
-                            preloaded = true;
-                            const priority = String(link.getAttribute("fetchpriority") || "").toLowerCase();
-                            if (priority && !info.lcpFetchPriority) info.lcpFetchPriority = priority;
-                        }
-                    }
-                    info.lcpPreloaded = String(preloaded);
-                    const timing = performance.getEntriesByName(last.url, "resource")[0];
-                    if (timing && timing.initiatorType) info.lcpInitiator = String(timing.initiatorType);
-                }
-            } catch (error) {}
-            try {
-                let viewport = null;
-                for (const meta of document.querySelectorAll("meta[name]")) {
-                    if (String(meta.getAttribute("name")).trim().toLowerCase() === "viewport") {
-                        viewport = String(meta.getAttribute("content") || "").slice(0, 500);
-                        break;
+    (() => {
+        const info = {url: location.href};
+        try {
+            const lcp = performance.getEntriesByType("largest-contentful-paint");
+            const last = lcp[lcp.length - 1];
+            if (last && last.url) info.lcpURL = String(last.url);
+            const element = last && last.element;
+            if (element) {
+                info.lcpTag = String(element.tagName || "").toUpperCase();
+                info.lcpLoading = String(element.getAttribute("loading") || "").toLowerCase();
+                info.lcpFetchPriority = String(element.getAttribute("fetchpriority") || "").toLowerCase();
+            }
+            if (last && last.url) {
+                let preloaded = false;
+                for (const link of document.querySelectorAll("link[rel~=preload]")) {
+                    if (link.href === last.url) {
+                        preloaded = true;
+                        const priority = String(link.getAttribute("fetchpriority") || "").toLowerCase();
+                        if (priority && !info.lcpFetchPriority) info.lcpFetchPriority = priority;
                     }
                 }
-                info.viewport = JSON.stringify(viewport);
-                info.devicePixelRatio = String(window.devicePixelRatio || 1);
-            } catch (error) {}
-            try {
-                // Character set: the first <meta charset> (or http-equiv
-                // Content-Type with a charset), and how many bytes into the
-                // markup it ends, estimated from the serialized document.
-                let charsetMeta = null;
-                for (const meta of document.querySelectorAll("meta[charset], meta[http-equiv]")) {
-                    let charset = meta.getAttribute("charset");
-                    if (charset === null) {
-                        if (String(meta.getAttribute("http-equiv")).trim().toLowerCase() !== "content-type") continue;
-                        const match = /charset\\s*=\\s*["']?([^"';\\s]+)/i.exec(meta.getAttribute("content") || "");
-                        if (!match) continue;
-                        charset = match[1];
-                    }
-                    const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : "";
-                    const markup = doctype + document.documentElement.outerHTML;
-                    const tag = meta.outerHTML;
-                    const at = markup.indexOf(tag);
-                    const end = at < 0 ? -1 : new TextEncoder().encode(markup.slice(0, at + tag.length)).length;
-                    charsetMeta = {charset: String(charset).trim().slice(0, 60), end: end};
+                info.lcpPreloaded = String(preloaded);
+                const timing = performance.getEntriesByName(last.url, "resource")[0];
+                if (timing && timing.initiatorType) info.lcpInitiator = String(timing.initiatorType);
+            }
+        } catch (error) {}
+        try {
+            let viewport = null;
+            for (const meta of document.querySelectorAll("meta[name]")) {
+                if (String(meta.getAttribute("name")).trim().toLowerCase() === "viewport") {
+                    viewport = String(meta.getAttribute("content") || "").slice(0, 500);
                     break;
                 }
-                info.charsetMeta = JSON.stringify(charsetMeta);
-            } catch (error) {}
-            try {
-                const images = [];
-                for (const img of Array.from(document.images).slice(0, 300)) {
-                    const src = img.currentSrc || img.src || "";
-                    if (!src || src.startsWith("data:")) continue;
-                    const rect = img.getBoundingClientRect();
-                    images.push({src: src.slice(0, 2000), nw: img.naturalWidth, nh: img.naturalHeight,
-                                 dw: Math.round(rect.width), dh: Math.round(rect.height)});
+            }
+            info.viewport = JSON.stringify(viewport);
+            info.devicePixelRatio = String(window.devicePixelRatio || 1);
+        } catch (error) {}
+        try {
+            // Character set: the first <meta charset> (or http-equiv
+            // Content-Type with a charset), and how many bytes into the
+            // markup it ends, estimated from the serialized document.
+            let charsetMeta = null;
+            for (const meta of document.querySelectorAll("meta[charset], meta[http-equiv]")) {
+                let charset = meta.getAttribute("charset");
+                if (charset === null) {
+                    if (String(meta.getAttribute("http-equiv")).trim().toLowerCase() !== "content-type") continue;
+                    const match = /charset\\s*=\\s*["']?([^"';\\s]+)/i.exec(meta.getAttribute("content") || "");
+                    if (!match) continue;
+                    charset = match[1];
                 }
-                info.pageImages = JSON.stringify(images);
-            } catch (error) {}
-            try {
-                const faces = [];
-                const visit = (rules, base, depth) => {
-                    for (const rule of Array.from(rules || [])) {
-                        if (faces.length >= 100) return;
-                        if (rule.type === 5) {
-                            const style = rule.style;
-                            const src = String(style.getPropertyValue("src") || "");
-                            const urls = [];
-                            let at = src.indexOf("url(");
-                            while (at >= 0 && urls.length < 5) {
-                                const close = src.indexOf(")", at);
-                                if (close < 0) break;
-                                let address = src.slice(at + 4, close).trim();
-                                if (address[0] === '"' || address[0] === "'") address = address.slice(1, -1);
-                                try { urls.push(new URL(address, base).href.slice(0, 2000)); } catch (error) {}
-                                at = src.indexOf("url(", close);
-                            }
-                            faces.push({family: String(style.getPropertyValue("font-family") || "").slice(0, 200),
-                                        display: String(style.getPropertyValue("font-display") || "auto").toLowerCase(), urls});
-                        } else if (depth < 4) {
-                            // @import's sheet, or @media and @supports' rules.
-                            try {
-                                if (rule.styleSheet) visit(rule.styleSheet.cssRules, rule.styleSheet.href || base, depth + 1);
-                                else if (rule.cssRules) visit(rule.cssRules, base, depth + 1);
-                            } catch (error) {}
+                const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : "";
+                const markup = doctype + document.documentElement.outerHTML;
+                const tag = meta.outerHTML;
+                const at = markup.indexOf(tag);
+                const end = at < 0 ? -1 : new TextEncoder().encode(markup.slice(0, at + tag.length)).length;
+                charsetMeta = {charset: String(charset).trim().slice(0, 60), end: end};
+                break;
+            }
+            info.charsetMeta = JSON.stringify(charsetMeta);
+        } catch (error) {}
+        try {
+            const images = [];
+            for (const img of Array.from(document.images).slice(0, 300)) {
+                const src = img.currentSrc || img.src || "";
+                if (!src || src.startsWith("data:")) continue;
+                const rect = img.getBoundingClientRect();
+                images.push({src: src.slice(0, 2000), nw: img.naturalWidth, nh: img.naturalHeight,
+                             dw: Math.round(rect.width), dh: Math.round(rect.height)});
+            }
+            info.pageImages = JSON.stringify(images);
+        } catch (error) {}
+        try {
+            const faces = [];
+            const visit = (rules, base, depth) => {
+                for (const rule of Array.from(rules || [])) {
+                    if (faces.length >= 100) return;
+                    if (rule.type === 5) {
+                        const style = rule.style;
+                        const src = String(style.getPropertyValue("src") || "");
+                        const urls = [];
+                        let at = src.indexOf("url(");
+                        while (at >= 0 && urls.length < 5) {
+                            const close = src.indexOf(")", at);
+                            if (close < 0) break;
+                            let address = src.slice(at + 4, close).trim();
+                            if (address[0] === '"' || address[0] === "'") address = address.slice(1, -1);
+                            try { urls.push(new URL(address, base).href.slice(0, 2000)); } catch (error) {}
+                            at = src.indexOf("url(", close);
                         }
+                        faces.push({family: String(style.getPropertyValue("font-family") || "").slice(0, 200),
+                                    display: String(style.getPropertyValue("font-display") || "auto").toLowerCase(), urls});
+                    } else if (depth < 4) {
+                        // @import's sheet, or @media and @supports' rules.
+                        try {
+                            if (rule.styleSheet) visit(rule.styleSheet.cssRules, rule.styleSheet.href || base, depth + 1);
+                            else if (rule.cssRules) visit(rule.cssRules, base, depth + 1);
+                        } catch (error) {}
                     }
-                };
-                for (const sheet of Array.from(document.styleSheets).slice(0, 200)) {
-                    try { visit(sheet.cssRules, sheet.href || location.href, 0); } catch (error) {}
                 }
-                info.fontFaces = JSON.stringify(faces);
-            } catch (error) {}
-            try {
-                const root = document.documentElement;
-                if (root) {
-                    let elements = 0, depth = 0, children = 0;
-                    const walk = [[root, 1]];
-                    while (walk.length && elements < 50000) {
-                        const [node, level] = walk.pop();
-                        elements += 1;
-                        if (level > depth) depth = level;
-                        const count = node.childElementCount;
-                        if (count > children) children = count;
-                        for (let child = node.firstElementChild; child; child = child.nextElementSibling) walk.push([child, level + 1]);
-                    }
-                    info.domElements = elements;
-                    info.domDepth = depth;
-                    info.domChildren = children;
+            };
+            for (const sheet of Array.from(document.styleSheets).slice(0, 200)) {
+                try { visit(sheet.cssRules, sheet.href || location.href, 0); } catch (error) {}
+            }
+            info.fontFaces = JSON.stringify(faces);
+        } catch (error) {}
+        try {
+            const root = document.documentElement;
+            if (root) {
+                let elements = 0, depth = 0, children = 0;
+                const walk = [[root, 1]];
+                while (walk.length && elements < 50000) {
+                    const [node, level] = walk.pop();
+                    elements += 1;
+                    if (level > depth) depth = level;
+                    const count = node.childElementCount;
+                    if (count > children) children = count;
+                    for (let child = node.firstElementChild; child; child = child.nextElementSibling) walk.push([child, level + 1]);
                 }
-            } catch (error) {}
-            return info;
-        })()
-        """
+                info.domElements = elements;
+                info.domDepth = depth;
+                info.domChildren = children;
+            }
+        } catch (error) {}
+        return info;
+    })()
+    """
 
     /// Just before a recording stops: the page's clock lined up with the
     /// timeline's (a console.timeStamp the recording catches) and its
     /// marks, measures, milestones and shifts (DeveloperPerformancePageTimings), and
     /// what pageInfo says.
     static func recording(_ web: WKWebView) async -> [String: Any]? {
-        guard var page = await call(web, "api.recording()") as? [String: Any] else { return nil }
-        let info = try? await web.callAsyncJavaScript("return \(pageInfo);", arguments: [:], in: nil, contentWorld: world)
+        guard var page = await call(web, "api.recording()") as? [String: Any] else {
+            return nil
+        }
+        let info = try? await web.callAsyncJavaScript(
+            "return \(pageInfo);",
+            arguments: [:],
+            in: nil,
+            contentWorld: world
+        )
         if var info = info as? [String: Any] {
             // WebKit's naturalWidth of a scaled-down image is its decoded size.
-            if let text = info["pageImages"] as? String, let data = text.data(using: .utf8),
+            if let text = info["pageImages"] as? String,
+               let data = text.data(using: .utf8),
                let images = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
                 let ratio = Double(info["devicePixelRatio"] as? String ?? "") ?? 1
                 let corrected = await DeveloperImageNaturalSize.correct(images, ratio: ratio, in: web)
                 if let json = try? JSONSerialization.data(withJSONObject: corrected),
-                   let string = String(data: json, encoding: .utf8) { info["pageImages"] = string }
+                   let string = String(data: json, encoding: .utf8) {
+                    info["pageImages"] = string
+                }
             }
             page.merge(info) { current, _ in current }
         }
@@ -449,14 +529,18 @@ final class DeveloperLiveMetricsModel: ObservableObject {
 
     /// One of a recorded layout shift's moved elements in Elements.
     func revealShiftNode(index: Int, node: Int) {
-        reveal("api.shiftNode(\(index), \(node))",
-               missing: "This node is no longer in the page, or the recording came from another page.")
+        reveal(
+            "api.shiftNode(\(index), \(node))",
+            missing: "This node is no longer in the page, or the recording came from another page."
+        )
     }
 
     /// Shows the element in the Elements panel, once Elements has read the
     /// document afresh (as the Media tool's reveal does).
     private func reveal(_ call: String, missing: String) {
-        guard let session, let web = session.web else { return }
+        guard let session, let web = session.web else {
+            return
+        }
         session.hideHighlight()
         let switching = session.panel != .elements
         let before = session.root
@@ -466,17 +550,19 @@ final class DeveloperLiveMetricsModel: ObservableObject {
             // can't evaluate in: it says where the element is, as a path of
             // child positions, and the page's document is asked for that.
             let path = await Self.call(web, """
-                (() => { let node = \(call); const steps = [];
-                  while (node && node.parentElement) { steps.unshift(Array.prototype.indexOf.call(node.parentElement.children, node) + 1); node = node.parentElement; }
-                  return node === document.documentElement ? steps : null; })()
-                """) as? [Int]
+            (() => { let node = \(call); const steps = [];
+              while (node && node.parentElement) { steps.unshift(Array.prototype.indexOf.call(node.parentElement.children, node) + 1); node = node.parentElement; }
+              return node === document.documentElement ? steps : null; })()
+            """) as? [Int]
             guard let path else {
                 session.message = missing
                 return
             }
             let expression = "[\(path.map(String.init).joined(separator: ","))].reduce((node, index) => node && node.children[index - 1], document.documentElement) || null"
             for _ in 0..<40 where switching {
-                guard session.root == before || session.root == nil else { break }
+                guard session.root == before || session.root == nil else {
+                    break
+                }
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard let node = await Self.node(session, expression) else {
@@ -495,13 +581,20 @@ final class DeveloperLiveMetricsModel: ObservableObject {
     static func node(_ session: DeveloperToolsSession, _ expression: String) async -> Int? {
         let target = session.runtimeTargetID
         guard let reply = try? await session.command("Runtime.evaluate", [
-            "expression": expression, "objectGroup": objectGroup,
-            "doNotPauseOnExceptionsAndMuteConsole": true, "includeCommandLineAPI": false,
-        ], targetID: target), reply["wasThrown"] as? Bool != true,
-            let object = (reply["result"] as? [String: Any])?["objectId"] as? String else { return nil }
+            "expression": expression,
+            "objectGroup": objectGroup,
+            "doNotPauseOnExceptionsAndMuteConsole": true,
+            "includeCommandLineAPI": false,
+        ], targetID: target),
+        reply["wasThrown"] as? Bool != true,
+        let object = (reply["result"] as? [String: Any])?["objectId"] as? String else {
+            return nil
+        }
         let node = try? await session.command("DOM.requestNode", ["objectId": object], targetID: session.domTargetID)
         _ = try? await session.command("Runtime.releaseObject", ["objectId": object], targetID: target)
-        guard let id = (node?["nodeId"] as? NSNumber)?.intValue, id > 0 else { return nil }
+        guard let id = (node?["nodeId"] as? NSNumber)?.intValue, id > 0 else {
+            return nil
+        }
         return id
     }
 }
@@ -545,8 +638,10 @@ struct DeveloperLiveMetricsView: View {
             switch reading {
             case .unavailable:
                 Text("Not available in WebKit").font(.system(size: 12)).foregroundStyle(.secondary)
-                    .help(vital == .lcp ? "This version of WebKit has no largest-contentful-paint entries."
-                                        : "This version of WebKit has no event timing entries.")
+                    .help(
+                        vital == .lcp ? "This version of WebKit has no largest-contentful-paint entries."
+                            : "This version of WebKit has no event timing entries."
+                    )
             case .waiting:
                 Text("-").font(.system(size: 22, weight: .semibold)).foregroundStyle(.secondary)
             case .value(let value):
@@ -582,7 +677,9 @@ struct DeveloperLiveMetricsView: View {
         case .cls:
             if metrics.clsEstimated {
                 Text("Estimated").font(.system(size: 11)).foregroundStyle(.secondary)
-                    .help("This version of WebKit has no layout-shift entries, so shifts are estimated from how the page's elements move.")
+                    .help(
+                        "This version of WebKit has no layout-shift entries, so shifts are estimated from how the page's elements move."
+                    )
             }
         case .inp:
             if metrics.inp != nil, let event = metrics.inpEvent {

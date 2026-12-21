@@ -21,13 +21,18 @@ final class HistoryClickTests: XCTestCase {
 
     override func tearDown() async throws {
         TabClick.forget()
-        for window in windows { window.contentView = nil; window.close() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
         for browser in browsers {
             browser.window = nil
             browser.cancelTabEdit()
             browser.closeAll()
         }
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         windows.removeAll()
         browsers.removeAll()
         try await super.tearDown()
@@ -86,7 +91,9 @@ final class HistoryClickTests: XCTestCase {
         // loads is kept until it has been: the panel's onAppear must find
         // them there, or it opens on a list with no rows.
         for _ in 0..<100 {
-            if browser.history.everything().count == 2 { break }
+            if browser.history.everything().count == 2 {
+                break
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
         XCTAssertEqual(browser.history.everything().count, 2, "both pages are listed")
@@ -94,13 +101,19 @@ final class HistoryClickTests: XCTestCase {
     }
 
     private func panel(_ browser: Browser) throws -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 600, height: 700),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 600, height: 700),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         // Flexible, so the hosting view fills the window: the card keeps its
         // own height, its list the 420 points it asks for.
-        let host = NSHostingView(rootView: HistoryPanel(browser: browser)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
+        let host = NSHostingView(
+            rootView: HistoryPanel(browser: browser)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        )
         host.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
         window.contentView = host
         window.orderFrontRegardless()
@@ -112,7 +125,12 @@ final class HistoryClickTests: XCTestCase {
     /// Clicks down the list, top to bottom, until a row answers: the first
     /// is the page last seen, which is the one the assertions expect.
     @discardableResult
-    private func clickRow(in window: NSWindow, browser: Browser, command: Bool, shift: Bool = false) async throws -> (id: UUID, address: URL?) {
+    private func clickRow(
+        in window: NSWindow,
+        browser: Browser,
+        command: Bool,
+        shift: Bool = false
+    ) async throws -> (id: UUID, address: URL?) {
         let before = browser.tabs.count
         let first = try XCTUnwrap(browser.history.everything().first?.url)
         // Inside the list, never the field above it, whose press waits for
@@ -125,7 +143,9 @@ final class HistoryClickTests: XCTestCase {
                 let tab = try XCTUnwrap(browser.tabs.last { tab in tab.address == first }, "the row's page")
                 return (tab.id, tab.address)
             }
-            if !command, let active = browser.active, active.address == first { return (active.id, active.address) }
+            if !command, let active = browser.active, active.address == first {
+                return (active.id, active.address)
+            }
         }
         XCTFail("no history row was under the clicks")
         throw CocoaError(.fileNoSuchFile)
@@ -135,10 +155,16 @@ final class HistoryClickTests: XCTestCase {
     /// field's own scroll view, a line high, is not it.
     private func listBounds(in window: NSWindow) -> NSRect? {
         func all(_ view: NSView, _ into: inout [NSScrollView]) {
-            if let scroll = view as? NSScrollView { into.append(scroll) }
-            for sub in view.subviews { all(sub, &into) }
+            if let scroll = view as? NSScrollView {
+                into.append(scroll)
+            }
+            for sub in view.subviews {
+                all(sub, &into)
+            }
         }
-        guard let host = window.contentView else { return nil }
+        guard let host = window.contentView else {
+            return nil
+        }
         var scrolls: [NSScrollView] = []
         all(host, &scrolls)
         return scrolls
@@ -151,9 +177,14 @@ final class HistoryClickTests: XCTestCase {
     private func click(_ point: NSPoint, in window: NSWindow, command: Bool, shift: Bool = false) async throws {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try XCTUnwrap(NSEvent.mouseEvent(
-                with: type, location: point, modifierFlags: NSEvent.ModifierFlags(command ? [.command] : []).union(shift ? [.shift] : []),
+                with: type,
+                location: point,
+                modifierFlags: NSEvent.ModifierFlags(command ? [.command] : []).union(shift ? [.shift] : []),
                 timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
                 pressure: type == .leftMouseUp ? 0 : 1
             ))
             NSApp.sendEvent(event)

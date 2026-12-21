@@ -18,7 +18,9 @@ struct DeveloperHeapStringScan: Sendable {
     let values: [Int: String]
     let checked: Int
     let total: Int
-    var truncated: Bool { checked < total }
+    var truncated: Bool {
+        checked < total
+    }
 }
 
 /// Summary's filters over a parsed snapshot. JavaScriptCore's snapshots
@@ -59,8 +61,12 @@ extension DeveloperHeapSnapshot {
         for (index, (value, nodes)) in shared.enumerated() {
             let sorted = nodes.sorted { retained[$0] != retained[$1] ? retained[$0] > retained[$1] : $0 < $1 }
             classes.append(DeveloperHeapClass(
-                name: Self.quoted(value), index: index, count: nodes.count,
-                shallowSize: nodes.reduce(0) { $0 + sizes[$1] }, retainedSize: nodes.reduce(0) { $0 + retained[$1] }))
+                name: Self.quoted(value),
+                index: index,
+                count: nodes.count,
+                shallowSize: nodes.reduce(0) { $0 + sizes[$1] },
+                retainedSize: nodes.reduce(0) { $0 + retained[$1] }
+            ))
             instances.append(sorted)
         }
         return DeveloperHeapGrouping(classes: classes, instances: instances)
@@ -78,7 +84,9 @@ extension DeveloperHeapSnapshot {
     /// nodes, and every object the GC roots reach only through one of them.
     func retained(byDetached detached: Set<Int>) -> DeveloperHeapGrouping {
         var stop = [Bool](repeating: false, count: nodeCount)
-        for node in detached where stop.indices.contains(node) && node != root { stop[node] = true }
+        for node in detached where stop.indices.contains(node) && node != root {
+            stop[node] = true
+        }
         let reached = reachableFromRoot(stoppingAt: stop)
         return grouping { node in isReachable(node) && (stop[node] || !reached[node]) }
     }
@@ -87,7 +95,9 @@ extension DeveloperHeapSnapshot {
     /// maps of wrapped objects and saved results.
     func consoleHolders() -> [Int] {
         let scripts = Set(references(named: Self.consoleHolderNames[0]).map(\.from))
-        guard !scripts.isEmpty else { return [] }
+        guard !scripts.isEmpty else {
+            return []
+        }
         return Self.consoleHolderNames.flatMap { references(named: $0) }
             .filter { scripts.contains($0.from) }.map(\.to)
     }
@@ -96,8 +106,12 @@ extension DeveloperHeapSnapshot {
     /// roots reach only through the console's holders, not the holders.
     func retainedByConsole() -> DeveloperHeapGrouping {
         var stop = [Bool](repeating: false, count: nodeCount)
-        for node in consoleHolders() where stop.indices.contains(node) { stop[node] = true }
-        guard stop.contains(true) else { return DeveloperHeapGrouping(classes: [], instances: []) }
+        for node in consoleHolders() where stop.indices.contains(node) {
+            stop[node] = true
+        }
+        guard stop.contains(true) else {
+            return DeveloperHeapGrouping(classes: [], instances: [])
+        }
         let reached = reachableFromRoot(stoppingAt: stop)
         return grouping { node in isReachable(node) && !reached[node] }
     }
@@ -105,9 +119,15 @@ extension DeveloperHeapSnapshot {
     /// Summary's classes and instances for the objects `including` keeps.
     private func grouping(_ including: (Int) -> Bool) -> DeveloperHeapGrouping {
         let mask = (0..<nodeCount).map(including)
-        let (classes, instances) = Self.summarize(classIndexes: classIndexes, names: classNames, sizes: sizes,
-                                                  retained: retained, dominators: dominators, root: root,
-                                                  including: mask)
+        let (classes, instances) = Self.summarize(
+            classIndexes: classIndexes,
+            names: classNames,
+            sizes: sizes,
+            retained: retained,
+            dominators: dominators,
+            root: root,
+            including: mask
+        )
         return DeveloperHeapGrouping(classes: classes, instances: instances)
     }
 }

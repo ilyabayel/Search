@@ -28,11 +28,16 @@ enum UpdateNotice {
 
     /// What there is to show for a stage, if anything.
     static func shown(_ stage: Updater.Stage, on: Bool, hidden: Int) -> (kind: Kind, build: Int)? {
-        guard on else { return nil }
+        guard on else {
+            return nil
+        }
         switch stage {
-        case .ready(let release) where release.build != hidden: return (.ready, release.build)
-        case .waiting(let release) where release.build != hidden: return (.waiting, release.build)
-        default: return nil
+        case .ready(let release) where release.build != hidden:
+            return (.ready, release.build)
+        case .waiting(let release) where release.build != hidden:
+            return (.waiting, release.build)
+        default:
+            return nil
         }
     }
 
@@ -41,14 +46,20 @@ enum UpdateNotice {
         shown(updater.stage, on: prefs.showsUpdateReady, hidden: prefs.updateHiddenBuild)
     }
 
-    static func title(_ kind: Kind) -> String { kind == .ready ? "Update ready" : "Update available" }
-    static func button(_ kind: Kind) -> String { kind == .ready ? "Restart" : "Install" }
+    static func title(_ kind: Kind) -> String {
+        kind == .ready ? "Update ready" : "Update available"
+    }
+    static func button(_ kind: Kind) -> String {
+        kind == .ready ? "Restart" : "Install"
+    }
 
     @MainActor
     static func act(_ kind: Kind) {
         switch kind {
-        case .ready: Updater.shared.relaunch()
-        case .waiting: Updater.shared.install()
+        case .ready:
+            Updater.shared.relaunch()
+        case .waiting:
+            Updater.shared.install()
         }
     }
 }
@@ -110,14 +121,18 @@ struct UpdateNoticeRow: View {
                 Button(UpdateNotice.button(shown.kind)) { UpdateNotice.act(shown.kind) }
                 Button("Hide") { prefs.updateHiddenBuild = shown.build }
             }
-            .help(shown.kind == .ready
-                  ? "A new version of Search is ready. Restart to use it, or it starts the next time you open Search."
-                  : "A new version of Search is out. Install fetches it; it starts at the next launch.")
+            .help(
+                shown.kind == .ready
+                    ? "A new version of Search is ready. Restart to use it, or it starts the next time you open Search."
+                    : "A new version of Search is out. Install fetches it; it starts at the next launch."
+            )
             .animation(Motion.quick, value: hovering)
         }
     }
 
-    private func title(_ kind: UpdateNotice.Kind) -> some View { title(UpdateNotice.title(kind)) }
+    private func title(_ kind: UpdateNotice.Kind) -> some View {
+        title(UpdateNotice.title(kind))
+    }
 
     private func title(_ words: String) -> some View {
         Text(words)
@@ -162,9 +177,11 @@ struct UpdateNoticeTile: View {
                 Button(UpdateNotice.button(shown.kind)) { UpdateNotice.act(shown.kind) }
                 Button("Hide") { prefs.updateHiddenBuild = shown.build }
             }
-            .help(shown.kind == .ready
-                  ? "Update ready: a new version of Search is waiting. Click to restart and use it."
-                  : "Update available: a new version of Search is out. Click to install it.")
+            .help(
+                shown.kind == .ready
+                    ? "Update ready: a new version of Search is waiting. Click to restart and use it."
+                    : "Update available: a new version of Search is out. Click to install it."
+            )
             .accessibilityLabel(UpdateNotice.title(shown.kind))
             .animation(Motion.quick, value: hovering)
         }
@@ -204,9 +221,11 @@ struct UpdateNoticePill: View {
                 Button(UpdateNotice.button(shown.kind)) { UpdateNotice.act(shown.kind) }
                 Button("Hide") { prefs.updateHiddenBuild = shown.build }
             }
-            .help(shown.kind == .ready
-                  ? "A new version of Search is ready. Click to restart and use it."
-                  : "A new version of Search is out. Click to install it.")
+            .help(
+                shown.kind == .ready
+                    ? "A new version of Search is ready. Click to restart and use it."
+                    : "A new version of Search is out. Click to install it."
+            )
             .animation(Motion.quick, value: hovering)
         }
     }

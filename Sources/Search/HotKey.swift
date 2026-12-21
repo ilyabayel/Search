@@ -27,10 +27,18 @@ enum HotKey {
     /// Carbon's modifier flags for a key Settings recorded.
     nonisolated static func modifiers(of combo: KeyCombo) -> UInt32 {
         var flags: UInt32 = 0
-        if combo.command { flags |= UInt32(cmdKey) }
-        if combo.shift { flags |= UInt32(shiftKey) }
-        if combo.option { flags |= UInt32(optionKey) }
-        if combo.control { flags |= UInt32(controlKey) }
+        if combo.command {
+            flags |= UInt32(cmdKey)
+        }
+        if combo.shift {
+            flags |= UInt32(shiftKey)
+        }
+        if combo.option {
+            flags |= UInt32(optionKey)
+        }
+        if combo.control {
+            flags |= UInt32(controlKey)
+        }
         return flags
     }
 
@@ -38,13 +46,17 @@ enum HotKey {
     /// it — another app's already, or one it keeps for itself.
     @discardableResult
     static func set(code: UInt16, modifiers: UInt32) -> OSStatus {
-        if let current, registered != nil, current.code == UInt32(code), current.modifiers == modifiers { return noErr }
+        if let current, registered != nil, current.code == UInt32(code), current.modifiers == modifiers {
+            return noErr
+        }
         clear()
         installHandler()
         var key: EventHotKeyRef?
         let id = EventHotKeyID(signature: launcherSignature, id: 1)
         let status = RegisterEventHotKey(UInt32(code), modifiers, id, GetApplicationEventTarget(), 0, &key)
-        guard status == noErr, let key else { return status == noErr ? OSStatus(eventInternalErr) : status }
+        guard status == noErr, let key else {
+            return status == noErr ? OSStatus(eventInternalErr) : status
+        }
         registered = key
         current = (UInt32(code), modifiers)
         return noErr
@@ -52,12 +64,16 @@ enum HotKey {
 
     /// The key given back to the app in front.
     static func clear() {
-        if let registered { UnregisterEventHotKey(registered) }
+        if let registered {
+            UnregisterEventHotKey(registered)
+        }
         registered = nil
         current = nil
     }
 
-    static var isSet: Bool { registered != nil }
+    static var isSet: Bool {
+        registered != nil
+    }
 
     /// One of macOS's own keys, switched on in System Settings › Keyboard ›
     /// Keyboard Shortcuts: a screenshot, Mission Control, Spotlight, the
@@ -67,7 +83,9 @@ enum HotKey {
     static func usedByMacOS(code: UInt16, modifiers: UInt32) -> Bool {
         var list: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&list) == noErr,
-              let entries = list?.takeRetainedValue() as? [[String: Any]] else { return false }
+              let entries = list?.takeRetainedValue() as? [[String: Any]] else {
+            return false
+        }
         return usedByMacOS(code: code, modifiers: modifiers, in: entries)
     }
 
@@ -78,7 +96,9 @@ enum HotKey {
         return entries.contains { entry in
             guard entry[kHISymbolicHotKeyEnabled as String] as? Bool == true,
                   entry[kHISymbolicHotKeyCode as String] as? Int == Int(code),
-                  let flags = entry[kHISymbolicHotKeyModifiers as String] as? Int else { return false }
+                  let flags = entry[kHISymbolicHotKeyModifiers as String] as? Int else {
+                return false
+            }
             return UInt32(truncatingIfNeeded: flags) & held == modifiers & held
         }
     }
@@ -86,13 +106,24 @@ enum HotKey {
     /// Once, for as long as the app runs: the key's presses come to the
     /// application's own event target.
     private static func installHandler() {
-        guard handler == nil else { return }
+        guard handler == nil else {
+            return
+        }
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             var id = EventHotKeyID()
-            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
-                                           nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            guard status == noErr, id.signature == launcherSignature else { return OSStatus(eventNotHandledErr) }
+            let status = GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &id
+            )
+            guard status == noErr, id.signature == launcherSignature else {
+                return OSStatus(eventNotHandledErr)
+            }
             DispatchQueue.main.async { MainActor.assumeIsolated { HotKey.pressed?() } }
             return noErr
         }, 1, &type, nil, &handler)

@@ -43,7 +43,9 @@ final class FullScreenReveal: NSObject {
     /// to another browser (the profiles trading windows) takes that one's
     /// view, and a second reveal would put a second accessory in the title
     /// bar. The entry holds the reveal and not the window.
-    private struct Entry { weak var window: NSWindow?; let reveal: FullScreenReveal }
+    private struct Entry { weak var window: NSWindow?
+        let reveal: FullScreenReveal
+    }
     private static var kept: [ObjectIdentifier: Entry] = [:]
 
     /// The reveal for `window`, made on first ask. Asked again for another
@@ -60,7 +62,8 @@ final class FullScreenReveal: NSObject {
         if let reveal = kept[ObjectIdentifier(window)]?.reveal {
             // Unless another window's reveal follows it now: after a trade
             // the browser that left this window is in the other one.
-            if let old = reveal.browser, old !== browser,
+            if let old = reveal.browser,
+               old !== browser,
                !kept.values.contains(where: { $0.reveal !== reveal && $0.reveal.browser === old }) {
                 old.revealInset = 0
             }
@@ -89,7 +92,9 @@ final class FullScreenReveal: NSObject {
     /// Entering full screen: the accessory goes in, so there is something in
     /// the title bar to say how far the reveal is out.
     func entering() {
-        guard let window, accessory == nil else { return }
+        guard let window, accessory == nil else {
+            return
+        }
         let bar = Self.makeAccessory()
         window.addTitlebarAccessoryViewController(bar)
         accessory = bar
@@ -120,7 +125,9 @@ final class FullScreenReveal: NSObject {
 
     /// Leaving it: out again, and nothing is kept for the reveal.
     func leaving() {
-        if let accessory, sliding { accessory.removeObserver(self, forKeyPath: Self.revealKey) }
+        if let accessory, sliding {
+            accessory.removeObserver(self, forKeyPath: Self.revealKey)
+        }
         sliding = false
         let accessory = self.accessory
         self.accessory = nil
@@ -132,9 +139,15 @@ final class FullScreenReveal: NSObject {
         browser?.revealInset = 0
     }
 
-    override nonisolated func observeValue(forKeyPath keyPath: String?, of object: Any?,
-                                           change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
-        guard keyPath == Self.revealKey else { return }
+    override nonisolated func observeValue(
+        forKeyPath keyPath: String?,
+        of object: Any?,
+        change: [NSKeyValueChangeKey: Any]?,
+        context: UnsafeMutableRawPointer?
+    ) {
+        guard keyPath == Self.revealKey else {
+            return
+        }
         MainActor.assumeIsolated { measure() }
     }
 
@@ -147,13 +160,20 @@ final class FullScreenReveal: NSObject {
     /// in the content is no good. Then walk up from our accessory, to the
     /// outermost title bar view short of a window's root or content.
     var container: NSView? {
-        if let window, let content = window.contentView,
+        if let window,
+           let content = window.contentView,
            let asked = window.standardWindowButton(.closeButton)?.superview?.superview,
-           !asked.isDescendant(of: content) { return asked }
-        guard var view = accessory?.view else { return nil }
+           !asked.isDescendant(of: content) {
+            return asked
+        }
+        guard var view = accessory?.view else {
+            return nil
+        }
         while let parent = view.superview {
             // Stop below a window's root or its content: the container sits in one.
-            if parent.superview == nil || parent === parent.window?.contentView { return view }
+            if parent.superview == nil || parent === parent.window?.contentView {
+                return view
+            }
             view = parent
         }
         return nil
@@ -161,15 +181,25 @@ final class FullScreenReveal: NSObject {
 
     /// The window the title bar slides in, followed as it moves.
     private func follow(_ bar: NSWindow?) {
-        guard bar !== watched else { return }
-        for move in moves { NotificationCenter.default.removeObserver(move) }
+        guard bar !== watched else {
+            return
+        }
+        for move in moves {
+            NotificationCenter.default.removeObserver(move)
+        }
         moves = []
         watched = bar
-        guard let bar else { return }
+        guard let bar else {
+            return
+        }
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-            moves.append(NotificationCenter.default.addObserver(forName: name, object: bar, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.measure() }
-            })
+            moves
+                .append(
+                    NotificationCenter.default
+                        .addObserver(forName: name, object: bar, queue: .main) { [weak self] _ in
+                            MainActor.assumeIsolated { self?.measure() }
+                        }
+                )
         }
     }
 
@@ -199,7 +229,9 @@ final class FullScreenReveal: NSObject {
     }
 
     func measure() {
-        guard let window, let browser else { return }
+        guard let window, let browser else {
+            return
+        }
         let full = accessory != nil && window.styleMask.contains(.fullScreen)
         let content = window.contentView
         let bar = full ? container : nil
@@ -210,22 +242,28 @@ final class FullScreenReveal: NSObject {
         }
         var inset: CGFloat = 0
         if let content, let bar, let barWindow = bar.window {
-            if barWindow !== window { follow(barWindow) }
+            if barWindow !== window {
+                follow(barWindow)
+            }
             let contentTop = window.convertToScreen(content.convert(content.bounds, to: nil)).maxY
             let barBottom = barWindow.convertToScreen(bar.convert(bar.bounds, to: nil)).minY
-            let amount = sliding ? (accessory?.value(forKey: Self.revealKey) as? NSNumber).map { CGFloat($0.doubleValue) } : nil
+            let amount = sliding ? (accessory?.value(forKey: Self.revealKey) as? NSNumber)
+                .map { CGFloat($0.doubleValue) } : nil
             inset = FullScreenReveal.inset(
                 fullScreen: true,
                 shown: barWindow.isVisible && barWindow.alphaValue > 0.01 && !bar.isHiddenOrHasHiddenAncestor,
                 inContent: bar.isDescendant(of: content),
                 revealAmount: amount,
                 contentTop: contentTop,
-                barBottom: barBottom)
+                barBottom: barBottom
+            )
         }
         // Set only when it moves: each set redraws the whole window and
         // rebuilds its menus, and the layout rect changes at every step of
         // a resize.
-        if browser.revealInset != inset { browser.revealInset = inset }
+        if browser.revealInset != inset {
+            browser.revealInset = inset
+        }
     }
 
     /// How far down from the top of the window's content the bars start:
@@ -235,10 +273,20 @@ final class FullScreenReveal: NSObject {
     /// themselves), with the title bar away, or before it has begun to slide.
     /// Nothing from a bar in the content either (`inContent`). The push moves
     /// that bar, so each measure would add to the last (#2135).
-    nonisolated static func inset(fullScreen: Bool, shown: Bool, inContent: Bool, revealAmount: CGFloat?,
-                                  contentTop: CGFloat, barBottom: CGFloat) -> CGFloat {
-        guard fullScreen, shown, !inContent else { return 0 }
-        if let revealAmount, revealAmount <= 0 { return 0 }
+    nonisolated static func inset(
+        fullScreen: Bool,
+        shown: Bool,
+        inContent: Bool,
+        revealAmount: CGFloat?,
+        contentTop: CGFloat,
+        barBottom: CGFloat
+    ) -> CGFloat {
+        guard fullScreen, shown, !inContent else {
+            return 0
+        }
+        if let revealAmount, revealAmount <= 0 {
+            return 0
+        }
         return max(0, (contentTop - barBottom).rounded())
     }
 }

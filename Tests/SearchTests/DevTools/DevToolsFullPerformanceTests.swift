@@ -17,10 +17,10 @@ extension DevToolsFullTests {
         XCTAssertEqual(models["beforeFirstPaint"] as? Bool, true, "\(models)")
 
         _ = try await web.evaluateJavaScript("""
-            window.addEventListener('search-fixture-window', function globalProbe() {});
-            document.addEventListener('search-fixture-document', function documentProbe() {});
-            true
-            """)
+        window.addEventListener('search-fixture-window', function globalProbe() {});
+        document.addEventListener('search-fixture-document', function documentProbe() {});
+        true
+        """)
         let listeners = try await perform("sources.globalListeners", [:])
         XCTAssertNil(listeners["error"])
         XCTAssertTrue((listeners["types"] as? [String] ?? []).contains("search-fixture-window"), "\(listeners)")
@@ -36,7 +36,8 @@ extension DevToolsFullTests {
         XCTAssertEqual(cleared["cleared"] as? Bool, true)
         try await Task.sleep(for: .milliseconds(300))
 
-        _ = try await web.evaluateJavaScript("document.getElementById('title').style.transform = 'translateX(35px)'; true")
+        _ = try await web
+            .evaluateJavaScript("document.getElementById('title').style.transform = 'translateX(35px)'; true")
         try await Task.sleep(for: .milliseconds(500))
         let transformed = try await perform("performance.liveMetrics", [:])
         XCTAssertEqual(transformed["layoutShifts"] as? [[String]], [], "compositing is not a layout shift")
@@ -46,7 +47,9 @@ extension DevToolsFullTests {
         for _ in 0..<30 {
             let log = try await perform("performance.liveMetrics", [:])
             moved = log["layoutShifts"] as? [[String]] ?? []
-            if moved.contains(where: { $0.contains(where: { $0.hasPrefix("h1#title") }) }) { break }
+            if moved.contains(where: { $0.contains(where: { $0.hasPrefix("h1#title") }) }) {
+                break
+            }
             try await Task.sleep(for: .milliseconds(100))
         }
         XCTAssertTrue(moved.contains { $0.contains(where: { $0.hasPrefix("h1#title") }) }, "\(moved)")

@@ -18,7 +18,12 @@ final class ExtensionPinnedTabTests: XCTestCase {
     private func context() async throws -> (URL, WKWebExtensionContext) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ext-pinned-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let manifest: [String: Any] = ["manifest_version": 3, "name": "Pins a tab", "version": "1", "permissions": ["tabs"]]
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Pins a tab",
+            "version": "1",
+            "permissions": ["tabs"],
+        ]
         try JSONSerialization.data(withJSONObject: manifest).write(to: folder.appendingPathComponent("manifest.json"))
         return (folder, WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: folder)))
     }
@@ -33,12 +38,16 @@ final class ExtensionPinnedTabTests: XCTestCase {
         let groups = prefs.usesTabGroups
         prefs.usesTabGroups = false
         defer {
-            for tab in browser.tabs where tab.pin != nil { browser.unpin(tab) }
+            for tab in browser.tabs where tab.pin != nil {
+                browser.unpin(tab)
+            }
             browser.closeAll()
             prefs.usesTabGroups = groups
         }
         for count in 1...4 {
-            if count > 1 { browser.newTab() }
+            if count > 1 {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "https://example.com/\(count)")!, title: "Tab \(count)")
         }
         let yours = browser.tabs[0]

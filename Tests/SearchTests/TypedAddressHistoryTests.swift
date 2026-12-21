@@ -18,10 +18,16 @@ final class TypedAddressHistoryTests: XCTestCase {
         let page = LocalPageServer.Page(type: "text/html", body: "<title>Done</title>")
         let target = try LocalPageServer(["/done": page])
         defer { target.stop() }
-        let url = try XCTUnwrap(URL(string: target.url("/done").absoluteString
-            .replacingOccurrences(of: "127.0.0.1", with: "localhost")))
-        let moved = LocalPageServer.Page(status: "302 Found", type: "text/html",
-            body: "", headers: ["Location": url.absoluteString])
+        let url = try XCTUnwrap(URL(
+            string: target.url("/done").absoluteString
+                .replacingOccurrences(of: "127.0.0.1", with: "localhost")
+        ))
+        let moved = LocalPageServer.Page(
+            status: "302 Found",
+            type: "text/html",
+            body: "",
+            headers: ["Location": url.absoluteString]
+        )
         let server = try LocalPageServer(["/redirect": moved])
         defer { server.stop() }
         let root = try LocalPageServer(["/": moved])
@@ -30,7 +36,9 @@ final class TypedAddressHistoryTests: XCTestCase {
         let failed = dead.url("/missing")
         dead.stop()
         let history = browser.history(of: tab)
-        func recorded(_ address: URL) -> Bool { history.everything().contains { $0.url == address } }
+        func recorded(_ address: URL) -> Bool {
+            history.everything().contains { $0.url == address }
+        }
         browser.submit(address: failed)
         try await wait { tab.failure != nil }
         tab.go(to: url)
@@ -43,7 +51,9 @@ final class TypedAddressHistoryTests: XCTestCase {
         // a visit more to the host it was typed by.
         let bare = root.url("")
         XCTAssertFalse(bare.absoluteString.hasSuffix("/"))
-        func host() -> Int { history.visits(to: ["127.0.0.1"])["127.0.0.1"] ?? 0 }
+        func host() -> Int {
+            history.visits(to: ["127.0.0.1"])["127.0.0.1"] ?? 0
+        }
         let before = host()
         browser.submit(address: bare)
         try await wait { host() > before }
@@ -51,7 +61,9 @@ final class TypedAddressHistoryTests: XCTestCase {
 
     private func wait(until ready: () -> Bool) async throws {
         for _ in 0..<250 {
-            if ready() { return }
+            if ready() {
+                return
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
         XCTFail("The navigation did not settle")

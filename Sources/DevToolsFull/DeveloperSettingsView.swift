@@ -10,15 +10,22 @@ enum DeveloperSettingsSection: String, CaseIterable, Identifiable {
     case throttling = "Throttling"
     case shortcuts = "Shortcuts"
 
-    var id: Self { self }
+    var id: Self {
+        self
+    }
 
     var icon: String {
         switch self {
-        case .preferences: return "gearshape"
-        case .workspace: return "folder"
-        case .throttling: return "speedometer"
-        case .ignoreList: return "eye.slash"
-        case .shortcuts: return "keyboard"
+        case .preferences:
+            return "gearshape"
+        case .workspace:
+            return "folder"
+        case .throttling:
+            return "speedometer"
+        case .ignoreList:
+            return "eye.slash"
+        case .shortcuts:
+            return "keyboard"
         }
     }
 }
@@ -43,7 +50,9 @@ enum DeveloperToolsShortcuts {
         /// The action, for one the user can give other keys.
         let action: DeveloperShortcutAction?
 
-        static func fixed(_ title: String, _ keys: String) -> Item { Item(title: title, keys: keys, action: nil) }
+        static func fixed(_ title: String, _ keys: String) -> Item {
+            Item(title: title, keys: keys, action: nil)
+        }
 
         static func editable(_ action: DeveloperShortcutAction) -> Item {
             Item(title: action.title, keys: action.defaults.map(\.display).joined(separator: ", "), action: action)
@@ -167,7 +176,9 @@ enum DeveloperToolsShortcuts {
     ]
 
     /// Every action the list lets the user give other keys.
-    static var actions: [DeveloperShortcutAction] { list.flatMap { $0.items.compactMap(\.action) } }
+    static var actions: [DeveloperShortcutAction] {
+        list.flatMap { $0.items.compactMap(\.action) }
+    }
 }
 
 /// Chrome DevTools' Settings, shown over DevTools.
@@ -200,11 +211,20 @@ struct DeveloperSettingsView: View {
                             .padding(.bottom, 10)
                     }
                     ForEach(DeveloperSettingsSection.allCases) { item in
-                        SettingsRailRow(icon: item.icon, title: item.rawValue, on: shell.settingsSection == item,
-                                        count: nil, chosen: chosen, compact: narrow) { shell.settingsSection = item }
+                        SettingsRailRow(
+                            icon: item.icon,
+                            title: item.rawValue,
+                            on: shell.settingsSection == item,
+                            count: nil,
+                            chosen: chosen,
+                            compact: narrow
+                        ) { shell.settingsSection = item }
                     }
                 }
-                .animation(Motion.reduced ? nil : .spring(response: 0.45, dampingFraction: 0.72), value: shell.settingsSection)
+                .animation(
+                    Motion.reduced ? nil : .spring(response: 0.45, dampingFraction: 0.72),
+                    value: shell.settingsSection
+                )
                 .padding(8)
             }
             .frame(width: narrow ? 52 : 180, alignment: .leading)
@@ -257,12 +277,21 @@ struct DeveloperSettingsView: View {
     private func section(_ section: DeveloperSettingsSection) -> some View {
         switch section {
         case .preferences:
-            DeveloperPreferencesSettings(session: session, store: session.consoleStore, debugger: session.debugger,
-                                         tools: tools, shell: shell)
-        case .workspace: DeveloperWorkspaceSettings(session: session)
-        case .throttling: DeveloperThrottlingSettings(tools: session.networkTools)
-        case .ignoreList: DeveloperIgnoreListSettings(debugger: session.debugger)
-        case .shortcuts: DeveloperShortcutsSettings()
+            DeveloperPreferencesSettings(
+                session: session,
+                store: session.consoleStore,
+                debugger: session.debugger,
+                tools: tools,
+                shell: shell
+            )
+        case .workspace:
+            DeveloperWorkspaceSettings(session: session)
+        case .throttling:
+            DeveloperThrottlingSettings(tools: session.networkTools)
+        case .ignoreList:
+            DeveloperIgnoreListSettings(debugger: session.debugger)
+        case .shortcuts:
+            DeveloperShortcutsSettings()
         }
     }
 }
@@ -283,7 +312,8 @@ private struct DeveloperShortcutsSettings: View {
                         set: { preset in
                             recorder.stop()
                             store.apply(preset)
-                        })) {
+                        }
+                    )) {
                         ForEach(DeveloperShortcutPreset.allCases) { Text($0.title).tag($0) }
                     }
                     .labelsHidden()
@@ -293,7 +323,9 @@ private struct DeveloperShortcutsSettings: View {
             ForEach(DeveloperToolsShortcuts.list, id: \.group) { group in
                 DeveloperSettingsGroup(group.group) {
                     ForEach(Array(group.items.enumerated()), id: \.element.title) { index, item in
-                        if index > 0 { Rule() }
+                        if index > 0 {
+                            Rule()
+                        }
                         if let action = item.action {
                             editableLine(action)
                         } else {
@@ -303,7 +335,9 @@ private struct DeveloperShortcutsSettings: View {
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                DeveloperSettingsNote("Inside DevTools these keys are DevTools’, as in Chrome; elsewhere they keep the browser’s meaning.")
+                DeveloperSettingsNote(
+                    "Inside DevTools these keys are DevTools’, as in Chrome; elsewhere they keep the browser’s meaning."
+                )
                 Spacer(minLength: 0)
                 Button("Restore default shortcuts") {
                     recorder.stop()
@@ -320,8 +354,11 @@ private struct DeveloperShortcutsSettings: View {
         let recording = recorder.action == action
         let overridden = store.bindings.isOverridden(action)
         let conflicts = overridden ? store.bindings.conflicts(for: action) : []
-        return Line(action.title,
-                    conflicts.isEmpty ? nil : "Also the shortcut for \(conflicts.map(\.title).joined(separator: ", ")).") {
+        return Line(
+            action.title,
+            conflicts
+                .isEmpty ? nil : "Also the shortcut for \(conflicts.map(\.title).joined(separator: ", "))."
+        ) {
             HStack(spacing: 8) {
                 if overridden {
                     Button("Reset") {
@@ -336,7 +373,10 @@ private struct DeveloperShortcutsSettings: View {
                     DeveloperShortcutKeyCap(
                         text: recording ? "Press a shortcut…"
                             : shortcuts.isEmpty ? "None" : shortcuts.map(\.display).joined(separator: ", "),
-                        editable: true, recording: recording, changed: overridden, empty: shortcuts.isEmpty
+                        editable: true,
+                        recording: recording,
+                        changed: overridden,
+                        empty: shortcuts.isEmpty
                     )
                 }
                 .buttonStyle(.plain)
@@ -364,7 +404,9 @@ private struct DeveloperShortcutKeyCap: View {
             .padding(.horizontal, 10)
             .frame(minWidth: 64, minHeight: 24)
             .background {
-                if editable { outline.fill(recording || hovering ? Palette.hover : Palette.ground) }
+                if editable {
+                    outline.fill(recording || hovering ? Palette.hover : Palette.ground)
+                }
             }
             .overlay(outline.strokeBorder(recording ? Palette.ink.opacity(0.4) : Palette.hairline, lineWidth: 1))
             .contentShape(Rectangle())
@@ -381,21 +423,42 @@ private struct DeveloperPreferencesSettings: View {
     /// Chrome's Sources preferences; DeveloperSourceMaps reads them.
     @AppStorage(DeveloperSourceMaps.javaScriptKey, store: DevDefaults.store) private var javaScriptSourceMaps = true
     @AppStorage(DeveloperSourceMaps.cssKey, store: DevDefaults.store) private var cssSourceMaps = true
-    @AppStorage(DeveloperElementsSettings.userAgentShadowDOMKey, store: DevDefaults.store) private var userAgentShadowDOM = false
+    @AppStorage(
+        DeveloperElementsSettings.userAgentShadowDOMKey,
+        store: DevDefaults.store
+    ) private var userAgentShadowDOM = false
     @AppStorage(DeveloperElementsSettings.wordWrapKey, store: DevDefaults.store) private var wordWrap = false
     @AppStorage(DeveloperElementsSettings.commentsKey, store: DevDefaults.store) private var comments = true
     @AppStorage(DeveloperElementsSettings.rulersKey, store: DevDefaults.store) private var rulers = true
-    @AppStorage(DeveloperElementsSettings.detailedTooltipKey, store: DevDefaults.store) private var detailedTooltip = true
+    @AppStorage(
+        DeveloperElementsSettings.detailedTooltipKey,
+        store: DevDefaults.store
+    ) private var detailedTooltip = true
     @AppStorage(DeveloperSourcesPreferences.codeFoldingKey, store: DevDefaults.store) private var codeFolding = false
-    @AppStorage(DeveloperSourcesPreferences.searchContentScriptsKey, store: DevDefaults.store) private var searchContentScripts = false
+    @AppStorage(
+        DeveloperSourcesPreferences.searchContentScriptsKey,
+        store: DevDefaults.store
+    ) private var searchContentScripts = false
     @AppStorage(DeveloperSourcesPreferences.autoRevealKey, store: DevDefaults.store) private var autoReveal = true
     @AppStorage(DeveloperSourcesPreferences.inlineValuesKey, store: DevDefaults.store) private var inlineValues = true
-    @AppStorage(DeveloperSourcesPreferences.tabMovesFocusKey, store: DevDefaults.store) private var tabMovesFocus = false
-    @AppStorage(DeveloperSourcesPreferences.detectIndentationKey, store: DevDefaults.store) private var detectIndentation = true
-    @AppStorage(DeveloperSourcesPreferences.defaultIndentationKey, store: DevDefaults.store) private var defaultIndentation = DeveloperSourcesPreferences.defaultIndentation
+    @AppStorage(
+        DeveloperSourcesPreferences.tabMovesFocusKey,
+        store: DevDefaults.store
+    ) private var tabMovesFocus = false
+    @AppStorage(
+        DeveloperSourcesPreferences.detectIndentationKey,
+        store: DevDefaults.store
+    ) private var detectIndentation = true
+    @AppStorage(
+        DeveloperSourcesPreferences.defaultIndentationKey,
+        store: DevDefaults.store
+    ) private var defaultIndentation = DeveloperSourcesPreferences.defaultIndentation
     @AppStorage(DeveloperSourcesPreferences.scrollPastEndKey, store: DevDefaults.store) private var scrollPastEnd = true
     /// Chrome's AI assistance, answered here by the on-device model.
-    @AppStorage(DeveloperDebugger.asyncStackTracesDisabledKey, store: DevDefaults.store) private var asyncStacksDisabled = false
+    @AppStorage(
+        DeveloperDebugger.asyncStackTracesDisabledKey,
+        store: DevDefaults.store
+    ) private var asyncStacksDisabled = false
     @AppStorage(DeveloperNetworkTypeColors.key, store: DevDefaults.store) private var colorCodeTypes = true
     @AppStorage(DeveloperFlameChartNavigation.key, store: DevDefaults.store)
     private var flameNavigation = DeveloperFlameChartNavigation.modern
@@ -404,11 +467,17 @@ private struct DeveloperPreferencesSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             group("Appearance") {
-                dropdown("Theme", selection: $theme.theme,
-                         options: DeveloperToolsTheme.allCases.map { ($0, $0.title) })
-                    .help("System preference follows the browser’s light or dark appearance.")
-                dropdown("Panel layout", selection: $tools.dockPosition,
-                         options: DeveloperDockPosition.allCases.map { ($0, $0.title) })
+                dropdown(
+                    "Theme",
+                    selection: $theme.theme,
+                    options: DeveloperToolsTheme.allCases.map { ($0, $0.title) }
+                )
+                .help("System preference follows the browser’s light or dark appearance.")
+                dropdown(
+                    "Panel layout",
+                    selection: $tools.dockPosition,
+                    options: DeveloperDockPosition.allCases.map { ($0, $0.title) }
+                )
                 row("Zoom") {
                     HStack(spacing: 4) {
                         Button("−") { shell.zoom(by: -1) }
@@ -436,7 +505,11 @@ private struct DeveloperPreferencesSettings: View {
             .onChange(of: userAgentShadowDOM) { _, _ in session.elementsSettingsChanged() }
             .onChange(of: comments) { _, _ in session.elementsSettingsChanged() }
             .onChange(of: rulers) { _, on in
-                if !on { Task { await session.showRulers(false, target: session.domTargetID) } }
+                if !on {
+                    Task {
+                        await session.showRulers(false, target: session.domTargetID)
+                    }
+                }
             }
             group("Console") {
                 Toggle("Preserve log upon navigation", isOn: $session.preserveConsoleLog)
@@ -460,8 +533,11 @@ private struct DeveloperPreferencesSettings: View {
                 Toggle("Display variable values inline while debugging", isOn: $inlineValues)
                 Toggle("Enable CSS source maps", isOn: $cssSourceMaps)
                 Toggle("Allow scrolling past end of file", isOn: $scrollPastEnd)
-                dropdown("Default indentation", selection: $defaultIndentation,
-                         options: DeveloperSourcesPreferences.indentationChoices.map { ($0.value, $0.title) })
+                dropdown(
+                    "Default indentation",
+                    selection: $defaultIndentation,
+                    options: DeveloperSourcesPreferences.indentationChoices.map { ($0.value, $0.title) }
+                )
             }
             .onChange(of: javaScriptSourceMaps) { _, _ in session.sourceMaps.settingsChanged() }
             .onChange(of: cssSourceMaps) { _, _ in session.sourceMaps.settingsChanged() }
@@ -473,13 +549,20 @@ private struct DeveloperPreferencesSettings: View {
                 Toggle("Preserve log", isOn: $session.preserveNetworkLog)
                 Toggle("Record network log", isOn: $session.recordNetwork)
                 Toggle("Disable cache (while DevTools is open)", isOn: Binding(
-                    get: { session.cacheDisabled }, set: { session.setCacheDisabled($0) }))
+                    get: { session.cacheDisabled },
+                    set: { session.setCacheDisabled($0) }
+                ))
                 Toggle("Color-code resource types", isOn: $colorCodeTypes)
             }
             group("Performance") {
-                dropdown("Flamechart mouse wheel action", selection: $flameNavigation,
-                         options: DeveloperFlameChartNavigation.allCases.map { ($0, $0.title) })
-                    .help("Modern: scroll moves, ⌘-scroll zooms. Classic: scroll zooms, Shift-scroll moves up and down.")
+                dropdown(
+                    "Flamechart mouse wheel action",
+                    selection: $flameNavigation,
+                    options: DeveloperFlameChartNavigation.allCases.map { ($0, $0.title) }
+                )
+                .help(
+                    "Modern: scroll moves, ⌘-scroll zooms. Classic: scroll zooms, Shift-scroll moves up and down."
+                )
             }
         }
         .toggleStyle(.developerCheckbox)
@@ -493,8 +576,11 @@ private struct DeveloperPreferencesSettings: View {
         }
     }
 
-    private func dropdown<Value: Hashable>(_ label: String, selection: Binding<Value>,
-                                           options: [(Value, String)]) -> some View {
+    private func dropdown<Value: Hashable>(
+        _ label: String,
+        selection: Binding<Value>,
+        options: [(Value, String)]
+    ) -> some View {
         row(label) {
             DeveloperSettingsDropdown(label: label, selection: selection, options: options)
         }
@@ -519,7 +605,9 @@ struct DeveloperSettingsDropdown<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(Value, String)]
 
-    private var selectedTitle: String { options.first { $0.0 == selection }?.1 ?? "" }
+    private var selectedTitle: String {
+        options.first { $0.0 == selection }?.1 ?? ""
+    }
 
     var body: some View {
         Menu {
@@ -549,7 +637,11 @@ struct DeveloperSettingsDropdown<Value: Hashable>: View {
     }
 
     func isOn(_ value: Value) -> Binding<Bool> {
-        Binding(get: { selection == value }, set: { if $0 { selection = value } })
+        Binding(get: { selection == value }, set: {
+            if $0 {
+                selection = value
+            }
+        })
     }
 }
 
@@ -561,17 +653,23 @@ private struct DeveloperWorkspaceSettings: View {
     @State private var pattern = ""
     @AppStorage(DeveloperWorkspace.automaticFoldersKey, store: DevDefaults.store) private var automaticFolders = true
 
-    private var page: String? { session.address?.absoluteString }
+    private var page: String? {
+        session.address?.absoluteString
+    }
 
     var body: some View {
         let valid = DeveloperWorkspace.isValidExcludePattern(pattern)
         VStack(alignment: .leading, spacing: 18) {
             DeveloperSettingsGroup("Workspace folders") {
                 if workspace.folders.isEmpty {
-                    Line("No folders are in the workspace", "Add one to edit the inspected page’s files on disk.") { EmptyView() }
+                    Line("No folders are in the workspace", "Add one to edit the inspected page’s files on disk.") {
+                        EmptyView()
+                    }
                 }
                 ForEach(Array(workspace.folders.enumerated()), id: \.element.id) { index, folder in
-                    if index > 0 { Rule() }
+                    if index > 0 {
+                        Rule()
+                    }
                     Line(folder.name, folder.path) {
                         HStack(spacing: 8) {
                             Text(folder.origin).font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(1)
@@ -601,12 +699,16 @@ private struct DeveloperWorkspaceSettings: View {
                     .disabled(pattern == DeveloperWorkspace.defaultExcludePattern)
                 }
             }
-            DeveloperSettingsNote(valid
-                ? "Files and folders whose paths match this regular expression are left out of the workspace. Press Return to apply it."
-                : "This pattern is not a valid regular expression, so it is ignored.")
+            DeveloperSettingsNote(
+                valid
+                    ? "Files and folders whose paths match this regular expression are left out of the workspace. Press Return to apply it."
+                    : "This pattern is not a valid regular expression, so it is ignored."
+            )
             Card {
-                Line("Automatic workspace folders",
-                     "Offers to connect the folder a local development server names in com.chrome.devtools.json.") {
+                Line(
+                    "Automatic workspace folders",
+                    "Offers to connect the folder a local development server names in com.chrome.devtools.json."
+                ) {
                     Toggle(isOn: $automaticFolders) { EmptyView() }
                         .accessibilityLabel("Automatic workspace folders")
                 }
@@ -621,7 +723,6 @@ private struct DeveloperWorkspaceSettings: View {
     }
 }
 
-
 /// Settings › Throttling: the custom network profiles the throttling
 /// menus offer, and a new one added in place.
 private struct DeveloperThrottlingSettings: View {
@@ -635,10 +736,14 @@ private struct DeveloperThrottlingSettings: View {
         VStack(alignment: .leading, spacing: 18) {
             DeveloperSettingsGroup("Network throttling profiles") {
                 if tools.profiles.isEmpty {
-                    Line("No custom profiles", "A profile added below is offered in Network’s throttling menu.") { EmptyView() }
+                    Line("No custom profiles", "A profile added below is offered in Network’s throttling menu.") {
+                        EmptyView()
+                    }
                 }
                 ForEach(Array(tools.profiles.enumerated()), id: \.element.id) { index, profile in
-                    if index > 0 { Rule() }
+                    if index > 0 {
+                        Rule()
+                    }
                     Line(profile.name, detail(profile)) {
                         Button("Remove") { tools.profiles.removeAll { $0.id == profile.id } }
                     }
@@ -659,15 +764,21 @@ private struct DeveloperThrottlingSettings: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || Double(latency) == nil)
                 }
             }
-            DeveloperSettingsNote(tools.bandwidthThrottling
-                ? "Download is applied with WebKit’s network emulation; WebKit has one limit for both directions."
-                : "This version of WebKit can’t limit bandwidth, so only the latency applies.")
+            DeveloperSettingsNote(
+                tools.bandwidthThrottling
+                    ? "Download is applied with WebKit’s network emulation; WebKit has one limit for both directions."
+                    : "This version of WebKit can’t limit bandwidth, so only the latency applies."
+            )
         }
     }
 
     private func add() {
-        tools.profiles.append(.init(name: name.trimmingCharacters(in: .whitespaces), download: Double(download) ?? 0,
-                                    upload: Double(upload) ?? 0, latency: min(5_000, max(0, Double(latency) ?? 0))))
+        tools.profiles.append(.init(
+            name: name.trimmingCharacters(in: .whitespaces),
+            download: Double(download) ?? 0,
+            upload: Double(upload) ?? 0,
+            latency: min(5_000, max(0, Double(latency) ?? 0))
+        ))
         name = ""
         download = ""
         upload = ""
@@ -675,11 +786,12 @@ private struct DeveloperThrottlingSettings: View {
     }
 
     private func detail(_ profile: DeveloperNetworkTools.ThrottlingProfile) -> String {
-        func rate(_ value: Double) -> String { value > 0 ? "\(Int(value)) kbit/s" : "no limit" }
+        func rate(_ value: Double) -> String {
+            value > 0 ? "\(Int(value)) kbit/s" : "no limit"
+        }
         return "↓ \(rate(profile.download))  ↑ \(rate(profile.upload))  \(Int(profile.latency)) ms"
     }
 }
-
 
 /// Settings › Ignore list: the scripts the debugger steps over and never
 /// pauses in, for this page (WebKit's blackboxing).
@@ -691,10 +803,14 @@ private struct DeveloperIgnoreListSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            DeveloperSettingsNote("Scripts on the ignore list are skipped when stepping, and the debugger doesn’t pause in them.")
+            DeveloperSettingsNote(
+                "Scripts on the ignore list are skipped when stepping, and the debugger doesn’t pause in them."
+            )
             Card {
-                Line("Automatically add known third-party scripts to ignore list",
-                     "Sources a source map lists in its ignoreList.") {
+                Line(
+                    "Automatically add known third-party scripts to ignore list",
+                    "Sources a source map lists in its ignoreList."
+                ) {
                     Toggle(isOn: $debugger.ignoreThirdParty) { EmptyView() }
                         .accessibilityLabel("Automatically add known third-party scripts to ignore list")
                 }
@@ -741,14 +857,22 @@ private struct DeveloperIgnoreListSettings: View {
 
     private func add() {
         let url = draft.trimmingCharacters(in: .whitespaces)
-        guard !url.isEmpty else { return }
+        guard !url.isEmpty else {
+            return
+        }
         debugger.setIgnored(url, true)
         draft = ""
     }
 
     private func addPattern() {
-        guard !patternDraft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        if debugger.addIgnorePattern(patternDraft) { patternDraft = "" } else { patternInvalid = true }
+        guard !patternDraft.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return
+        }
+        if debugger.addIgnorePattern(patternDraft) {
+            patternDraft = ""
+        } else {
+            patternInvalid = true
+        }
     }
 }
 
@@ -762,7 +886,10 @@ private struct DeveloperIgnorePatternRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Toggle(isOn: Binding(get: { item.enabled }, set: { debugger.setIgnorePattern(item.pattern, enabled: $0) })) {
+            Toggle(isOn: Binding(
+                get: { item.enabled },
+                set: { debugger.setIgnorePattern(item.pattern, enabled: $0) }
+            )) {
                 EmptyView()
             }
             .accessibilityLabel("Ignore scripts matching \(item.pattern)")
@@ -782,6 +909,8 @@ private struct DeveloperIgnorePatternRow: View {
     }
 
     private func commit() {
-        if !debugger.replaceIgnorePattern(item.pattern, with: text) { invalid = true }
+        if !debugger.replaceIgnorePattern(item.pattern, with: text) {
+            invalid = true
+        }
     }
 }

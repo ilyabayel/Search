@@ -28,10 +28,17 @@ final class PrivateWindowTests: XCTestCase {
         let first = Browser(record: WindowRecord())
         let second = Browser(record: WindowRecord())
         let secret = Browser(record: WindowRecord(), privateWindow: true)
-        defer { for browser in [first, second, secret] { browser.closeAll() } }
+        defer {
+            for browser in [first, second, secret] {
+                browser.closeAll()
+            }
+        }
         XCTAssertFalse(secret.regularWindow)
         XCTAssertTrue(second.regularWindow)
-        XCTAssertTrue(Browsers.nextFront(in: [first, second, secret]) === second, "the last regular one, not the private one after it")
+        XCTAssertTrue(
+            Browsers.nextFront(in: [first, second, secret]) === second,
+            "the last regular one, not the private one after it"
+        )
         XCTAssertTrue(Browsers.nextFront(in: [secret, first]) === first)
         XCTAssertNil(Browsers.nextFront(in: [secret]), "a private window alone is never picked")
     }
@@ -45,7 +52,9 @@ final class PrivateWindowTests: XCTestCase {
         let before = PinFolders.folders(regular.spaceID)
         defer {
             PinFolders.set(regular.spaceID, before, from: nil)
-            for browser in [regular, secret] { browser.closeAll() }
+            for browser in [regular, secret] {
+                browser.closeAll()
+            }
         }
         PinFolders.set(regular.spaceID, [PinFolder(id: UUID(), name: "Work")], from: nil)
         XCTAssertEqual(secret.spaceID, regular.spaceID, "the private window sits in the same home space")
@@ -53,7 +62,11 @@ final class PrivateWindowTests: XCTestCase {
         XCTAssertTrue(secret.pinFolders.isEmpty)
         XCTAssertFalse(secret.showsPinFolderRows)
         XCTAssertNil(secret.newPinFolder(rename: false), "no folder is made from a private window")
-        XCTAssertEqual(PinFolders.folders(regular.spaceID).map(\.name), ["Work"], "nor are the home space's folders written over")
+        XCTAssertEqual(
+            PinFolders.folders(regular.spaceID).map(\.name),
+            ["Work"],
+            "nor are the home space's folders written over"
+        )
     }
 
     /// #2533: the space's name over the rows stayed in the private window,
@@ -67,7 +80,9 @@ final class PrivateWindowTests: XCTestCase {
         defer {
             prefs.usesSpaces = spaces
             prefs.spaceHeading = heading
-            for browser in [regular, secret] { browser.closeAll() }
+            for browser in [regular, secret] {
+                browser.closeAll()
+            }
         }
         prefs.usesSpaces = true
         prefs.spaceHeading = true

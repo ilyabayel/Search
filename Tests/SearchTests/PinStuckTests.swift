@@ -29,14 +29,21 @@ final class PinStuckTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        for window in windows { window.contentView = nil; window.close() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
         for browser in browsers {
             browser.cancelTabEdit()
-            for tab in browser.tabs where tab.pin != nil { browser.unpin(tab) }
+            for tab in browser.tabs where tab.pin != nil {
+                browser.unpin(tab)
+            }
             browser.closeAll()
         }
         restorePreferences?()
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         windows.removeAll()
         browsers.removeAll()
         try await Task.sleep(for: .milliseconds(250))
@@ -47,7 +54,9 @@ final class PinStuckTests: XCTestCase {
     /// put down at once rather than left held.
     func testASquareCalledOffMidCarryIsPutDown() async throws {
         let browser = makeBrowser(count: 10)
-        for tab in browser.tabs.prefix(6) { browser.pin(tab) }
+        for tab in browser.tabs.prefix(6) {
+            browser.pin(tab)
+        }
         let window = makeWindow(browser)
         try await settle()
         let room = browser.prefs.sideWidth - 20
@@ -85,7 +94,8 @@ final class PinStuckTests: XCTestCase {
     func testASquareCalledOffOverTheRowsLeavesNoLineOpen() async throws {
         let browser = makeBrowser(count: 6)
         let t = browser.tabs
-        browser.pin(t[0]); browser.pin(t[1])
+        browser.pin(t[0])
+        browser.pin(t[1])
         browser.select(t[2])
         let window = makeWindow(browser)
         try await settle()
@@ -172,7 +182,9 @@ final class PinStuckTests: XCTestCase {
     /// (CarryGuard runs the same callOff), so what is checked after —
     /// put down where it is, nothing dropped by the late release — stays.
     private func callOffIfStillHeld() {
-        if CarryGuard.count > 0 { CarryGuard.endAll() }
+        if CarryGuard.count > 0 {
+            CarryGuard.endAll()
+        }
     }
 
     private func iconArrives(_ tab: Search.Tab, in browser: Browser) {
@@ -189,11 +201,27 @@ final class PinStuckTests: XCTestCase {
         activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
         let prefs = Shared.prefs
-        let previous = (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs,
-                        prefs.usesSpaces, prefs.sharesPins, prefs.glyph)
+        let previous = (
+            prefs.sidebar,
+            prefs.usesTabGroups,
+            prefs.splitView,
+            prefs.listsPins,
+            prefs.roomyTabs,
+            prefs.usesSpaces,
+            prefs.sharesPins,
+            prefs.glyph
+        )
         restorePreferences = {
-            (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs,
-             prefs.usesSpaces, prefs.sharesPins, prefs.glyph) = previous
+            (
+                prefs.sidebar,
+                prefs.usesTabGroups,
+                prefs.splitView,
+                prefs.listsPins,
+                prefs.roomyTabs,
+                prefs.usesSpaces,
+                prefs.sharesPins,
+                prefs.glyph
+            ) = previous
         }
         // Row hit tests use the exact number of tabs made here, including
         // after another hosted suite has saved a longer, scrolling session.
@@ -208,7 +236,9 @@ final class PinStuckTests: XCTestCase {
         browser.prefs.sharesPins = false
         browser.prefs.glyph = .letters
         for word in (0..<count).map({ "t\($0)" }) {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
+            if browser.tabs.last?.isBlank == false {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "about:blank#\(word)")!, title: word)
         }
         XCTAssertEqual(browser.tabs.count, count)
@@ -216,8 +246,12 @@ final class PinStuckTests: XCTestCase {
     }
 
     private func makeWindow(_ browser: Browser) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.sideWidth, height: 500),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.sideWidth, height: 500),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs))
         window.orderFrontRegardless()
@@ -240,7 +274,10 @@ final class PinStuckTests: XCTestCase {
     private func until(_ what: String, timeout: TimeInterval = 15, _ condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
-            guard Date() < deadline else { XCTFail("never: \(what)"); return }
+            guard Date() < deadline else {
+                XCTFail("never: \(what)")
+                return
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
     }
@@ -276,8 +313,14 @@ final class PinStuckTests: XCTestCase {
 
     private func event(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) throws -> NSEvent {
         try XCTUnwrap(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+            with: type,
+            location: point,
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
             pressure: type == .leftMouseUp ? 0 : 1
         ))
     }
@@ -301,10 +344,18 @@ final class PinStuckTests: XCTestCase {
         // twenty, and the press was never sent.
         let deadline = Date().addingTimeInterval(10)
         while Date() < deadline {
-            guard let queued = NSApp.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 1),
-                                               inMode: .default, dequeue: true) else { break }
+            guard let queued = NSApp.nextEvent(
+                matching: .any,
+                until: Date(timeIntervalSinceNow: 1),
+                inMode: .default,
+                dequeue: true
+            ) else {
+                break
+            }
             NSApp.sendEvent(queued)
-            if queued.type == type, queued.window === window { break }
+            if queued.type == type, queued.window === window {
+                break
+            }
         }
         try await Task.sleep(for: .milliseconds(30))
     }

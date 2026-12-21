@@ -20,7 +20,9 @@ final class SplitTabCrossTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        for browser in browsers { browser.closeAll() }
+        for browser in browsers {
+            browser.closeAll()
+        }
         browsers.removeAll()
         try await super.tearDown()
     }
@@ -33,9 +35,18 @@ final class SplitTabCrossTests: XCTestCase {
         let hovered: Search.Tab.ID?
 
         var body: some View {
-            SplitTabItem(browser: browser, prefs: browser.prefs, pages: pages,
-                         width: width, height: 36, live: true, focusedID: pages.first?.id,
-                         interactive: true, pill: pill, hovered: hovered)
+            SplitTabItem(
+                browser: browser,
+                prefs: browser.prefs,
+                pages: pages,
+                width: width,
+                height: 36,
+                live: true,
+                focusedID: pages.first?.id,
+                interactive: true,
+                pill: pill,
+                hovered: hovered
+            )
         }
     }
 
@@ -44,17 +55,26 @@ final class SplitTabCrossTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         browsers.append(browser)
         for word in ["a-rather-long-left-title", "a-rather-long-right-title"] {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
+            if browser.tabs.last?.isBlank == false {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "https://example.com/\(word)")!, title: word)
         }
         return (browser, Array(browser.tabs.suffix(2)))
     }
 
     /// The armed crosses drawn, each with its frame in the item's points.
-    private func crosses(hovering index: Int?, width: CGFloat = 200) async throws -> (pages: [Search.Tab], shown: [(UUID?, NSRect)]) {
+    private func crosses(hovering index: Int?, width: CGFloat = 200) async throws -> (pages: [Search.Tab], shown: [(
+        UUID?,
+        NSRect
+    )]) {
         let (browser, tabs) = pages()
-        let host = NSHostingView(rootView: Host(browser: browser, pages: tabs, width: width,
-                                                hovered: index.map { tabs[$0].id }))
+        let host = NSHostingView(rootView: Host(
+            browser: browser,
+            pages: tabs,
+            width: width,
+            hovered: index.map { tabs[$0].id }
+        ))
         host.frame = NSRect(x: 0, y: 0, width: width, height: 36)
         for _ in 0..<5 {
             host.layoutSubtreeIfNeeded()

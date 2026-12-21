@@ -22,8 +22,14 @@ enum LinkChooser {
             spaces(profile.id).map { (space: $0, profile: profile.name) }
         }
         return all.enumerated().map { index, entry in
-            Row(space: entry.space.id, name: entry.space.name, symbol: entry.space.symbol,
-                tint: entry.space.tint, profile: entry.profile, digit: index < 10 ? (index + 1) % 10 : nil)
+            Row(
+                space: entry.space.id,
+                name: entry.space.name,
+                symbol: entry.space.symbol,
+                tint: entry.space.tint,
+                profile: entry.profile,
+                digit: index < 10 ? (index + 1) % 10 : nil
+            )
         }
     }
 
@@ -49,7 +55,9 @@ enum LinkChooser {
         let space: UUID
 
         /// As it is kept in the settings: a plain dictionary, like a SpaceRoute.
-        var plist: [String: String] { ["site": site, "space": space.uuidString] }
+        var plist: [String: String] {
+            ["site": site, "space": space.uuidString]
+        }
 
         init(site: String, space: UUID) {
             self.site = site
@@ -58,8 +66,11 @@ enum LinkChooser {
 
         init?(plist: Any) {
             guard let entry = plist as? [String: String],
-                  let site = entry["site"], let space = entry["space"].flatMap(UUID.init)
-            else { return nil }
+                  let site = entry["site"],
+                  let space = entry["space"].flatMap(UUID.init)
+            else {
+                return nil
+            }
             self.init(site: site, space: space)
         }
     }
@@ -101,16 +112,22 @@ enum LinkChooser {
     struct Queue {
         private var waiting: [(url: URL, sender: String?, pid: pid_t?)] = []
 
-        var current: (url: URL, sender: String?, pid: pid_t?)? { waiting.first }
+        var current: (url: URL, sender: String?, pid: pid_t?)? {
+            waiting.first
+        }
         /// How many came after the current one.
-        var behind: Int { max(waiting.count - 1, 0) }
+        var behind: Int {
+            max(waiting.count - 1, 0)
+        }
 
         mutating func add(_ url: URL, sender: String?, pid: pid_t? = nil) {
             waiting.append((url, sender, pid))
         }
 
         mutating func finishCurrent() {
-            if !waiting.isEmpty { waiting.removeFirst() }
+            if !waiting.isEmpty {
+                waiting.removeFirst()
+            }
         }
     }
 }

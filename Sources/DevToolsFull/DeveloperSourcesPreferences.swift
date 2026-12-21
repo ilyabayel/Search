@@ -25,12 +25,16 @@ enum DeveloperSourcesPreferences {
     struct IndentationChoice: Identifiable {
         let title: String
         let value: String
-        var id: String { value }
+        var id: String {
+            value
+        }
     }
 
     static let indentationChoices = [
-        IndentationChoice(title: "2 spaces", value: "  "), IndentationChoice(title: "4 spaces", value: "    "),
-        IndentationChoice(title: "8 spaces", value: "        "), IndentationChoice(title: "Tab character", value: "\t"),
+        IndentationChoice(title: "2 spaces", value: "  "),
+        IndentationChoice(title: "4 spaces", value: "    "),
+        IndentationChoice(title: "8 spaces", value: "        "),
+        IndentationChoice(title: "Tab character", value: "\t"),
     ]
     static let defaultIndentation = "    "
 
@@ -45,8 +49,11 @@ enum DeveloperSourcesPreferences {
         let saved = defaults.string(forKey: defaultIndentationKey)
         let fallback = saved.flatMap { value in indentationChoices.contains { $0.value == value } ? value : nil }
             ?? defaultIndentation
-        return SourceIndentation.unit(for: text, detect: bool(detectIndentationKey, default: true, in: defaults),
-                                      fallback: fallback)
+        return SourceIndentation.unit(
+            for: text,
+            detect: bool(detectIndentationKey, default: true, in: defaults),
+            fallback: fallback
+        )
     }
 }
 
@@ -60,36 +67,53 @@ enum SourceIndentation {
         var steps: [Int: Int] = [:]
         var previous = 0
         var seen = 0
-        for line in text.split(omittingEmptySubsequences: true, whereSeparator: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }) {
+        for line in text.split(
+            omittingEmptySubsequences: true,
+            whereSeparator: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }
+        ) {
             seen += 1
-            if seen > maxLines { break }
-            guard let first = line.first else { continue }
+            if seen > maxLines {
+                break
+            }
+            guard let first = line.first else {
+                continue
+            }
             if first == "\t" {
                 tabs += 1
                 continue
             }
             let spaces = line.prefix { $0 == " " }.count
             // Blank lines say nothing.
-            if spaces == line.count { continue }
+            if spaces == line.count {
+                continue
+            }
             let step = abs(spaces - previous)
             previous = spaces
             // One space is a comment's ` * `, not an indent.
-            if step >= 2, step <= 8 { steps[step, default: 0] += 1 }
+            if step >= 2, step <= 8 {
+                steps[step, default: 0] += 1
+            }
         }
         let best = steps.max { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }
-        if tabs > 0, tabs >= best?.value ?? 0 { return "\t" }
+        if tabs > 0, tabs >= best?.value ?? 0 {
+            return "\t"
+        }
         return best.map { String(repeating: " ", count: $0.key) }
     }
 
     static func unit(for text: String, detect: Bool, fallback: String) -> String {
-        guard detect, let detected = self.detect(text) else { return fallback }
+        guard detect, let detected = self.detect(text) else {
+            return fallback
+        }
         return detected
     }
 
     /// What Tab inserts at a column (0-based): a tab, or the spaces to the
     /// next indent stop.
     static func insertion(unit: String, column: Int) -> String {
-        guard unit != "\t", !unit.isEmpty else { return "\t" }
+        guard unit != "\t", !unit.isEmpty else {
+            return "\t"
+        }
         let width = unit.count
         return String(repeating: " ", count: width - max(0, column) % width)
     }

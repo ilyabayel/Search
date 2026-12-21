@@ -94,15 +94,21 @@ enum YouTubeAds {
     /// Where the scripts work. Exact hosts: accounts.youtube.com and the
     /// like are YouTube's but have no player.
     static let hosts = [
-        "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
-        "youtube-nocookie.com", "www.youtube-nocookie.com",
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtube-nocookie.com",
+        "www.youtube-nocookie.com",
     ]
 
     /// The hosts for this run: test runs can add a local stand-in for
     /// YouTube (`test.youtubeHosts` in the test settings), so a fixture page
     /// can be checked without YouTube.
     static var hostsThisRun: [String] {
-        guard Store.testing else { return hosts }
+        guard Store.testing else {
+            return hosts
+        }
         return hosts + (Store.settings.stringArray(forKey: "test.youtubeHosts") ?? [])
     }
 
@@ -110,7 +116,9 @@ enum YouTubeAds {
     /// frame's host, without www): none while Shield is off or paused there.
     @MainActor
     static func scripts(for site: String?) -> [WKUserScript] {
-        guard Shield.shared.enabled, !Shield.shared.isPaused(on: site) else { return [] }
+        guard Shield.shared.enabled, !Shield.shared.isPaused(on: site) else {
+            return []
+        }
         let hosts = hostsThisRun
         return [
             Armed.script(page(hosts: hosts), .atDocumentStart, mainFrameOnly: false, in: .page),
@@ -745,8 +753,12 @@ enum YouTubeAds {
     /// Google's ad hosts that are third parties on YouTube are already in
     /// Shield's list (doubleclick.net, googlesyndication.com…).
     static let paths = [
-        "/api/stats/ads", "/pagead/", "/ptracking", "/get_midroll_info",
-        "/youtubei/v1/player/ad_break", "/pcs/activeview",
+        "/api/stats/ads",
+        "/pagead/",
+        "/ptracking",
+        "/get_midroll_info",
+        "/youtubei/v1/player/ad_break",
+        "/pcs/activeview",
     ]
 
     /// The requests the page script answers itself: Google's ad id, and
@@ -767,16 +779,25 @@ enum YouTubeAds {
         "ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer)",
         "ytd-rich-item-renderer:has(ytd-ad-slot-renderer)",
         "ytd-rich-section-renderer:has(> #content > ytd-statement-banner-renderer)",
-        "ytd-ad-slot-renderer", "ytd-in-feed-ad-layout-renderer", "ytd-display-ad-renderer",
-        "ytd-promoted-sparkles-web-renderer", "ytd-promoted-video-renderer",
-        "ytd-compact-promoted-video-renderer", "ytd-search-pyv-renderer",
-        "ytd-banner-promo-renderer", "ytd-statement-banner-renderer",
-        "ytd-video-masthead-ad-v3-renderer", "#masthead-ad",
-        "ytd-companion-slot-renderer", "ytd-action-companion-ad-renderer",
+        "ytd-ad-slot-renderer",
+        "ytd-in-feed-ad-layout-renderer",
+        "ytd-display-ad-renderer",
+        "ytd-promoted-sparkles-web-renderer",
+        "ytd-promoted-video-renderer",
+        "ytd-compact-promoted-video-renderer",
+        "ytd-search-pyv-renderer",
+        "ytd-banner-promo-renderer",
+        "ytd-statement-banner-renderer",
+        "ytd-video-masthead-ad-v3-renderer",
+        "#masthead-ad",
+        "ytd-companion-slot-renderer",
+        "ytd-action-companion-ad-renderer",
         "ytd-player-legacy-desktop-watch-ads-renderer",
         // m.youtube.com's names for the same.
-        "ytm-rich-item-renderer:has(> ad-slot-renderer)", "ad-slot-renderer",
-        "ytm-promoted-sparkles-web-renderer", "ytm-companion-ad-renderer",
+        "ytm-rich-item-renderer:has(> ad-slot-renderer)",
+        "ad-slot-renderer",
+        "ytm-promoted-sparkles-web-renderer",
+        "ytm-companion-ad-renderer",
     ]
 
     /// Where the tiles are hidden: YouTube's sites, and in test runs the
@@ -890,12 +911,18 @@ final class YouTubeAmbient: NSObject, WKScriptMessageHandler {
     /// or nil when there is no watch-page choice or Shorts has one already.
     static func withShortsChoice(_ pref: String) -> String? {
         var keys = pref.components(separatedBy: "&")
-        guard let index = keys.firstIndex(where: { $0.hasPrefix("f7=") }) else { return nil }
+        guard let index = keys.firstIndex(where: { $0.hasPrefix("f7=") }) else {
+            return nil
+        }
         let hex = keys[index].dropFirst(3)
-        guard hex.allSatisfy(\.isHexDigit), let flags = UInt32(hex, radix: 16) else { return nil }
+        guard hex.allSatisfy(\.isHexDigit), let flags = UInt32(hex, radix: 16) else {
+            return nil
+        }
         let watchOn: UInt32 = 0x10, watchChosen: UInt32 = 0x40
         let shortsOn: UInt32 = 0x8000, shortsChosen: UInt32 = 0x10000
-        guard flags & watchChosen != 0, flags & shortsChosen == 0 else { return nil }
+        guard flags & watchChosen != 0, flags & shortsChosen == 0 else {
+            return nil
+        }
         let updated = (flags & ~shortsOn) | shortsChosen | (flags & watchOn != 0 ? shortsOn : 0)
         keys[index] = "f7=" + String(updated, radix: 16)
         return keys.joined(separator: "&")
@@ -909,23 +936,33 @@ final class YouTubeAmbient: NSObject, WKScriptMessageHandler {
             return cookie.name == "PREF" && (host == domain || host.hasSuffix("." + domain))
         }
         guard let pref = prefs.first(where: { $0.domain.hasPrefix(".") }) ?? prefs.first,
-              let value = withShortsChoice(pref.value), var properties = pref.properties else { return nil }
+              let value = withShortsChoice(pref.value),
+              var properties = pref.properties else {
+            return nil
+        }
         properties[.value] = value
         return HTTPCookie(properties: properties)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let values = message.body as? [String], values.contains(where: { Self.withShortsChoice($0) != nil })
-        else { return }
+        else {
+            return
+        }
         MainActor.assumeIsolated {
             let host = message.frameInfo.securityOrigin.host
             // youtube-nocookie.com keeps no preferences: the page script
             // skips it, and so does this, should a message come from it.
-            guard message.frameInfo.isMainFrame, YouTubeAds.hostsThisRun.contains(host),
+            guard message.frameInfo.isMainFrame,
+                  YouTubeAds.hostsThisRun.contains(host),
                   !host.hasSuffix("youtube-nocookie.com"),
-                  let jar = message.webView?.configuration.websiteDataStore.httpCookieStore else { return }
+                  let jar = message.webView?.configuration.websiteDataStore.httpCookieStore else {
+                return
+            }
             Task { @MainActor in
-                if let pref = Self.update(await jar.allCookies(), host: host) { await jar.setCookie(pref) }
+                if let pref = Self.update(await jar.allCookies(), host: host) {
+                    await jar.setCookie(pref)
+                }
             }
         }
     }

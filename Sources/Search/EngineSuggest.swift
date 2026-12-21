@@ -22,15 +22,24 @@ enum EngineSuggest {
     /// Search with (`custom`), and shows nothing until then.
     static func endpoint(for engine: Engine, custom: String = "") -> String? {
         switch engine {
-        case .google: return "https://suggestqueries.google.com/complete/search?client=firefox&q=%s"
-        case .duckduckgo: return "https://duckduckgo.com/ac/?q=%s&type=list"
-        case .bing: return "https://www.bing.com/osjson.aspx?query=%s"
-        case .ecosia: return "https://ac.ecosia.org/autocomplete?q=%s&type=list"
-        case .startpage: return "https://www.startpage.com/osuggestions?q=%s"
-        case .kagi: return "https://kagi.com/api/autosuggest?q=%s"
-        case .brave: return "https://search.brave.com/api/suggest?q=%s"
-        case .qwant: return "https://api.qwant.com/api/suggest/?q=%s&client=opensearch"
-        case .custom: return customEndpoint(custom)
+        case .google:
+            return "https://suggestqueries.google.com/complete/search?client=firefox&q=%s"
+        case .duckduckgo:
+            return "https://duckduckgo.com/ac/?q=%s&type=list"
+        case .bing:
+            return "https://www.bing.com/osjson.aspx?query=%s"
+        case .ecosia:
+            return "https://ac.ecosia.org/autocomplete?q=%s&type=list"
+        case .startpage:
+            return "https://www.startpage.com/osuggestions?q=%s"
+        case .kagi:
+            return "https://kagi.com/api/autosuggest?q=%s"
+        case .brave:
+            return "https://search.brave.com/api/suggest?q=%s"
+        case .qwant:
+            return "https://api.qwant.com/api/suggest/?q=%s&client=opensearch"
+        case .custom:
+            return customEndpoint(custom)
         }
     }
 
@@ -40,12 +49,19 @@ enum EngineSuggest {
     /// fake engine on loopback is allowed too, as the test address is.
     private static func customEndpoint(_ custom: String) -> String? {
         let written = Engine.written(custom)
-        guard Engine.accepts(written) else { return nil }
-        if written.lowercased().hasPrefix("https://") { return written }
-        guard Store.testing, written.lowercased().hasPrefix("http://"),
+        guard Engine.accepts(written) else {
+            return nil
+        }
+        if written.lowercased().hasPrefix("https://") {
+            return written
+        }
+        guard Store.testing,
+              written.lowercased().hasPrefix("http://"),
               let host = URLComponents(string: written.replacingOccurrences(of: "%s", with: "x"))?.host?.lowercased(),
               ["127.0.0.1", "localhost"].contains(host)
-        else { return nil }
+        else {
+            return nil
+        }
         return written
     }
 
@@ -55,21 +71,34 @@ enum EngineSuggest {
     /// world's settings).
     static func url(for words: String, engine: Engine, custom: String = "", test: String? = nil) -> URL? {
         let template = test ?? endpoint(for: engine, custom: custom)
-        guard let template, let url = Engine.url(for: words, template: template),
+        guard let template,
+              let url = Engine.url(for: words, template: template),
               let scheme = url.scheme?.lowercased()
-        else { return nil }
+        else {
+            return nil
+        }
         let loopback = ["127.0.0.1", "localhost"].contains(url.host() ?? "")
-        if scheme == "https" { return url }
-        if test != nil, scheme == "http", loopback { return url }
+        if scheme == "https" {
+            return url
+        }
+        if test != nil, scheme == "http", loopback {
+            return url
+        }
         // customEndpoint has already said this one may be asked.
-        if engine == .custom, Store.testing, scheme == "http", loopback { return url }
+        if engine == .custom, Store.testing, scheme == "http", loopback {
+            return url
+        }
         return nil
     }
 
     /// The fake engine a test run asks instead, if it set one. Never read
     /// outside a test run.
     static var testEndpoint: String? {
-        guard Store.testing, let text = Store.settings.string(forKey: "suggest.testURL"), !text.isEmpty else { return nil }
+        guard Store.testing,
+              let text = Store.settings.string(forKey: "suggest.testURL"),
+              !text.isEmpty else {
+            return nil
+        }
         return text
     }
 
@@ -78,14 +107,21 @@ enum EngineSuggest {
     /// email, nothing long, and nothing that reads like a password or a key.
     static func sendable(_ typed: String) -> Bool {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.count <= longest else { return false }
-        guard !text.contains(where: \.isNewline) else { return false }
+        guard !text.isEmpty, text.count <= longest else {
+            return false
+        }
+        guard !text.contains(where: \.isNewline) else {
+            return false
+        }
         // An address the field would go to: a scheme, a host, localhost, an IP.
-        if Address.url(from: text) != nil { return false }
+        if Address.url(from: text) != nil {
+            return false
+        }
         let tokens = text.split(whereSeparator: \.isWhitespace)
         let first = tokens.first.map(String.init) ?? text
         // A scheme, of any kind: mailto:x, javascript:…, localhost:3000.
-        if first.first?.isLetter == true, let colon = first.firstIndex(of: ":"),
+        if first.first?.isLetter == true,
+           let colon = first.firstIndex(of: ":"),
            first.index(after: colon) < first.endIndex,
            first[..<colon].allSatisfy({ $0.isLetter || $0.isNumber || "+.-".contains($0) }) {
             return false
@@ -97,10 +133,16 @@ enum EngineSuggest {
         }
         for token in tokens {
             // Host-like (a dot and no space within it) or a path (a slash).
-            if tokens.count == 1, token.contains(".") || token.contains("/") { return false }
+            if tokens.count == 1, token.contains(".") || token.contains("/") {
+                return false
+            }
             // An email address, anywhere in it.
-            if token.contains("@"), token.contains(".") { return false }
-            if secretLike(token) { return false }
+            if token.contains("@"), token.contains(".") {
+                return false
+            }
+            if secretLike(token) {
+                return false
+            }
         }
         return true
     }
@@ -110,9 +152,13 @@ enum EngineSuggest {
     static func secretLike<S: StringProtocol>(_ token: S) -> Bool {
         let letters = token.contains(where: \.isLetter)
         let digits = token.contains(where: \.isNumber)
-        if token.count >= 12, letters, digits { return true }
+        if token.count >= 12, letters, digits {
+            return true
+        }
         // A long number: a card, a phone, an account.
-        if token.count >= 9, digits, token.allSatisfy({ $0.isNumber || $0 == "-" }) { return true }
+        if token.count >= 9, digits, token.allSatisfy({ $0.isNumber || $0 == "-" }) {
+            return true
+        }
         // Long and unbroken, in the alphabet keys are written in.
         if token.count >= 24, token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+/=_-".contains($0)) }) {
             return true
@@ -124,18 +170,27 @@ enum EngineSuggest {
     /// trimmed, each once, none the same as what was typed, at most `most`.
     static func parse(_ data: Data, asked: String) -> [String] {
         guard let top = try? JSONSerialization.jsonObject(with: data) as? [Any],
-              top.count >= 2, let words = top[1] as? [Any]
-        else { return [] }
+              top.count >= 2,
+              let words = top[1] as? [Any]
+        else {
+            return []
+        }
         let typed = asked.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var seen: Set<String> = [typed]
         var out: [String] = []
         for case let word as String in words {
             let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !clean.isEmpty, clean.count <= 200, !clean.contains(where: \.isNewline),
+            guard !clean.isEmpty,
+                  clean.count <= 200,
+                  !clean.contains(where: \.isNewline),
                   seen.insert(clean.lowercased()).inserted
-            else { continue }
+            else {
+                continue
+            }
             out.append(clean)
-            if out.count == most { break }
+            if out.count == most {
+                break
+            }
         }
         return out
     }
@@ -168,12 +223,21 @@ enum EngineSuggest {
     /// there: the words would go to a host nobody picked.
     private final class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         static let shared = NoRedirects()
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest,
+            completionHandler: @escaping (URLRequest?) -> Void
+        ) {
             completionHandler(nil)
         }
-        func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
-                        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            didReceive challenge: URLAuthenticationChallenge,
+            completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+        ) {
             // Never a password: only the server's own certificate is judged.
             if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust {
                 completionHandler(.performDefaultHandling, nil)
@@ -202,17 +266,33 @@ final class EngineSuggester {
         round += 1
         let mine = round
         task = Task { [weak self] in
-            defer { if let self, self.round == mine { self.task = nil } }
-            do { try await Task.sleep(for: EngineSuggest.pause) } catch { return }
+            defer {
+                if let self, self.round == mine {
+                    self.task = nil
+                }
+            }
+            do {
+                try await Task.sleep(for: EngineSuggest.pause)
+            } catch {
+                return
+            }
             self?.asked += 1
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: EngineSuggest.patience)
+            var request = URLRequest(
+                url: url,
+                cachePolicy: .reloadIgnoringLocalCacheData,
+                timeoutInterval: EngineSuggest.patience
+            )
             request.httpShouldHandleCookies = false
             request.setValue("application/json, text/javascript;q=0.9", forHTTPHeaderField: "Accept")
             do {
                 let (data, response) = try await EngineSuggest.session(for: profile).data(for: request)
-                guard !Task.isCancelled, let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
+                guard !Task.isCancelled, let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                    return
+                }
                 let words = EngineSuggest.parse(data, asked: words)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else {
+                    return
+                }
                 answer(words)
             } catch let error as URLError where error.code == .timedOut {
                 self?.tooSlow += 1
@@ -223,7 +303,9 @@ final class EngineSuggester {
     /// Nothing is waiting any more: the field emptied, or went away, or what
     /// is in it isn't to be sent.
     func stop() {
-        guard let task else { return }
+        guard let task else {
+            return
+        }
         task.cancel()
         cancelled += 1
         self.task = nil

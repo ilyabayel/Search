@@ -33,10 +33,18 @@ final class SidebarMergeTests: XCTestCase {
 
     override func tearDown() async throws {
         TabDrag.testPointer = nil
-        for window in windows { window.contentView = nil; window.close() }
-        for browser in browsers { browser.window = nil; browser.closeAll() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
+        for browser in browsers {
+            browser.window = nil
+            browser.closeAll()
+        }
         restorePreferences?()
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         windows.removeAll()
         browsers.removeAll()
         try await Task.sleep(for: .milliseconds(250))
@@ -57,7 +65,11 @@ final class SidebarMergeTests: XCTestCase {
         try await send(.leftMouseUp, at: 44, x: 0.75, in: window)
         try await settle()
         XCTAssertEqual(browser.split(for: t[3])?.tabs, [t[1].id, t[3].id], "side by side, the carried tab on the right")
-        XCTAssertEqual(browser.tabs.map(\.id), [t[0], t[1], t[3], t[2]].map(\.id), "the pair where the tab it was let go on was")
+        XCTAssertEqual(
+            browser.tabs.map(\.id),
+            [t[0], t[1], t[3], t[2]].map(\.id),
+            "the pair where the tab it was let go on was"
+        )
         XCTAssertNil(TabMerge.shared.shown, "nothing shown once let go")
     }
 
@@ -142,7 +154,11 @@ final class SidebarMergeTests: XCTestCase {
         try await send(.leftMouseUp, at: 44, x: 0.75, in: window)
         try await settle()
         XCTAssertTrue(browser.splits.isEmpty, "no pair")
-        XCTAssertEqual(browser.tabs.map(\.id), [t[0], t[3], t[1], t[2]].map(\.id), "past two by the half-step rule, as ever")
+        XCTAssertEqual(
+            browser.tabs.map(\.id),
+            [t[0], t[3], t[1], t[2]].map(\.id),
+            "past two by the half-step rule, as ever"
+        )
     }
 
     func testWithoutSideBySideThePairIsStillMade() async throws {
@@ -172,12 +188,18 @@ final class SidebarMergeTests: XCTestCase {
     /// The column with a split shown on a row, for looking at by eye: only
     /// when SIDEBAR_MERGE_SHOTS names a folder.
     func testLooks() async throws {
-        guard let folder = ProcessInfo.processInfo.environment["SIDEBAR_MERGE_SHOTS"] else { return }
+        guard let folder = ProcessInfo.processInfo.environment["SIDEBAR_MERGE_SHOTS"] else {
+            return
+        }
         let (_, _, window) = try await setUp()
         func shoot(_ name: String) throws {
-            guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            guard let view = window.contentView,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                return
+            }
             view.cacheDisplay(in: view.bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+            try rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
         }
         try await carry(from: 104, to: 44, x: 0.75, in: window)
         try await rest()
@@ -194,8 +216,11 @@ final class SidebarMergeTests: XCTestCase {
 
     // MARK: - helpers
 
-    private func setUp(pairFirstTwo: Bool = false, dropsOnto: Bool = true,
-                       sideBySide: Bool = true) async throws -> (Browser, [Search.Tab], NSWindow) {
+    private func setUp(
+        pairFirstTwo: Bool = false,
+        dropsOnto: Bool = true,
+        sideBySide: Bool = true
+    ) async throws -> (Browser, [Search.Tab], NSWindow) {
         _ = NSApplication.shared
         activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
@@ -216,14 +241,22 @@ final class SidebarMergeTests: XCTestCase {
         browser.prefs.splitsOnDrop = dropsOnto
         browser.prefs.splitsSideBySide = sideBySide
         for word in ["one", "two", "three", "four"] {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
+            if browser.tabs.last?.isBlank == false {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "about:blank#\(word)")!, title: word)
         }
         let t = browser.tabs
-        if pairFirstTwo { browser.pair(t[1], with: t[0], onLeft: false) }
+        if pairFirstTwo {
+            browser.pair(t[1], with: t[0], onLeft: false)
+        }
         browser.select(t[0])
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.sideWidth, height: 400),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.sideWidth, height: 400),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs))
         window.orderFrontRegardless()
@@ -257,8 +290,14 @@ final class SidebarMergeTests: XCTestCase {
         let point = NSPoint(x: window.frame.width * x, y: window.frame.height - Metrics.strip - y)
         TabDrag.testPointer = window.convertToScreen(NSRect(origin: point, size: .zero)).origin
         let event = try XCTUnwrap(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+            with: type,
+            location: point,
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
             pressure: type == .leftMouseUp ? 0 : 1
         ))
         window.sendEvent(event)

@@ -6,10 +6,18 @@ enum FilterRules {
     private static let maxChunks = 8
     private static let selectorsPerRule = 1_000
     private static let resourceTypes = [
-        "script": ["script"], "image": ["image"], "stylesheet": ["style-sheet"],
-        "font": ["font"], "media": ["media"], "xmlhttprequest": ["raw", "fetch"],
-        "xhr": ["raw", "fetch"], "subdocument": ["child-document"], "popup": ["popup"],
-        "websocket": ["websocket"], "other": ["other"], "ping": ["ping"],
+        "script": ["script"],
+        "image": ["image"],
+        "stylesheet": ["style-sheet"],
+        "font": ["font"],
+        "media": ["media"],
+        "xmlhttprequest": ["raw", "fetch"],
+        "xhr": ["raw", "fetch"],
+        "subdocument": ["child-document"],
+        "popup": ["popup"],
+        "websocket": ["websocket"],
+        "other": ["other"],
+        "ping": ["ping"],
     ]
 
     // Order matters because an exception resets everything before it in the
@@ -37,11 +45,15 @@ enum FilterRules {
         for raw in lines {
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard line.hasPrefix("@@") else {
-                if hasResponses, line.contains("$") { responses.consider(line) }
+                if hasResponses, line.contains("$") {
+                    responses.consider(line)
+                }
                 continue
             }
-            if !isUnsupportedCosmetic(line), !line.contains("##"),
-               let (kind, rules, _) = network(line), rules.count < chunkLimit - exceptions {
+            if !isUnsupportedCosmetic(line),
+               !line.contains("##"),
+               let (kind, rules, _) = network(line),
+               rules.count < chunkLimit - exceptions {
                 groups[kind.rawValue].append(contentsOf: rules)
                 exceptions += rules.count
                 if hasResponses, kind == .exception, let trigger = rules.first?["trigger"] as? Rule {
@@ -57,7 +69,9 @@ enum FilterRules {
         for raw in lines {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("!") || line.hasPrefix("@@")
-                || (line.hasPrefix("[") && line.lowercased().hasPrefix("[adblock")) { continue }
+                || (line.hasPrefix("[") && line.lowercased().hasPrefix("[adblock")) {
+                continue
+            }
             guard count < limit || (!generic.isEmpty && generic.count < selectorsPerRule) else {
                 skipped += 1
                 continue
@@ -67,13 +81,18 @@ enum FilterRules {
             } else if let separator = line.range(of: "##") {
                 let sites = String(line[..<separator.lowerBound])
                 let selector = String(line[separator.upperBound...]).trimmingCharacters(in: .whitespaces)
-                guard supportedSelector(selector) else { skipped += 1; continue }
+                guard supportedSelector(selector) else {
+                    skipped += 1
+                    continue
+                }
                 if sites.isEmpty {
                     if generic.count == selectorsPerRule {
                         groups[Kind.generic.rawValue].append(cosmetic(generic.joined(separator: ", ")))
                         generic.removeAll(keepingCapacity: true)
                     }
-                    if generic.isEmpty { count += 1 }
+                    if generic.isEmpty {
+                        count += 1
+                    }
                     generic.append(selector)
                 } else if count < limit, let domains = domains(sites, separator: ",") {
                     groups[Kind.site.rawValue].append(cosmetic(selector, domains: domains))
@@ -85,7 +104,9 @@ enum FilterRules {
                       rules.count <= limit - count {
                 groups[kind.rawValue].append(contentsOf: rules)
                 count += rules.count
-                if hasResponses { responses.installed(line, pattern: pattern, rules: rules) }
+                if hasResponses {
+                    responses.installed(line, pattern: pattern, rules: rules)
+                }
             } else {
                 skipped += 1
             }
@@ -93,7 +114,9 @@ enum FilterRules {
         if !generic.isEmpty {
             groups[Kind.generic.rawValue].append(cosmetic(generic.joined(separator: ", ")))
         }
-        guard count + exceptions > 0 else { return ([], 0, skipped, FilterResponses()) }
+        guard count + exceptions > 0 else {
+            return ([], 0, skipped, FilterResponses())
+        }
 
         let chunkCount = max(1, (count + capacity - 1) / capacity)
         var offsets = Array(repeating: 0, count: groups.count)
@@ -124,9 +147,20 @@ enum FilterRules {
     }
 
     private static func supportedSelector(_ selector: String) -> Bool {
-        let unsupported = [":has-text(", ":contains(", ":matches-", ":upward(", ":xpath(",
-                           ":min-text-length(", ":watch-attr(", ":remove(", ":style(",
-                           ":nth-ancestor(", ":contains-", ":-abp-"]
+        let unsupported = [
+            ":has-text(",
+            ":contains(",
+            ":matches-",
+            ":upward(",
+            ":xpath(",
+            ":min-text-length(",
+            ":watch-attr(",
+            ":remove(",
+            ":style(",
+            ":nth-ancestor(",
+            ":contains-",
+            ":-abp-",
+        ]
         return !selector.isEmpty && !selector.hasPrefix("+js") && !selector.hasPrefix("^")
             && !unsupported.contains(where: selector.lowercased().contains)
     }
@@ -143,12 +177,19 @@ enum FilterRules {
         for item in text.lowercased().split(separator: separator, omittingEmptySubsequences: false) {
             let negated = item.hasPrefix("~")
             let host = negated ? item.dropFirst() : item[...]
-            guard validDomain(host) else { return nil }
+            guard validDomain(host) else {
+                return nil
+            }
             // WebKit's "*" means the domain and its subdomains.
-            if negated { excludes.append("*" + host) }
-            else { includes.append("*" + host) }
+            if negated {
+                excludes.append("*" + host)
+            } else {
+                includes.append("*" + host)
+            }
         }
-        guard includes.isEmpty || excludes.isEmpty else { return nil }
+        guard includes.isEmpty || excludes.isEmpty else {
+            return nil
+        }
         return includes.isEmpty ? ["unless-domain": excludes] : ["if-domain": includes]
     }
 
@@ -162,8 +203,10 @@ enum FilterRules {
         let splitFrom = regexEnd.map { filter.index(after: $0) } ?? filter.startIndex
         let optionStart = filter[splitFrom...].firstIndex(of: "$")
         let pattern = filter[..<(optionStart ?? filter.endIndex)]
-        let options = optionStart.map { filter[filter.index(after: $0)...].lowercased()
-            .split(separator: ",", omittingEmptySubsequences: false) } ?? []
+        let options = optionStart.map {
+            filter[filter.index(after: $0)...].lowercased()
+                .split(separator: ",", omittingEmptySubsequences: false)
+        } ?? []
         return (pattern, options)
     }
 
@@ -171,7 +214,9 @@ enum FilterRules {
         let exception = line.hasPrefix("@@")
         let filter = exception ? line.dropFirst(2) : line[...]
         let (pattern, options) = networkParts(filter)
-        guard let patterns = patterns(for: pattern, exception: exception) else { return nil }
+        guard let patterns = patterns(for: pattern, exception: exception) else {
+            return nil
+        }
 
         var trigger: Rule = [:]
         var types: Set<String> = []
@@ -179,25 +224,36 @@ enum FilterRules {
         for option in options {
             switch option {
             case "third-party", "3p":
-                guard trigger["load-type"] == nil else { return nil }
+                guard trigger["load-type"] == nil else {
+                    return nil
+                }
                 trigger["load-type"] = ["third-party"]
             case "~third-party", "1p":
-                guard trigger["load-type"] == nil else { return nil }
+                guard trigger["load-type"] == nil else {
+                    return nil
+                }
                 trigger["load-type"] = ["first-party"]
             case "match-case":
                 trigger["url-filter-is-case-sensitive"] = true
             case "important":
                 break
             case "document", "elemhide", "generichide":
-                guard exception, scope == nil else { return nil }
+                guard exception, scope == nil else {
+                    return nil
+                }
                 scope = option == "document" ? .exception
                     : (option == "elemhide" ? .cosmeticException : .genericException)
             case let value where value.hasPrefix("domain="):
-                guard trigger["if-domain"] == nil, trigger["unless-domain"] == nil,
-                      let domains = domains(String(value.dropFirst(7)), separator: "|") else { return nil }
+                guard trigger["if-domain"] == nil,
+                      trigger["unless-domain"] == nil,
+                      let domains = domains(String(value.dropFirst(7)), separator: "|") else {
+                    return nil
+                }
                 trigger.merge(domains) { current, _ in current }
             default:
-                guard let mapped = resourceTypes[String(option)] else { return nil }
+                guard let mapped = resourceTypes[String(option)] else {
+                    return nil
+                }
                 types.formUnion(mapped)
             }
         }
@@ -205,8 +261,12 @@ enum FilterRules {
         let action = ["type": exception ? "ignore-previous-rules" : "block"]
         if let scope {
             // WebKit accepts only one top-level URL/domain condition.
-            guard types.isEmpty, trigger["if-domain"] == nil, trigger["unless-domain"] == nil,
-                  trigger["load-type"] == nil else { return nil }
+            guard types.isEmpty,
+                  trigger["if-domain"] == nil,
+                  trigger["unless-domain"] == nil,
+                  trigger["load-type"] == nil else {
+                return nil
+            }
             if trigger.removeValue(forKey: "url-filter-is-case-sensitive") != nil {
                 trigger["top-url-filter-is-case-sensitive"] = true
             }
@@ -214,7 +274,9 @@ enum FilterRules {
             trigger["if-top-url"] = patterns
             return (scope, [["trigger": trigger, "action": action]], pattern)
         }
-        if !types.isEmpty { trigger["resource-type"] = types.sorted() }
+        if !types.isEmpty {
+            trigger["resource-type"] = types.sorted()
+        }
         return (exception ? .exception : .block, patterns.map { pattern in
             var match = trigger
             match["url-filter"] = pattern
@@ -223,7 +285,9 @@ enum FilterRules {
     }
 
     static func patterns(for filter: Substring, exception: Bool = false) -> [String]? {
-        guard !filter.isEmpty, filter.utf8.allSatisfy({ (32...126).contains($0) }) else { return nil }
+        guard !filter.isEmpty, filter.utf8.allSatisfy({ (32...126).contains($0) }) else {
+            return nil
+        }
         if filter.count > 2, filter.hasPrefix("/"), filter.hasSuffix("/") {
             let regex = String(filter.dropFirst().dropLast())
             return supportedRegex(regex) ? [regex] : nil
@@ -236,7 +300,9 @@ enum FilterRules {
             rest = rest.dropFirst(2)
             let host = rest.prefix { $0.isLetter || $0.isNumber || ".-_*".contains($0) }
             guard host.contains(where: { $0.isLetter || $0.isNumber }),
-                  validDomain(Substring(host.replacingOccurrences(of: "*", with: "x"))) else { return nil }
+                  validDomain(Substring(host.replacingOccurrences(of: "*", with: "x"))) else {
+                return nil
+            }
             hostLength = host.count
             // A block for a whole domain (`||host^`) takes a short pattern:
             // with ~1M of them WebKit compiles and matches the long one far
@@ -252,22 +318,34 @@ enum FilterRules {
             prefix = "^"
         }
         let anchoredEnd = rest.hasSuffix("|")
-        if anchoredEnd { rest = rest.dropLast() }
-        guard !rest.isEmpty, !rest.contains("|") else { return nil }
+        if anchoredEnd {
+            rest = rest.dropLast()
+        }
+        guard !rest.isEmpty, !rest.contains("|") else {
+            return nil
+        }
         let trailingSeparator = rest.hasSuffix("^")
-        if trailingSeparator { rest = rest.dropLast() }
-        guard rest.contains(where: { $0 != "*" && $0 != "^" }) else { return nil }
+        if trailingSeparator {
+            rest = rest.dropLast()
+        }
+        guard rest.contains(where: { $0 != "*" && $0 != "^" }) else {
+            return nil
+        }
         let separator = "[^A-Za-z0-9_.%\\-]"
         var pattern = prefix
         var wildcard = false
         for (offset, character) in rest.enumerated() {
             switch character {
             case "*":
-                if !wildcard { pattern += offset < hostLength ? "[^/:?#@]*" : ".*" }
+                if !wildcard {
+                    pattern += offset < hostLength ? "[^/:?#@]*" : ".*"
+                }
             case "^":
                 pattern += separator
             default:
-                if "\\.[]{}()+?$".contains(character) { pattern += "\\" }
+                if "\\.[]{}()+?$".contains(character) {
+                    pattern += "\\"
+                }
                 pattern.append(character)
             }
             wildcard = character == "*"
@@ -289,8 +367,11 @@ enum FilterRules {
         // classes and quantifiers, and anchors at the ends only.
         let atom = #"(?:\\[\\./\[\]{}()*+?$^\-|]|[^\[\]\\(){}|^$*+?]|\[\^?(?:[A-Za-z0-9_.:/?=&%#@]|-)+\])"#
         let subset = #"^\^?(?:"# + atom + #"[?+*]?)+\$?$"#
-        guard regex.utf8.count <= 512, regex.range(of: subset, options: .regularExpression) != nil,
-              let expression = try? NSRegularExpression(pattern: regex) else { return false }
+        guard regex.utf8.count <= 512,
+              regex.range(of: subset, options: .regularExpression) != nil,
+              let expression = try? NSRegularExpression(pattern: regex) else {
+            return false
+        }
         return expression.firstMatch(in: "", range: NSRange(location: 0, length: 0)) == nil
     }
 }

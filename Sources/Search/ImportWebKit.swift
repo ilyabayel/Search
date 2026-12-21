@@ -33,10 +33,15 @@ enum WebKitBrowser {
         /// Under Chromium.base, so a test run reads made-up ones.
         let folder: String
 
-        var id: String { name }
+        var id: String {
+            name
+        }
         var root: URL {
             if kind == .safari, !Store.testing {
-                return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Safari", isDirectory: true)
+                return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                    "Library/Safari",
+                    isDirectory: true
+                )
             }
             return Chromium.base.appendingPathComponent(folder, isDirectory: true).resolvingSymlinksInPath()
         }
@@ -45,14 +50,19 @@ enum WebKitBrowser {
         /// folder itself, when macOS lets its files be opened at all.
         var profiles: [URL] {
             if kind == .safari {
-                return ["Bookmarks.plist", "History.db"].contains { WebKitBrowser.opens(root.appendingPathComponent($0)) } ? [root] : []
+                return ["Bookmarks.plist", "History.db"]
+                    .contains { WebKitBrowser.opens(root.appendingPathComponent($0)) } ? [root] : []
             }
-            let inside = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey],
-                                                                         options: .skipsHiddenFiles)) ?? []
+            let inside = (try? FileManager.default.contentsOfDirectory(
+                at: root,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: .skipsHiddenFiles
+            )) ?? []
             return inside.filter { folder in
                 (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
                     && !folder.lastPathComponent.hasPrefix("bk_")
-                    && ["favourites.plist", "history"].contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
+                    && ["favourites.plist", "history"]
+                    .contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
             }
             .sorted { a, b in
                 a.lastPathComponent == "Defaults" ? true : b.lastPathComponent == "Defaults" ? false
@@ -61,21 +71,36 @@ enum WebKitBrowser {
         }
 
         func profiles(only: String?) -> [URL] {
-            guard let only else { return profiles }
+            guard let only else {
+                return profiles
+            }
             return profiles.filter { $0.lastPathComponent == only }
         }
 
         /// What Orion calls its profiles, from its "profiles" list: the
         /// first one's name, and each other's by its identifier.
         var names: [String: String] {
-            guard kind == .orion, let data = try? ImportRead.data(root.appendingPathComponent("profiles"), inside: root),
+            guard kind == .orion,
+                  let data = try? ImportRead.data(
+                      root.appendingPathComponent("profiles"),
+                      inside: root
+                  ),
                   let list = try? PropertyListSerialization.propertyList(from: data, format: nil)
-            else { return [:] }
+            else {
+                return [:]
+            }
             let top = (list as? [Any])?.first as? [String: Any] ?? list as? [String: Any] ?? [:]
             var out: [String: String] = [:]
-            if let name = (top["defaults"] as? [String: Any])?["name"] as? String, !name.isEmpty { out["Defaults"] = name }
+            if let name = (top["defaults"] as? [String: Any])?["name"] as? String,
+               !name.isEmpty {
+                out["Defaults"] = name
+            }
             for case let profile as [String: Any] in (top["profiles"] as? [Any]) ?? [] {
-                if let id = profile["identifier"] as? String, let name = profile["name"] as? String, !name.isEmpty { out[id] = name }
+                if let id = profile["identifier"] as? String,
+                   let name = profile["name"] as? String,
+                   !name.isEmpty {
+                    out[id] = name
+                }
             }
             return out
         }
@@ -90,7 +115,9 @@ enum WebKitBrowser {
     /// Whether a file opens for reading: macOS refuses Safari's without
     /// Full Disk Access, and asks nobody about it.
     static func opens(_ file: URL) -> Bool {
-        guard let fd = try? ImportRead.openRegular(file, limit: ImportRead.jsonLimit) else { return false }
+        guard let fd = try? ImportRead.openRegular(file, limit: ImportRead.jsonLimit) else {
+            return false
+        }
         close(fd)
         return true
     }
@@ -108,7 +135,9 @@ enum WebKitBrowser {
         for folder in folders {
             if source.kind == .safari {
                 let file = folder.appendingPathComponent("Bookmarks.plist")
-                guard FileManager.default.fileExists(atPath: file.path) else { continue }
+                guard FileManager.default.fileExists(atPath: file.path) else {
+                    continue
+                }
                 guard let data = try? ImportRead.data(file, inside: source.root),
                       let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
                 else {
@@ -119,7 +148,9 @@ enum WebKitBrowser {
                 continue
             }
             let file = folder.appendingPathComponent("favourites.plist")
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                continue
+            }
             guard let data = try? ImportRead.data(file, inside: source.root),
                   let list = try? PropertyListSerialization.propertyList(from: data, format: nil),
                   let items = orionItems(list)
@@ -153,11 +184,18 @@ enum WebKitBrowser {
             return nil
         }
         return raw.prefix(50_000).compactMap { key, item in
-            guard let id = (item["id"] as? String) ?? key else { return nil }
+            guard let id = (item["id"] as? String) ?? key else {
+                return nil
+            }
             let type = (item["type"] as? String)?.lowercased()
-            return OrionItem(id: id, parent: item["parentId"] as? String, folder: type == "folder",
-                             title: (item["title"] as? String) ?? "", url: item["url"] as? String,
-                             index: (item["index"] as? NSNumber)?.intValue ?? 0)
+            return OrionItem(
+                id: id,
+                parent: item["parentId"] as? String,
+                folder: type == "folder",
+                title: (item["title"] as? String) ?? "",
+                url: item["url"] as? String,
+                index: (item["index"] as? NSNumber)?.intValue ?? 0
+            )
         }
     }
 
@@ -168,22 +206,33 @@ enum WebKitBrowser {
         var children: [String: [OrionItem]] = [:]
         var top: [OrionItem] = []
         for item in items {
-            if let parent = item.parent, parent != item.id, ids.contains(parent) { children[parent, default: []].append(item) }
-            else { top.append(item) }
+            if let parent = item.parent,
+               parent != item.id,
+               ids.contains(parent) {
+                children[parent, default: []].append(item)
+            } else {
+                top.append(item)
+            }
         }
         func ordered(_ list: [OrionItem]) -> [OrionItem] {
             list.sorted { $0.index != $1.index ? $0.index < $1.index : $0.id < $1.id }
         }
         var seen = Set<String>()
         func nodes(_ list: [OrionItem], depth: Int) -> [Bookmark] {
-            guard depth < 64 else { return [] }
+            guard depth < 64 else {
+                return []
+            }
             return ordered(list).compactMap { item in
-                guard seen.insert(item.id).inserted else { return nil }
+                guard seen.insert(item.id).inserted else {
+                    return nil
+                }
                 if item.folder {
                     let inside = nodes(children[item.id] ?? [], depth: depth + 1)
                     return inside.isEmpty ? nil : .folder(item.title.isEmpty ? "Folder" : item.title, inside)
                 }
-                guard let url = Arc.page(item.url) else { return nil }
+                guard let url = Arc.page(item.url) else {
+                    return nil
+                }
                 return .site(item.title, url)
             }
         }
@@ -207,18 +256,25 @@ enum WebKitBrowser {
     static func safariTree(_ root: [String: Any]) -> [Bookmark] {
         var total = 0
         func nodes(_ list: [Any], depth: Int) -> [Bookmark] {
-            guard depth < 64 else { return [] }
+            guard depth < 64 else {
+                return []
+            }
             return list.compactMap { raw -> Bookmark? in
-                guard total < 50_000, let node = raw as? [String: Any] else { return nil }
+                guard total < 50_000, let node = raw as? [String: Any] else {
+                    return nil
+                }
                 switch node["WebBookmarkType"] as? String {
                 case "WebBookmarkTypeList":
                     let inside = nodes(node["Children"] as? [Any] ?? [], depth: depth + 1)
                     let title = (node["Title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Folder"
                     return inside.isEmpty ? nil : .folder(title, inside)
                 case "WebBookmarkTypeLeaf":
-                    guard let url = Arc.page(node["URLString"] as? String) else { return nil }
+                    guard let url = Arc.page(node["URLString"] as? String) else {
+                        return nil
+                    }
                     total += 1
-                    let title = ((node["URIDictionary"] as? [String: Any])?["title"] as? String) ?? (node["Title"] as? String) ?? ""
+                    let title = ((node["URIDictionary"] as? [String: Any])?["title"] as? String) ??
+                        (node["Title"] as? String) ?? ""
                     return .site(title, url)
                 default:
                     return nil
@@ -227,13 +283,30 @@ enum WebKitBrowser {
         }
         var out: [Bookmark] = []
         for raw in root["Children"] as? [Any] ?? [] {
-            guard let node = raw as? [String: Any] else { continue }
+            guard let node = raw as? [String: Any] else {
+                continue
+            }
             let kids = node["Children"] as? [Any] ?? []
             switch node["Title"] as? String {
-            case "BookmarksBar": out += nodes(kids, depth: 1)
-            case "BookmarksMenu": if case let inside = nodes(kids, depth: 1), !inside.isEmpty { out.append(.folder("Bookmarks Menu", inside)) }
-            case "com.apple.ReadingList": if case let inside = nodes(kids, depth: 1), !inside.isEmpty { out.append(.folder("Reading List", inside)) }
-            default: out += nodes([raw], depth: 0)
+            case "BookmarksBar":
+                out += nodes(kids, depth: 1)
+            case "BookmarksMenu":
+                if case let inside = nodes(kids, depth: 1), !inside.isEmpty {
+                    out.append(.folder(
+                        "Bookmarks Menu",
+                        inside
+                    ))
+                }
+            case "com.apple.ReadingList":
+                if case let inside = nodes(kids, depth: 1),
+                   !inside.isEmpty {
+                    out.append(.folder(
+                        "Reading List",
+                        inside
+                    ))
+                }
+            default:
+                out += nodes([raw], depth: 0)
             }
         }
         return out
@@ -249,7 +322,9 @@ enum WebKitBrowser {
                 continue
             }
             let file = folder.appendingPathComponent("history")
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                continue
+            }
             out += orionPlaces(file, limit: limit)
         }
         return Array(out.sorted { $0.last > $1.last }.prefix(limit))
@@ -259,18 +334,27 @@ enum WebKitBrowser {
     static let appleEpoch: TimeInterval = 978_307_200
 
     static func orionPlaces(_ file: URL, limit: Int) -> [Chromium.Place] {
-        rows(in: file, sql: "SELECT URL, TITLE, VISIT_COUNT, LAST_VISIT_TIME FROM history_items ORDER BY ID DESC LIMIT \(max(limit, 1) * 4)") { statement in
-            guard let raw = sqlite3_column_text(statement, 0), let url = Arc.page(String(cString: raw)) else { return nil }
+        rows(
+            in: file,
+            sql: "SELECT URL, TITLE, VISIT_COUNT, LAST_VISIT_TIME FROM history_items ORDER BY ID DESC LIMIT \(max(limit, 1) * 4)"
+        ) { statement in
+            guard let raw = sqlite3_column_text(statement, 0),
+                  let url = Arc.page(String(cString: raw)) else {
+                return nil
+            }
             let title = sqlite3_column_text(statement, 1).map { String(cString: $0) } ?? ""
             let count = Int(sqlite3_column_int(statement, 2))
             var last: Date?
             switch sqlite3_column_type(statement, 3) {
             case SQLITE_INTEGER, SQLITE_FLOAT:
                 let seconds = sqlite3_column_double(statement, 3)
-                if seconds > 0 { last = Date(timeIntervalSince1970: seconds + appleEpoch) }
+                if seconds > 0 {
+                    last = Date(timeIntervalSince1970: seconds + appleEpoch)
+                }
             case SQLITE_TEXT:
                 last = sqlite3_column_text(statement, 3).flatMap { written(String(cString: $0)) }
-            default: break
+            default:
+                break
             }
             return Chromium.Place(url: url, title: title, count: max(1, count), last: last ?? .distantPast)
         }
@@ -278,51 +362,79 @@ enum WebKitBrowser {
 
     /// Safari's places, each with its latest visit's title and time.
     static func safariPlaces(_ file: URL, limit: Int) -> [Chromium.Place] {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            return []
+        }
         return rows(in: file, sql: """
         SELECT i.url, v.title, i.visit_count, MAX(v.visit_time) FROM history_items i
         JOIN history_visits v ON v.history_item = i.id GROUP BY i.id ORDER BY 4 DESC LIMIT \(max(limit, 1))
         """) { statement in
-            guard let raw = sqlite3_column_text(statement, 0), let url = Arc.page(String(cString: raw)) else { return nil }
+            guard let raw = sqlite3_column_text(statement, 0),
+                  let url = Arc.page(String(cString: raw)) else {
+                return nil
+            }
             let title = sqlite3_column_text(statement, 1).map { String(cString: $0) } ?? ""
             let seconds = sqlite3_column_double(statement, 3)
-            return Chromium.Place(url: url, title: title, count: max(1, Int(sqlite3_column_int(statement, 2))),
-                                  last: seconds > 0 ? Date(timeIntervalSince1970: seconds + appleEpoch) : .distantPast)
+            return Chromium.Place(
+                url: url,
+                title: title,
+                count: max(1, Int(sqlite3_column_int(statement, 2))),
+                last: seconds > 0 ? Date(timeIntervalSince1970: seconds + appleEpoch) : .distantPast
+            )
         }
     }
 
     /// A date Orion wrote out: ISO 8601, or "yyyy-MM-dd HH:mm:ss".
     static func written(_ text: String) -> Date? {
-        if let date = ISO8601DateFormatter().date(from: text) { return date }
+        if let date = ISO8601DateFormatter().date(from: text) {
+            return date
+        }
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         for pattern in ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss"] {
             format.dateFormat = pattern
-            if let date = format.date(from: text) { return date }
+            if let date = format.date(from: text) {
+                return date
+            }
         }
-        if let seconds = Double(text), seconds > 0 { return Date(timeIntervalSince1970: seconds + appleEpoch) }
+        if let seconds = Double(text), seconds > 0 {
+            return Date(timeIntervalSince1970: seconds + appleEpoch)
+        }
         return nil
     }
 
     /// Every row a query gives on a copy of `file`, made into something by
     /// `take`; none when it can't be read.
     static func rows<T>(in file: URL, sql: String, take: (OpaquePointer) -> T?) -> [T] {
-        guard let copy = try? Snapshot(of: file) else { return [] }
+        guard let copy = try? Snapshot(of: file) else {
+            return []
+        }
         var db: OpaquePointer?
-        defer { sqlite3_close(db); withExtendedLifetime(copy) {} }
-        guard sqlite3_open_v2(copy.file.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return [] }
+        defer {
+            sqlite3_close(db)
+            withExtendedLifetime(copy) {}
+        }
+        guard sqlite3_open_v2(copy.file.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            return []
+        }
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { return [] }
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+            return []
+        }
         defer { sqlite3_finalize(statement) }
         var out: [T] = []
         while sqlite3_step(statement) == SQLITE_ROW {
-            if let row = take(statement) { out.append(row) }
+            if let row = take(statement) {
+                out.append(row)
+            }
         }
         return out
     }
 
     static func preview(of source: Source, profile: String?, limit: Int = 3000) -> ImportSource.Preview {
-        ImportSource.Preview(bookmarks: Bookmarks.count(bookmarkRead(in: source, profile: profile).nodes),
-                             places: places(in: source, profile: profile, limit: limit).count)
+        ImportSource.Preview(
+            bookmarks: Bookmarks.count(bookmarkRead(in: source, profile: profile).nodes),
+            places: places(in: source, profile: profile, limit: limit).count
+        )
     }
 }

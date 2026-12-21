@@ -14,16 +14,34 @@ final class SharedSignInsTests: XCTestCase {
         super.setUp()
     }
 
-    private func cookie(_ name: String, value: String = "v", domain: String = "example.com",
-                        path: String = "/", expires: Date? = nil, secure: Bool = false,
-                        httpOnly: Bool = false, partition: String? = nil) -> HTTPCookie {
+    private func cookie(
+        _ name: String,
+        value: String = "v",
+        domain: String = "example.com",
+        path: String = "/",
+        expires: Date? = nil,
+        secure: Bool = false,
+        httpOnly: Bool = false,
+        partition: String? = nil
+    ) -> HTTPCookie {
         var properties: [HTTPCookiePropertyKey: Any] = [
-            .name: name, .value: value, .domain: domain, .path: path,
+            .name: name,
+            .value: value,
+            .domain: domain,
+            .path: path,
         ]
-        if let expires { properties[.expires] = expires }
-        if secure { properties[.secure] = "TRUE" }
-        if httpOnly { properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
-        if let partition { properties[HTTPCookiePropertyKey("StoragePartition")] = partition }
+        if let expires {
+            properties[.expires] = expires
+        }
+        if secure {
+            properties[.secure] = "TRUE"
+        }
+        if httpOnly {
+            properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE"
+        }
+        if let partition {
+            properties[HTTPCookiePropertyKey("StoragePartition")] = partition
+        }
         return HTTPCookie(properties: properties)!
     }
 
@@ -46,8 +64,11 @@ final class SharedSignInsTests: XCTestCase {
         let changed = cookie("sid", value: "other", secure: true, httpOnly: true)
         XCTAssertEqual(SharedSignIns.Cookie(one), SharedSignIns.Cookie(same))
         XCTAssertNotEqual(SharedSignIns.Cookie(one), SharedSignIns.Cookie(changed))
-        XCTAssertEqual(SharedSignIns.Cookie(cookie("sid", domain: ".example.com"))?.id.domain, ".example.com",
-                       "a domain cookie and a host-only one are two cookies, and stay so")
+        XCTAssertEqual(
+            SharedSignIns.Cookie(cookie("sid", domain: ".example.com"))?.id.domain,
+            ".example.com",
+            "a domain cookie and a host-only one are two cookies, and stay so"
+        )
     }
 
     func testCopySetsReplacesAndDeletesOnlyThatSitesCookies() async {
@@ -62,8 +83,12 @@ final class SharedSignInsTests: XCTestCase {
             cookie("stale", value: "old"),
             cookie("other", value: "keep", domain: "other.com"),
         ]
-        for cookie in wanted { await source.httpCookieStore.setCookie(cookie) }
-        for cookie in targetCookies { await target.httpCookieStore.setCookie(cookie) }
+        for cookie in wanted {
+            await source.httpCookieStore.setCookie(cookie)
+        }
+        for cookie in targetCookies {
+            await target.httpCookieStore.setCookie(cookie)
+        }
 
         let all = await source.httpCookieStore.allCookies()
         await SharedSignIns.copy(SharedSignIns.cookies(all, in: "example.com"), of: "example.com", into: target)
@@ -73,8 +98,10 @@ final class SharedSignInsTests: XCTestCase {
             .map { "\($0.name)=\($0.value)" }
             .sorted()
         XCTAssertEqual(atSite, ["extra=yes", "sid=new"])
-        XCTAssertTrue(after.contains { $0.name == "other" && $0.value == "keep" },
-                      "a cookie of another site in the same store is not touched")
+        XCTAssertTrue(
+            after.contains { $0.name == "other" && $0.value == "keep" },
+            "a cookie of another site in the same store is not touched"
+        )
     }
 
     func testTheListIsPerProfileAndNormalised() {
@@ -85,8 +112,16 @@ final class SharedSignInsTests: XCTestCase {
         let oldOne = Store.settings.object(forKey: oneKey)
         let oldTwo = Store.settings.object(forKey: twoKey)
         defer {
-            if let oldOne { Store.settings.set(oldOne, forKey: oneKey) } else { Store.settings.removeObject(forKey: oneKey) }
-            if let oldTwo { Store.settings.set(oldTwo, forKey: twoKey) } else { Store.settings.removeObject(forKey: twoKey) }
+            if let oldOne {
+                Store.settings.set(oldOne, forKey: oneKey)
+            } else {
+                Store.settings.removeObject(forKey: oneKey)
+            }
+            if let oldTwo {
+                Store.settings.set(oldTwo, forKey: twoKey)
+            } else {
+                Store.settings.removeObject(forKey: twoKey)
+            }
         }
         Store.settings.removeObject(forKey: oneKey)
         Store.settings.removeObject(forKey: twoKey)
@@ -140,8 +175,11 @@ final class SharedSignInsTests: XCTestCase {
     /// the object, or every shared site would miss the store it belongs to.
     func testAProfileStoreIsRecognisedByItsIdentifier() {
         XCTAssertEqual(Profiles.profile(of: Store.websites), Profile.personalID)
-        XCTAssertEqual(Profiles.profile(of: Store.websites), Profile.personalID,
-                       "a fresh wrapper of the same probe store")
+        XCTAssertEqual(
+            Profiles.profile(of: Store.websites),
+            Profile.personalID,
+            "a fresh wrapper of the same probe store"
+        )
         let profile = UUID()
         let made = Profiles.store(profile)
         XCTAssertEqual(Profiles.profile(of: made), profile)
@@ -213,11 +251,15 @@ final class SharedSignInsTests: XCTestCase {
                 .contains { $0.name == "user_session" && $0.value == "valid" }
         }
         let kept = await own.httpCookieStore.allCookies()
-        XCTAssertTrue(kept.contains { $0.name == "user_session" && $0.value == "valid" },
-                      "the space it was shared from keeps its session")
+        XCTAssertTrue(
+            kept.contains { $0.name == "user_session" && $0.value == "valid" },
+            "the space it was shared from keeps its session"
+        )
         let shared = await canonical.httpCookieStore.allCookies()
-        XCTAssertFalse(shared.contains { $0.name == "logged_in" },
-                       "the stale signed-out cookie is gone")
+        XCTAssertFalse(
+            shared.contains { $0.name == "logged_in" },
+            "the stale signed-out cookie is gone"
+        )
     }
 
     /// A profile and one space signed out of the others, with real stores:
@@ -283,8 +325,10 @@ final class SharedSignInsTests: XCTestCase {
         SharedSignIns.beforeLoad(in: opened) { ready.fulfill() }
         await fulfillment(of: [ready], timeout: 10)
         let all = await opened.httpCookieStore.allCookies()
-        XCTAssertTrue(all.contains { $0.name == "sid" && $0.value == "one" },
-                      "seeded from the profile's store before the page")
+        XCTAssertTrue(
+            all.contains { $0.name == "sid" && $0.value == "one" },
+            "seeded from the profile's store before the page"
+        )
     }
 
     /// A space never opened this run still has its sign-in found when sharing
@@ -306,11 +350,15 @@ final class SharedSignInsTests: XCTestCase {
         }
         let canonical = Profiles.store(profile)
         let site = "example.com"
-        XCTAssertTrue(SessionCookies.write(SavedCookies.keeping([cookie("sid", value: "closed", domain: site)]),
-                                           to: file))
+        XCTAssertTrue(SessionCookies.write(
+            SavedCookies.keeping([cookie("sid", value: "closed", domain: site)]),
+            to: file
+        ))
         let inFront = Spaces.store(for: front.id)
-        XCTAssertFalse(Spaces.ownStores(of: profile).contains { $0.id == closed.id },
-                       "the closed space's store is not made yet")
+        XCTAssertFalse(
+            Spaces.ownStores(of: profile).contains { $0.id == closed.id },
+            "the closed space's store is not made yet"
+        )
 
         SharedSignIns.share(site, from: inFront, profile: profile)
         try await waitFor("the closed space's session cookie reaches the profile's store") {
@@ -355,7 +403,9 @@ final class SharedSignInsTests: XCTestCase {
 
     private func waitFor(_ what: String, _ condition: @escaping () async -> Bool) async throws {
         for _ in 0..<100 {
-            if await condition() { return }
+            if await condition() {
+                return
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTFail("Timed out waiting for \(what)")

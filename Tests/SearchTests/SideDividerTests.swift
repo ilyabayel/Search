@@ -21,7 +21,9 @@ final class SideDividerTests: XCTestCase {
 
     override func tearDown() async throws {
         for browser in browsers {
-            for tab in browser.tabs where tab.pin != nil { browser.unpin(tab) }
+            for tab in browser.tabs where tab.pin != nil {
+                browser.unpin(tab)
+            }
             browser.closeAll()
         }
         restorePreferences?()
@@ -49,7 +51,14 @@ final class SideDividerTests: XCTestCase {
         ]
         for c in cases {
             let name = "marks\(c.marks ? 1 : 0)-sq\(c.squares)-rows\(c.rows)-groups\(c.groups ? 1 : 0)-folder\(c.folder ? 1 : 0)"
-            let found = try await lines(marks: c.marks, squares: c.squares, rows: c.rows, groups: c.groups, folder: c.folder, name: name)
+            let found = try await lines(
+                marks: c.marks,
+                squares: c.squares,
+                rows: c.rows,
+                groups: c.groups,
+                folder: c.folder,
+                name: name
+            )
             XCTAssertEqual(found.count, c.lines, "\(name): lines at \(found)")
             for (a, b) in zip(found, found.dropFirst()) {
                 XCTAssertGreaterThan(b - a, 20, "\(name): two lines back to back at \(a) and \(b)")
@@ -60,13 +69,28 @@ final class SideDividerTests: XCTestCase {
     // MARK: -
 
     /// The y of each thin line across the column, top down.
-    private func lines(marks: Bool, squares: Int, rows: Int, groups: Bool, folder: Bool, name: String) async throws -> [Int] {
+    private func lines(
+        marks: Bool,
+        squares: Int,
+        rows: Int,
+        groups: Bool,
+        folder: Bool,
+        name: String
+    ) async throws -> [Int] {
         let browser = makeBrowser(marks: marks, groups: groups, folder: folder)
         let tabs = browser.tabs
-        for tab in tabs.prefix(squares) { browser.pin(tab) }
-        for tab in tabs.dropFirst(squares).prefix(rows) { browser.pin(tab, listed: true) }
-        if groups { _ = browser.addTabGroup(containing: tabs[4]) }
-        if folder { _ = browser.newPinFolder(rename: false) }
+        for tab in tabs.prefix(squares) {
+            browser.pin(tab)
+        }
+        for tab in tabs.dropFirst(squares).prefix(rows) {
+            browser.pin(tab, listed: true)
+        }
+        if groups {
+            _ = browser.addTabGroup(containing: tabs[4])
+        }
+        if folder {
+            _ = browser.newPinFolder(rename: false)
+        }
         browser.select(tabs[5])
         let width = browser.prefs.columnWidth
         let host = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs))
@@ -83,10 +107,18 @@ final class SideDividerTests: XCTestCase {
                 .write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
         }
         defer {
-            for tab in browser.tabs where tab.pin != nil { browser.unpin(tab) }
-            for group in browser.tabGroups { browser.removeTabGroup(group.id) }
-            for folder in browser.pinFolders { browser.deletePinFolder(folder.id) }
-            for root in browser.bookmarks.roots { browser.bookmarks.remove(root.id) }
+            for tab in browser.tabs where tab.pin != nil {
+                browser.unpin(tab)
+            }
+            for group in browser.tabGroups {
+                browser.removeTabGroup(group.id)
+            }
+            for folder in browser.pinFolders {
+                browser.deletePinFolder(folder.id)
+            }
+            for root in browser.bookmarks.roots {
+                browser.bookmarks.remove(root.id)
+            }
         }
         return Self.thinLines(rep)
     }
@@ -99,8 +131,12 @@ final class SideDividerTests: XCTestCase {
         let scale = CGFloat(w) / rep.size.width
         func px(_ x: Int, _ y: Int) -> [CGFloat] {
             let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) ?? .clear
-            return [c.redComponent * c.alphaComponent, c.greenComponent * c.alphaComponent,
-                    c.blueComponent * c.alphaComponent, c.alphaComponent]
+            return [
+                c.redComponent * c.alphaComponent,
+                c.greenComponent * c.alphaComponent,
+                c.blueComponent * c.alphaComponent,
+                c.alphaComponent,
+            ]
         }
         let from = Int(24 * scale), to = w - Int(24 * scale)
         var lineRows: [Bool] = []
@@ -111,18 +147,29 @@ final class SideDividerTests: XCTestCase {
             for x in stride(from: from, to: to, by: 2) {
                 let p = px(x, y)
                 total += 1
-                if zip(p, margin).contains(where: { abs($0 - $1) > 0.012 }) { off += 1 }
-                if !zip(p, first).contains(where: { abs($0 - $1) > 0.02 }) { same += 1 }
+                if zip(p, margin).contains(where: { abs($0 - $1) > 0.012 }) {
+                    off += 1
+                }
+                if !zip(p, first).contains(where: { abs($0 - $1) > 0.02 }) {
+                    same += 1
+                }
             }
             lineRows.append(off * 10 >= total * 9 && same * 10 >= total * 9)
         }
         var out: [Int] = []
         var y = 0
         while y < h {
-            guard lineRows[y] else { y += 1; continue }
+            guard lineRows[y] else {
+                y += 1
+                continue
+            }
             var end = y
-            while end + 1 < h, lineRows[end + 1] { end += 1 }
-            if end - y + 1 <= Int(2 * scale) { out.append(Int(CGFloat(y) / scale)) }
+            while end + 1 < h, lineRows[end + 1] {
+                end += 1
+            }
+            if end - y + 1 <= Int(2 * scale) {
+                out.append(Int(CGFloat(y) / scale))
+            }
             y = end + 1
         }
         return out
@@ -131,15 +178,35 @@ final class SideDividerTests: XCTestCase {
     private func makeBrowser(marks: Bool, groups: Bool, folder: Bool) -> Browser {
         _ = NSApplication.shared
         let prefs = Shared.prefs
-        let previous = (prefs.sidebar, prefs.sideIcons, prefs.sidePosition, prefs.usesTabGroups, prefs.listsPins, prefs.usesSpaces,
-                        prefs.sharesPins, prefs.bookmarksBar, prefs.bookmarksInSidebar, prefs.pinFolders)
+        let previous = (
+            prefs.sidebar,
+            prefs.sideIcons,
+            prefs.sidePosition,
+            prefs.usesTabGroups,
+            prefs.listsPins,
+            prefs.usesSpaces,
+            prefs.sharesPins,
+            prefs.bookmarksBar,
+            prefs.bookmarksInSidebar,
+            prefs.pinFolders
+        )
         restorePreferences = {
-            (prefs.sidebar, prefs.sideIcons, prefs.sidePosition, prefs.usesTabGroups, prefs.listsPins, prefs.usesSpaces,
-             prefs.sharesPins, prefs.bookmarksBar, prefs.bookmarksInSidebar, prefs.pinFolders) = previous
+            (
+                prefs.sidebar,
+                prefs.sideIcons,
+                prefs.sidePosition,
+                prefs.usesTabGroups,
+                prefs.listsPins,
+                prefs.usesSpaces,
+                prefs.sharesPins,
+                prefs.bookmarksBar,
+                prefs.bookmarksInSidebar,
+                prefs.pinFolders
+            ) = previous
         }
         Disk.drain()
         for name in (try? FileManager.default.contentsOfDirectory(atPath: Store.folder.path)) ?? []
-        where name.hasPrefix("session") && name.hasSuffix(".json") {
+            where name.hasPrefix("session") && name.hasSuffix(".json") {
             try? FileManager.default.removeItem(at: Store.folder.appendingPathComponent(name))
         }
         let browser = Browser(record: WindowRecord())
@@ -155,7 +222,9 @@ final class SideDividerTests: XCTestCase {
             browser.bookmarks.add(URL(string: "https://example.com/mark")!, title: "Mark")
         }
         for word in ["one", "two", "three", "four", "five", "six", "seven"] {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
+            if browser.tabs.last?.isBlank == false {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "https://example.com/\(word)")!, title: word)
         }
         return browser

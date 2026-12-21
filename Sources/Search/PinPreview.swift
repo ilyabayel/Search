@@ -21,18 +21,32 @@ import SwiftUI
 /// Gmail".
 enum Glance {
     /// Webmail that says its unread count inside its title.
-    static let mailHosts: Set<String> = ["mail.google.com", "outlook.live.com", "outlook.office.com",
-                                         "outlook.office365.com", "mail.proton.me", "app.fastmail.com",
-                                         "mail.yahoo.com", "mail.zoho.com", "app.hey.com"]
+    static let mailHosts: Set<String> = [
+        "mail.google.com",
+        "outlook.live.com",
+        "outlook.office.com",
+        "outlook.office365.com",
+        "mail.proton.me",
+        "app.fastmail.com",
+        "mail.yahoo.com",
+        "mail.zoho.com",
+        "app.hey.com",
+    ]
 
     /// The unread count, as the pin's badge shows one: "3", "99+"; nil for none.
     static func unread(title: String, host: String?) -> String? {
-        if let front = Unread.count(in: title) { return front }
-        guard let host = host?.lowercased(), mailHosts.contains(host) else { return nil }
+        if let front = Unread.count(in: title) {
+            return front
+        }
+        guard let host = host?.lowercased(), mailHosts.contains(host) else {
+            return nil
+        }
         // The mailbox's own part, before the account and the site's name.
         let first = title.components(separatedBy: " - ").first ?? title
         let part = first.components(separatedBy: " – ").first ?? first
-        guard let open = part.firstIndex(of: "("), let close = part[open...].firstIndex(of: ")") else { return nil }
+        guard let open = part.firstIndex(of: "("), let close = part[open...].firstIndex(of: ")") else {
+            return nil
+        }
         let inside = part[part.index(after: open)..<close].replacingOccurrences(of: ",", with: "")
             .replacingOccurrences(of: ".", with: "").replacingOccurrences(of: "\u{202F}", with: "")
             .replacingOccurrences(of: " ", with: "")
@@ -48,11 +62,11 @@ enum PinPreview {
     static let nextDelay: TimeInterval = 0.08
 
     private static var panel: NSPanel?
-    private static weak var shownTab: Tab?
+    private weak static var shownTab: Tab?
     /// The windows the shown card, and the one waiting to be, hang from:
     /// nil for the column's own window (anchor-less) or none at all.
-    private static weak var shownFrom: NSWindow?
-    private static weak var pendingFrom: NSWindow?
+    private weak static var shownFrom: NSWindow?
+    private weak static var pendingFrom: NSWindow?
     private static var waiting: DispatchWorkItem?
     private static var leaving: DispatchWorkItem?
     private static var monitor: Any?
@@ -60,7 +74,9 @@ enum PinPreview {
     /// For the bench: the last card asked for, shown or not, and why not.
     private(set) static var last: [String: Any] = [:]
 
-    static var isShown: Bool { panel != nil }
+    static var isShown: Bool {
+        panel != nil
+    }
 
     /// The pointer onto a tab's square or row (`on`) or off it. `anchor` is
     /// the view the card hangs from when the tab is not in the column, as in
@@ -77,13 +93,17 @@ enum PinPreview {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: away)
             return
         }
-        guard browser.prefs.pinPreviews else { return }
+        guard browser.prefs.pinPreviews else {
+            return
+        }
         leaving?.cancel()
         leaving = nil
         let delay = panel == nil ? firstDelay : nextDelay
         let work = DispatchWorkItem { [weak tab, weak browser, weak anchor] in
             MainActor.assumeIsolated {
-                guard let tab, let browser else { return }
+                guard let tab, let browser else {
+                    return
+                }
                 show(tab, in: browser, anchor: anchor)
             }
         }
@@ -96,34 +116,61 @@ enum PinPreview {
     /// `anchor`, when given, is the place the card hangs from, in place of
     /// the tab's own square or row.
     static func refusal(_ tab: Tab, in browser: Browser, anchor: NSView? = nil) -> String? {
-        if !browser.prefs.pinPreviews { return "off" }
+        if !browser.prefs.pinPreviews {
+            return "off"
+        }
         // Any tab, not only a pin, with Preview every tab on hover (#2057).
-        if tab.pin == nil, !browser.prefs.tabPreviews { return "not a pin" }
-        if browser.active === tab { return "the tab in front" }
-        if browser.visibleTabIDs.contains(tab.id) { return "the tab in front" }
-        if browser.editingPin == tab.id { return "being renamed" }
-        if NSEvent.pressedMouseButtons != 0 { return "a button is down" }
+        if tab.pin == nil, !browser.prefs.tabPreviews {
+            return "not a pin"
+        }
+        if browser.active === tab {
+            return "the tab in front"
+        }
+        if browser.visibleTabIDs.contains(tab.id) {
+            return "the tab in front"
+        }
+        if browser.editingPin == tab.id {
+            return "being renamed"
+        }
+        if NSEvent.pressedMouseButtons != 0 {
+            return "a button is down"
+        }
         guard let window = browser.window, window.isVisible, window.isKeyWindow, NSApp.isActive else {
             return "window not in front"
         }
-        if anchor == nil, SiteCardPanel.pin(for: tab.id, in: window) == nil { return "no place" }
+        if anchor == nil, SiteCardPanel.pin(for: tab.id, in: window) == nil {
+            return "no place"
+        }
         return nil
     }
 
     private static func show(_ tab: Tab, in browser: Browser, anchor: NSView?) {
         let why = refusal(tab, in: browser, anchor: anchor)
-        last = ["tab": tab.id.uuidString, "shown": why == nil, "why": why ?? "",
-                "unread": glance(tab) ?? "", "picture": !tab.asleep || tab.hasKeptPicture]
-        guard why == nil else { return }
-        if shownTab === tab, panel != nil { return }
+        last = [
+            "tab": tab.id.uuidString,
+            "shown": why == nil,
+            "why": why ?? "",
+            "unread": glance(tab) ?? "",
+            "picture": !tab.asleep || tab.hasKeptPicture,
+        ]
+        guard why == nil else {
+            return
+        }
+        if shownTab === tab, panel != nil {
+            return
+        }
         // The picture first, so the card comes in at its size: the one
         // kept for a sleeping page, or the page as it is. A private tab's
         // page is never pictured outside it.
         asked = tab.id
-        guard !tab.shy else { return present(tab, picture: nil, in: browser, anchor: anchor) }
+        guard !tab.shy else {
+            return present(tab, picture: nil, in: browser, anchor: anchor)
+        }
         tab.preview(width: PinPreviewCard.width) { [weak tab, weak browser, weak anchor] image in
             MainActor.assumeIsolated {
-                guard let tab, let browser, asked == tab.id else { return }
+                guard let tab, let browser, asked == tab.id else {
+                    return
+                }
                 present(tab, picture: image, in: browser, anchor: anchor)
             }
         }
@@ -135,8 +182,11 @@ enum PinPreview {
     private static func present(_ tab: Tab, picture: NSImage?, in browser: Browser, anchor: NSView?) {
         // Still on it, and still nothing in the way. A weak anchor that has
         // gone (its list closed) is a refusal too.
-        guard refusal(tab, in: browser, anchor: anchor) == nil, let window = browser.window,
-              let square = anchor ?? SiteCardPanel.pin(for: tab.id, in: window) else { return }
+        guard refusal(tab, in: browser, anchor: anchor) == nil,
+              let window = browser.window,
+              let square = anchor ?? SiteCardPanel.pin(for: tab.id, in: window) else {
+            return
+        }
         hide()
         shownTab = tab
         shownFrom = square.window
@@ -146,8 +196,12 @@ enum PinPreview {
         let host = NSHostingView(rootView: card)
         host.sizingOptions = [.intrinsicContentSize]
         let size = host.fittingSize
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
         panel.contentView = host
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -162,8 +216,10 @@ enum PinPreview {
         // so it is converted through its own.
         let onScreen = square.window.map { $0.convertToScreen(square.convert(square.bounds, to: nil)) } ?? .zero
         let pageOnRight = onScreen.midX < window.frame.midX
-        var origin = NSPoint(x: pageOnRight ? onScreen.maxX + 10 : onScreen.minX - 10 - size.width,
-                             y: onScreen.maxY - size.height + 4)
+        var origin = NSPoint(
+            x: pageOnRight ? onScreen.maxX + 10 : onScreen.minX - 10 - size.width,
+            y: onScreen.maxY - size.height + 4
+        )
         if let visible = window.screen?.visibleFrame {
             origin.y = max(visible.minY + 4, min(origin.y, visible.maxY - size.height - 4))
             origin.x = max(visible.minX + 4, min(origin.x, visible.maxX - size.width - 4))
@@ -184,12 +240,25 @@ enum PinPreview {
         // Away at any click or key, and as Search goes to the back — save a
         // press on a corner speaker, which is the tab's own button: the card
         // is a glance the pointer hasn't left, not a menu the press dismisses.
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel]) { event in
-            MainActor.assumeIsolated { if dismisses(event) { hide() } }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [
+            .leftMouseDown,
+            .rightMouseDown,
+            .otherMouseDown,
+            .keyDown,
+            .scrollWheel,
+        ]) { event in
+            MainActor.assumeIsolated {
+                if dismisses(event) {
+                    hide()
+                }
+            }
             return event
         }
-        resign = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
-                                                        queue: .main) { _ in MainActor.assumeIsolated { hide() } }
+        resign = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { _ in MainActor.assumeIsolated { hide() } }
     }
 
     /// Whether a local event takes a shown card away. The monitor hands it
@@ -201,7 +270,9 @@ enum PinPreview {
     }
 
     /// Whether a card hanging from `from` is the one that goes with `window`.
-    static func hangs(from: NSWindow?, in window: NSWindow) -> Bool { from === window }
+    static func hangs(from: NSWindow?, in window: NSWindow) -> Bool {
+        from === window
+    }
 
     /// Away only the card that hangs from `window` (a peek list closing),
     /// shown or waiting; a column row's card is left alone.
@@ -211,7 +282,9 @@ enum PinPreview {
             waiting = nil
             asked = nil
         }
-        if hangs(from: shownFrom, in: window) { close() }
+        if hangs(from: shownFrom, in: window) {
+            close()
+        }
     }
 
     static func hide() {
@@ -222,13 +295,19 @@ enum PinPreview {
     }
 
     private static func close() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
         monitor = nil
-        if let resign { NotificationCenter.default.removeObserver(resign) }
+        if let resign {
+            NotificationCenter.default.removeObserver(resign)
+        }
         resign = nil
         shownTab = nil
         shownFrom = nil
-        guard let panel else { return }
+        guard let panel else {
+            return
+        }
         self.panel = nil
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)

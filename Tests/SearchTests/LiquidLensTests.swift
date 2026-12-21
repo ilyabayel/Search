@@ -11,7 +11,9 @@ final class LiquidLensTests: XCTestCase {
     }
 
     func testScrollSpaceAndReducedMotionLandImmediately() async throws {
-        guard #available(macOS 26, *) else { throw XCTSkip("Liquid Glass needs macOS 26") }
+        guard #available(macOS 26, *) else {
+            throw XCTSkip("Liquid Glass needs macOS 26")
+        }
         try await withLens { motion, glass, tab, space, host in
             XCTAssertEqual(glass.frame, CGRect(x: 10, y: 10, width: 160, height: 32))
             XCTAssertEqual(glass.cornerRadius, 9)
@@ -34,7 +36,9 @@ final class LiquidLensTests: XCTestCase {
     }
 
     func testRetargetAndResizeMidGlideLeaveOnePaneAtTheLastTab() async throws {
-        guard #available(macOS 26, *) else { throw XCTSkip("Liquid Glass needs macOS 26") }
+        guard #available(macOS 26, *) else {
+            throw XCTSkip("Liquid Glass needs macOS 26")
+        }
         try await withLens { motion, glass, _, space, host in
             motion.aim(glass.frame.offsetBy(dx: 0, dy: 90), tab: UUID(), space: space)
             motion.advance(by: 1.0 / 120)
@@ -55,7 +59,9 @@ final class LiquidLensTests: XCTestCase {
             let target = CGRect(x: 8, y: -4, width: 140, height: 28)
             motion.aim(target, tab: last, space: space)
             XCTAssertEqual(panes(host), travelling)
-            for _ in 0..<120 { motion.advance(by: 1.0 / 120) }
+            for _ in 0..<120 {
+                motion.advance(by: 1.0 / 120)
+            }
             XCTAssertEqual(glass.frame, target)
             XCTAssertEqual(glass.layer?.affineTransform(), .identity)
             XCTAssertEqual(panes(host), [glass])
@@ -63,7 +69,9 @@ final class LiquidLensTests: XCTestCase {
     }
 
     func testDetachingMidGlideStopsTheClockUntilTheRoomReturns() async throws {
-        guard #available(macOS 26, *) else { throw XCTSkip("Liquid Glass needs macOS 26") }
+        guard #available(macOS 26, *) else {
+            throw XCTSkip("Liquid Glass needs macOS 26")
+        }
         try await withLens { motion, glass, _, space, host in
             let window = try XCTUnwrap(host.window)
             let target = glass.frame.offsetBy(dx: 90, dy: 0)
@@ -72,10 +80,14 @@ final class LiquidLensTests: XCTestCase {
             let moving = try XCTUnwrap(glass.layer?.affineTransform())
             XCTAssertGreaterThan(moving.a, 1)
             window.contentView = nil
-            for _ in 0..<60 { motion.advance(by: 1.0 / 60) }
+            for _ in 0..<60 {
+                motion.advance(by: 1.0 / 60)
+            }
             window.contentView = host
             XCTAssertEqual(glass.layer?.affineTransform(), moving)
-            for _ in 0..<60 { motion.advance(by: 1.0 / 60) }
+            for _ in 0..<60 {
+                motion.advance(by: 1.0 / 60)
+            }
             XCTAssertEqual(glass.frame, target)
             XCTAssertEqual(panes(host), [glass])
         }
@@ -83,7 +95,9 @@ final class LiquidLensTests: XCTestCase {
 
     @available(macOS 26, *)
     private func panes(_ view: NSView) -> [NSGlassEffectView] {
-        if let glass = view as? NSGlassEffectView { return [glass] }
+        if let glass = view as? NSGlassEffectView {
+            return [glass]
+        }
         return view.subviews.flatMap { panes($0) }
     }
 
@@ -94,18 +108,28 @@ final class LiquidLensTests: XCTestCase {
         defer { browser.closeAll() }
         let tab = UUID()
         let motion = LensMotion()
-        let host = NSHostingView(rootView:
-            Color.clear.frame(width: 160, height: 32)
+        let host = NSHostingView(
+            rootView: Color.clear.frame(width: 160, height: 32)
                 .anchorPreference(key: LiveLensKey.self, value: .bounds) { [LiveLensMark(tab: tab, anchor: $0)] }
                 .padding(10)
-                .liveLens(browser, motion: motion, spills: .horizontal))
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 180, height: 52),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+                .liveLens(browser, motion: motion, spills: .horizontal)
+        )
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 180, height: 52),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = host
-        defer { window.contentView = nil; window.close() }
+        defer {
+            window.contentView = nil
+            window.close()
+        }
         host.layoutSubtreeIfNeeded()
-        for _ in 0..<50 where panes(host).isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<50 where panes(host).isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         let glass = try XCTUnwrap(panes(host).first)
         let original = (Motion.instant, Motion.testReduceMotion)
         defer { (Motion.instant, Motion.testReduceMotion) = original }

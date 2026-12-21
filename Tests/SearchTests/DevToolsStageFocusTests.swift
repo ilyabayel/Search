@@ -1,9 +1,9 @@
 import AppKit
+import SearchPluginAPI
 import SwiftUI
 import WebKit
 import XCTest
 @testable import Search
-import SearchPluginAPI
 
 /// With a developer tools package loaded, ⌘T from a page gives the new
 /// tab's field the keys, after the tools were opened and closed, and ⌘L
@@ -36,9 +36,12 @@ final class DevToolsStageFocusTests: XCTestCase {
         page.restore(url: URL(string: "about:blank#page")!, title: "Page")
         _ = page.web
 
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
-                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         browser.window = window
         window.contentView = NSHostingView(rootView: ContentView(browser: browser))
@@ -66,19 +69,27 @@ final class DevToolsStageFocusTests: XCTestCase {
             }
             browser.newTab()
             try await Task.sleep(for: .milliseconds(800))
-            XCTAssertTrue(fieldHasTheKeys(window), "round \(round), after ⌘T: \(String(describing: window.firstResponder))")
+            XCTAssertTrue(
+                fieldHasTheKeys(window),
+                "round \(round), after ⌘T: \(String(describing: window.firstResponder))"
+            )
 
             // ⌘L on the empty tab, the keys gone elsewhere first.
             window.makeFirstResponder(nil)
             browser.giveFieldTheKeys()
             try await Task.sleep(for: .milliseconds(400))
-            XCTAssertTrue(fieldHasTheKeys(window), "round \(round), after ⌘L: \(String(describing: window.firstResponder))")
+            XCTAssertTrue(
+                fieldHasTheKeys(window),
+                "round \(round), after ⌘L: \(String(describing: window.firstResponder))"
+            )
         }
         XCTAssertTrue(NSApp.windows.allSatisfy { !$0.isVisible }, "no window was shown")
     }
 
     private func fieldHasTheKeys(_ window: NSWindow) -> Bool {
-        guard let editor = window.firstResponder as? NSTextView else { return false }
+        guard let editor = window.firstResponder as? NSTextView else {
+            return false
+        }
         return editor.delegate is AddressField.Field
     }
 }
@@ -86,25 +97,51 @@ final class DevToolsStageFocusTests: XCTestCase {
 /// A package as Search sees one, doing nothing but put up a panel when told.
 @MainActor
 private final class StandInPackage: NSObject, SearchDevToolsPlugin {
-    static var apiVersion: Int { SearchDevToolsAPI.version }
+    static var apiVersion: Int {
+        SearchDevToolsAPI.version
+    }
     override init() {}
     var dock: NSView?
     func start(host: SearchDevToolsHost) {}
     func shutdown() {}
-    func menuItems() -> [[String: String]] { [] }
+    func menuItems() -> [[String: String]] {
+        []
+    }
     func open(_ item: String, webView: WKWebView) {}
     func close(webView: WKWebView) {}
-    func isOpen(webView: WKWebView) -> Bool { dock != nil }
-    func keyDown(_ event: NSEvent, webView: WKWebView) -> Bool { false }
-    func inspect(at point: NSPoint, webView: WKWebView) -> Bool { false }
-    func dockView(webView: WKWebView) -> NSView? { dock }
-    func dockPlacement(webView: WKWebView) -> [String: Any]? { ["edge": "bottom", "size": 300] }
+    func isOpen(webView: WKWebView) -> Bool {
+        dock != nil
+    }
+    func keyDown(_ event: NSEvent, webView: WKWebView) -> Bool {
+        false
+    }
+    func inspect(at point: NSPoint, webView: WKWebView) -> Bool {
+        false
+    }
+    func dockView(webView: WKWebView) -> NSView? {
+        dock
+    }
+    func dockPlacement(webView: WKWebView) -> [String: Any]? {
+        ["edge": "bottom", "size": 300]
+    }
     func setDockSize(_ size: Double, webView: WKWebView) {}
-    func barView(webView: WKWebView) -> NSView? { nil }
-    func viewportSize(webView: WKWebView) -> NSValue? { nil }
-    func scripts(webView: WKWebView) -> [WKUserScript] { [] }
+    func barView(webView: WKWebView) -> NSView? {
+        nil
+    }
+    func viewportSize(webView: WKWebView) -> NSValue? {
+        nil
+    }
+    func scripts(webView: WKWebView) -> [WKUserScript] {
+        []
+    }
     func didReceiveResponse(_ response: URLResponse, webView: WKWebView) {}
     func tabWillUnload(webView: WKWebView) {}
-    func perform(_ command: String, arguments: [String: Any], webView: WKWebView?,
-                 completion: @escaping ([String: Any]) -> Void) { completion([:]) }
+    func perform(
+        _ command: String,
+        arguments: [String: Any],
+        webView: WKWebView?,
+        completion: @escaping ([String: Any]) -> Void
+    ) {
+        completion([:])
+    }
 }

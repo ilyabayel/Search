@@ -15,7 +15,9 @@ struct DeveloperResourcesView: View {
         log = session.sourceMaps.resourceLog
     }
 
-    private var rows: [DeveloperResourceRecord] { DeveloperResourceFilter.filter(log.list.records, query: filter) }
+    private var rows: [DeveloperResourceRecord] {
+        DeveloperResourceFilter.filter(log.list.records, query: filter)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -69,13 +71,15 @@ struct DeveloperResourcesView: View {
             Divider()
             let shown = rows
             if shown.isEmpty {
-                Text(log.list.records.isEmpty
-                     ? "No developer resources loaded yet. Source maps appear here as scripts and stylesheets bring them."
-                     : "No resources match the filter.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(
+                    log.list.records.isEmpty
+                        ? "No developer resources loaded yet. Source maps appear here as scripts and stylesheets bring them."
+                        : "No resources match the filter."
+                )
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {

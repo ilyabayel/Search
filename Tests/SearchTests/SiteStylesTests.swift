@@ -61,10 +61,14 @@ final class SiteStylesTests: XCTestCase {
 
         let room = CGSize(width: 1200, height: 900)
         // Left and down: larger; right and up: smaller, never under the least.
-        XCTAssertEqual(StylePanel.pulled(StylePanel.first, by: CGSize(width: -180, height: 200), room: room),
-                       CGSize(width: 600, height: 420))
-        XCTAssertEqual(StylePanel.pulled(StylePanel.first, by: CGSize(width: 500, height: -500), room: room),
-                       StylePanel.least)
+        XCTAssertEqual(
+            StylePanel.pulled(StylePanel.first, by: CGSize(width: -180, height: 200), room: room),
+            CGSize(width: 600, height: 420)
+        )
+        XCTAssertEqual(
+            StylePanel.pulled(StylePanel.first, by: CGSize(width: 500, height: -500), room: room),
+            StylePanel.least
+        )
         // Never past the window.
         let most = StylePanel.most(in: room)
         XCTAssertEqual(StylePanel.pulled(StylePanel.first, by: CGSize(width: -5000, height: 5000), room: room), most)

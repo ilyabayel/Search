@@ -20,15 +20,19 @@ struct DevToolsDock: View {
                 Spacer(minLength: 0)
                 IconButton(icon: "xmark", help: "Close") {
                     session.panel = nil
-                    if session.idle { close() }
+                    if session.idle {
+                        close()
+                    }
                 }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             Rectangle().fill(Look.hairline).frame(height: 1)
             switch session.panel {
-            case .recorder: RecorderPanel(recorder: session.recorder)
-            default: LighthousePanel(model: session.lighthouse)
+            case .recorder:
+                RecorderPanel(recorder: session.recorder)
+            default:
+                LighthousePanel(model: session.lighthouse)
             }
         }
         .font(.system(size: 12))
@@ -56,18 +60,31 @@ struct LighthousePanel: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                          alignment: .leading, spacing: 4) {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                    alignment: .leading,
+                    spacing: 4
+                ) {
                     ForEach(LighthouseCategory.allCases) { category in
                         Toggle(category.title, isOn: Binding(
                             get: { model.categories.contains(category) },
-                            set: { on in if on { model.categories.insert(category) } else { model.categories.remove(category) } }))
-                            .toggleStyle(.checkbox)
+                            set: { on in
+                                if on {
+                                    model.categories.insert(category)
+                                } else {
+                                    model.categories.remove(category)
+                                }
+                            }
+                        ))
+                        .toggleStyle(.checkbox)
                     }
                 }
                 .font(.system(size: 11))
                 HStack {
-                    Button(model.running ? "Cancel" : model.mode == .navigation ? "Analyze page load" : "Analyze page") {
+                    Button(
+                        model.running ? "Cancel" : model
+                            .mode == .navigation ? "Analyze page load" : "Analyze page"
+                    ) {
                         model.running ? model.cancel() : model.run()
                     }
                     .disabled(!model.running && model.categories.isEmpty)
@@ -90,9 +107,11 @@ struct LighthousePanel: View {
             if let report = model.report {
                 ReportView(report: report)
             } else {
-                Text("Audits the page in this tab for performance, accessibility, best practices and SEO, the way Lighthouse does, with this package's own checks on WebKit.")
-                    .foregroundStyle(Look.muted)
-                    .padding(12)
+                Text(
+                    "Audits the page in this tab for performance, accessibility, best practices and SEO, the way Lighthouse does, with this package's own checks on WebKit."
+                )
+                .foregroundStyle(Look.muted)
+                .padding(12)
                 Spacer(minLength: 0)
             }
         }
@@ -111,10 +130,12 @@ private struct ReportView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                Text("\(report.url)\n\(report.mode.title) · \(report.form.title) · \(Int(report.viewport.width)) × \(Int(report.viewport.height)) · \(report.fetched.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(Look.muted)
-                    .textSelection(.enabled)
+                Text(
+                    "\(report.url)\n\(report.mode.title) · \(report.form.title) · \(Int(report.viewport.width)) × \(Int(report.viewport.height)) · \(report.fetched.formatted(date: .omitted, time: .shortened))"
+                )
+                .font(.system(size: 10.5))
+                .foregroundStyle(Look.muted)
+                .textSelection(.enabled)
                 ForEach(report.warnings, id: \.self) { warning in
                     Text(warning).font(.system(size: 11)).foregroundStyle(Look.unsafe)
                 }
@@ -137,12 +158,16 @@ private struct Gauge: View {
             ZStack {
                 Circle().stroke(Look.hairline, lineWidth: 4)
                 if let score {
-                    Circle().trim(from: 0, to: score).stroke(color(score), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                    Circle().trim(from: 0, to: score).stroke(
+                        color(score),
+                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
                     Text("\(Int((score * 100).rounded()))").font(.system(size: 14, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(color(score))
                 } else {
-                    Text("\(fraction.passed)/\(fraction.total)").font(.system(size: 11, weight: .medium)).monospacedDigit()
+                    Text("\(fraction.passed)/\(fraction.total)").font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
                 }
             }
             .frame(width: 46, height: 46)
@@ -163,7 +188,11 @@ private struct CategoryView: View {
 
     var body: some View {
         let audits = report.audits(in: category)
-        let failing = audits.filter { $0.scored && !$0.passed || ($0.display == .numeric && $0.value != nil && LighthouseMetric(rawValue: $0.id) != nil) }
+        let failing = audits
+            .filter {
+                $0.scored && !$0
+                    .passed || ($0.display == .numeric && $0.value != nil && LighthouseMetric(rawValue: $0.id) != nil)
+            }
         let unmeasured = audits.filter { $0.display == .error }
         let passed = audits.filter { $0.scored && $0.passed && LighthouseMetric(rawValue: $0.id) == nil }
         VStack(alignment: .leading, spacing: 6) {
@@ -190,15 +219,23 @@ private struct AuditRow: View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(audit.entry?.description ?? "").foregroundStyle(Look.muted)
-                if let explanation = audit.explanation { Text(explanation).foregroundStyle(Look.muted) }
+                if let explanation = audit.explanation {
+                    Text(explanation).foregroundStyle(Look.muted)
+                }
                 ForEach(Array(audit.items.prefix(20).enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 1) {
                         if let node = item.node {
                             Text(node.label.isEmpty ? node.selector : node.label).lineLimit(1)
-                            Text(node.snippet).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Look.muted).lineLimit(2)
+                            Text(node.snippet).font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(Look.muted).lineLimit(2)
                         }
-                        if let url = item.url { Text(url).font(.system(size: 10.5)).lineLimit(1).truncationMode(.middle) }
-                        if let text = item.text { Text(text).font(.system(size: 10.5)).foregroundStyle(Look.muted) }
+                        if let url = item
+                            .url {
+                            Text(url).font(.system(size: 10.5)).lineLimit(1).truncationMode(.middle)
+                        }
+                        if let text = item.text {
+                            Text(text).font(.system(size: 10.5)).foregroundStyle(Look.muted)
+                        }
                     }
                     .textSelection(.enabled)
                 }
@@ -219,7 +256,9 @@ private struct AuditRow: View {
     }
 
     private var dot: Color {
-        guard let score = audit.score else { return Look.faint }
+        guard let score = audit.score else {
+            return Look.faint
+        }
         return color(score)
     }
 }
@@ -258,7 +297,10 @@ struct RecorderPanel: View {
             }
             .padding(12)
             if case .failed(let index, let why) = recorder.state {
-                Text("Step \(index + 1) failed: \(why)").foregroundStyle(Look.unsafe).padding(.horizontal, 12).padding(.bottom, 8)
+                Text("Step \(index + 1) failed: \(why)").foregroundStyle(Look.unsafe).padding(.horizontal, 12).padding(
+                    .bottom,
+                    8
+                )
             } else if recorder.state == .played {
                 Text("Replayed every step").foregroundStyle(Look.safe).padding(.horizontal, 12).padding(.bottom, 8)
             }
@@ -267,9 +309,11 @@ struct RecorderPanel: View {
             }
             Rectangle().fill(Look.hairline).frame(height: 1)
             if recorder.recording.steps.isEmpty {
-                Text("Record clicks, typing, keys and scrolls on this page, replay them, and export them as Chrome Recorder JSON.")
-                    .foregroundStyle(Look.muted)
-                    .padding(12)
+                Text(
+                    "Record clicks, typing, keys and scrolls on this page, replay them, and export them as Chrome Recorder JSON."
+                )
+                .foregroundStyle(Look.muted)
+                .padding(12)
                 Spacer(minLength: 0)
             } else {
                 ScrollView {
@@ -277,7 +321,10 @@ struct RecorderPanel: View {
                         Text(recorder.recording.title).font(.system(size: 12, weight: .semibold)).padding(.bottom, 6)
                         ForEach(Array(recorder.recording.steps.enumerated()), id: \.element.id) { index, step in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\(index + 1)").monospacedDigit().foregroundStyle(Look.faint).frame(width: 22, alignment: .trailing)
+                                Text("\(index + 1)").monospacedDigit().foregroundStyle(Look.faint).frame(
+                                    width: 22,
+                                    alignment: .trailing
+                                )
                                 Text(step.summary).lineLimit(2).truncationMode(.middle)
                                 Spacer(minLength: 0)
                                 if !recorder.busy {
@@ -299,9 +346,12 @@ struct RecorderPanel: View {
 
     private func highlight(_ index: Int) -> Color {
         switch recorder.state {
-        case .playing(let at) where at == index: Look.wash
-        case .failed(let at, _) where at == index: Look.unsafe.opacity(0.15)
-        default: .clear
+        case .playing(let at) where at == index:
+            Look.wash
+        case .failed(let at, _) where at == index:
+            Look.unsafe.opacity(0.15)
+        default:
+            .clear
         }
     }
 }

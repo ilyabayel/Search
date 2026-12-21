@@ -13,8 +13,14 @@ struct DeveloperNetworkColumnMenu: View {
     var body: some View {
         ForEach(DeveloperNetworkColumn.allCases.filter { $0 != .name }) { column in
             Toggle(column.rawValue, isOn: Binding(get: { options.columns.contains(column) }, set: { on in
-                if on { options.columns.insert(column) } else { options.columns.remove(column) }
-                if !on && options.sort == .standard(column) { options.sort = nil }
+                if on {
+                    options.columns.insert(column)
+                } else {
+                    options.columns.remove(column)
+                }
+                if !on && options.sort == .standard(column) {
+                    options.sort = nil
+                }
             }))
         }
         Divider()
@@ -73,7 +79,7 @@ struct DeveloperNetworkHeaderColumnsSheet: View {
                             Toggle(DeveloperNetworkListColumn.title(forHeader: name), isOn: Binding(get: {
                                 options.headerColumns.contains(name)
                             }, set: { on in options.showHeaderColumn(name, on) }))
-                            .toggleStyle(.developerCheckbox)
+                                .toggleStyle(.developerCheckbox)
                             Spacer(minLength: 0)
                             if options.customHeaders.contains(name) {
                                 Button {
@@ -106,8 +112,12 @@ struct DeveloperNetworkHeaderColumnsSheet: View {
     }
 
     private func add() {
-        guard let name = Self.headerName(draft) else { return }
-        if !options.headerChoices.contains(name) { options.customHeaders.append(name) }
+        guard let name = Self.headerName(draft) else {
+            return
+        }
+        if !options.headerChoices.contains(name) {
+            options.customHeaders.append(name)
+        }
         options.showHeaderColumn(name, true)
         draft = ""
         focused = true
@@ -117,7 +127,9 @@ struct DeveloperNetworkHeaderColumnsSheet: View {
     /// a colon; nil when nothing usable is left.
     static func headerName(_ text: String) -> String? {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !name.isEmpty, !name.contains(where: { $0.isWhitespace || $0 == ":" }) else { return nil }
+        guard !name.isEmpty, !name.contains(where: { $0.isWhitespace || $0 == ":" }) else {
+            return nil
+        }
         return name
     }
 }

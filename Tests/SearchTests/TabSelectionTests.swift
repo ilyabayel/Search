@@ -19,7 +19,10 @@ final class TabSelectionTests: XCTestCase {
         browser.extendTabSelection(to: tabs[0], modifiers: .command)
         browser.extendTabSelection(to: tabs[2], modifiers: .command)
         XCTAssertEqual(browser.selectedTabIDs, Set([tabs[0].id, tabs[2].id, tabs[3].id]))
-        XCTAssertEqual(browser.selectedTabLinks, ["https://one.example/", "https://three.example/", "https://four.example/"])
+        XCTAssertEqual(
+            browser.selectedTabLinks,
+            ["https://one.example/", "https://three.example/", "https://four.example/"]
+        )
 
         browser.extendTabSelection(to: tabs[1], modifiers: .shift)
         XCTAssertEqual(browser.selectedTabIDs, Set([tabs[1].id, tabs[2].id]))
@@ -63,7 +66,10 @@ final class TabSelectionTests: XCTestCase {
         browser.clearTabSelection()
         browser.extendTabSelection(to: tabs[1], modifiers: .shift)
         browser.copyAddress(to: board)
-        XCTAssertEqual(board.string(forType: .string), "https://two.example/\nhttps://three.example/\nhttps://four.example/")
+        XCTAssertEqual(
+            board.string(forType: .string),
+            "https://two.example/\nhttps://three.example/\nhttps://four.example/"
+        )
 
         browser.extendTabSelection(to: tabs[2], modifiers: .command)
         browser.extendTabSelection(to: tabs[3], modifiers: .command)
@@ -122,7 +128,9 @@ final class TabSelectionTests: XCTestCase {
         XCTAssertEqual(browser.pinTargets().map(\.id), [tabs[3].id])
         browser.extendTabSelection(to: tabs[1], modifiers: .shift)
         XCTAssertEqual(Set(browser.pinTargets().map(\.id)), Set([tabs[1].id, tabs[2].id, tabs[3].id]))
-        for each in browser.pinTargets() { browser.pin(each, listed: true) }
+        for each in browser.pinTargets() {
+            browser.pin(each, listed: true)
+        }
         XCTAssertTrue([tabs[1], tabs[2], tabs[3]].allSatisfy { $0.pin != nil && $0.listed })
         XCTAssertNil(tabs[0].pin)
     }
@@ -138,7 +146,10 @@ final class TabSelectionTests: XCTestCase {
         browser.extendTabSelection(to: tabs[0], modifiers: .command)
         browser.extendTabSelection(to: tabs[1], modifiers: .command)
         XCTAssertEqual(browser.selectedTabIDs, Set([tabs[0].id, tabs[1].id, tabs[3].id]))
-        XCTAssertEqual(browser.selectedTabLinks, ["https://one.example/", "https://two.example/", "https://four.example/"])
+        XCTAssertEqual(
+            browser.selectedTabLinks,
+            ["https://one.example/", "https://two.example/", "https://four.example/"]
+        )
 
         browser.clearTabSelection()
         browser.extendTabSelection(to: tabs[0], modifiers: .shift)
@@ -215,7 +226,9 @@ final class TabSelectionTests: XCTestCase {
         }
         prefs.usesTabGroups = false
         for word in ["one", "two", "three", "four"] {
-            if browser.tabs.last?.isBlank != true { browser.newTab() }
+            if browser.tabs.last?.isBlank != true {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "https://\(word).example/")!, title: word)
         }
         return browser

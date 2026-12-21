@@ -22,7 +22,11 @@ final class SiteStyles: ObservableObject {
 
     /// Settings › Browsing › Pages. Off, pages get nothing at all.
     var on = false {
-        didSet { if on != oldValue { changed.send(nil) } }
+        didSet {
+            if on != oldValue {
+                changed.send(nil)
+            }
+        }
     }
 
     @Published private(set) var byHost: [String: String] = [:]
@@ -41,29 +45,41 @@ final class SiteStyles: ObservableObject {
 
     /// The same host hidden elements and dark pages are kept by: no www., and
     /// only for a website.
-    static func host(of url: URL?) -> String? { Dusk.host(of: url) }
+    static func host(of url: URL?) -> String? {
+        Dusk.host(of: url)
+    }
 
     /// What a page of this site is to wear: nothing while the setting is off.
     func css(on host: String?) -> String? {
-        guard on, let host, let css = byHost[host], !css.isEmpty else { return nil }
+        guard on, let host, let css = byHost[host], !css.isEmpty else {
+            return nil
+        }
         return css
     }
 
     /// What was written for a site, on or off.
-    func written(on host: String) -> String { byHost[host] ?? "" }
+    func written(on host: String) -> String {
+        byHost[host] ?? ""
+    }
 
-    var hosts: [String] { byHost.keys.sorted() }
+    var hosts: [String] {
+        byHost.keys.sorted()
+    }
 
     /// Nothing but whitespace is no style at all, and the site is forgotten.
     func set(_ css: String, on host: String) {
         let kept = css.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : css
-        guard byHost[host] != kept else { return }
+        guard byHost[host] != kept else {
+            return
+        }
         byHost[host] = kept
         save()
         changed.send(host)
     }
 
-    func remove(on host: String) { set("", on: host) }
+    func remove(on host: String) {
+        set("", on: host)
+    }
 
     // MARK: - into the page
 
@@ -101,7 +117,9 @@ final class SiteStyles: ObservableObject {
     static func literal(_ text: String) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: text, options: [.fragmentsAllowed]),
               let json = String(data: data, encoding: .utf8)
-        else { return "\"\"" }
+        else {
+            return "\"\""
+        }
         return json
             .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
             .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
@@ -113,16 +131,22 @@ final class SiteStyles: ObservableObject {
     private func load() {
         guard let data = try? Data(contentsOf: file),
               let stored = try? JSONDecoder().decode([String: String].self, from: data)
-        else { return }
+        else {
+            return
+        }
         byHost = stored
     }
 
     /// Typing writes a few times a second; the file is written once it stops.
     private func save() {
-        guard !saving else { return }
+        guard !saving else {
+            return
+        }
         saving = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                return
+            }
             saving = false
             let snapshot = byHost
             let file = file
@@ -131,11 +155,18 @@ final class SiteStyles: ObservableObject {
     }
 
     /// Now rather than in a moment, for a test.
-    func writeNow() { Self.write(byHost, to: file) }
+    func writeNow() {
+        Self.write(byHost, to: file)
+    }
 
-    nonisolated private static func write(_ styles: [String: String], to file: URL) {
-        guard let data = try? JSONEncoder().encode(styles) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    private nonisolated static func write(_ styles: [String: String], to file: URL) {
+        guard let data = try? JSONEncoder().encode(styles) else {
+            return
+        }
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try? data.write(to: file, options: .atomic)
     }
 }
@@ -163,7 +194,9 @@ struct StylePanel: View {
     static var kept: CGSize {
         let width = Store.settings.double(forKey: "sitestyle.width")
         let height = Store.settings.double(forKey: "sitestyle.height")
-        guard width > 0, height > 0 else { return first }
+        guard width > 0, height > 0 else {
+            return first
+        }
         return CGSize(width: max(width, least.width), height: max(height, least.height))
     }
 
@@ -175,20 +208,28 @@ struct StylePanel: View {
     /// The most it may take: the window, less the margins round the card,
     /// its title and its foot.
     static func most(in room: CGSize?) -> CGSize {
-        guard let room, room.width > 0, room.height > 0 else { return CGSize(width: 1200, height: 900) }
-        return CGSize(width: max(least.width, room.width - 28),
-                      height: max(least.height, room.height - Metrics.strip - 8 - 14 - 150))
+        guard let room, room.width > 0, room.height > 0 else {
+            return CGSize(width: 1200, height: 900)
+        }
+        return CGSize(
+            width: max(least.width, room.width - 28),
+            height: max(least.height, room.height - Metrics.strip - 8 - 14 - 150)
+        )
     }
 
     /// `from` pulled by `moved` at the corner under the card's left edge:
     /// left and down make it larger.
     static func pulled(_ from: CGSize, by moved: CGSize, room: CGSize?) -> CGSize {
         let most = most(in: room)
-        return CGSize(width: min(max(from.width - moved.width, least.width), most.width),
-                      height: min(max(from.height + moved.height, least.height), most.height))
+        return CGSize(
+            width: min(max(from.width - moved.width, least.width), most.width),
+            height: min(max(from.height + moved.height, least.height), most.height)
+        )
     }
 
-    private var room: CGSize? { browser.window?.contentView?.bounds.size }
+    private var room: CGSize? {
+        browser.window?.contentView?.bounds.size
+    }
 
     var body: some View {
         let most = Self.most(in: room)
@@ -239,15 +280,23 @@ struct StylePanel: View {
             .frame(width: 22, height: 22)
             .contentShape(Rectangle())
             .onHover { inside in
-                guard inside != over else { return }
+                guard inside != over else {
+                    return
+                }
                 over = inside
-                if inside { Self.cursor.push() } else { NSCursor.pop() }
+                if inside {
+                    Self.cursor.push()
+                } else {
+                    NSCursor.pop()
+                }
             }
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { drag in
                         let from = start ?? size
-                        if start == nil { start = from }
+                        if start == nil {
+                            start = from
+                        }
                         size = Self.pulled(from, by: drag.translation, room: room)
                     }
                     .onEnded { _ in
@@ -265,7 +314,9 @@ struct StylePanel: View {
 
     /// The diagonal resize arrow where macOS has one to give.
     private static var cursor: NSCursor {
-        if #available(macOS 15, *) { return .frameResize(position: .bottomLeft, directions: .all) }
+        if #available(macOS 15, *) {
+            return .frameResize(position: .bottomLeft, directions: .all)
+        }
         return .crosshair
     }
 
@@ -296,7 +347,9 @@ struct SiteStylesControl: View {
                 .fixedSize()
             }
             // Always on since 27 Nov 2026: no switch, only the sites to undo.
-            if styles.hosts.isEmpty { Always() }
+            if styles.hosts.isEmpty {
+                Always()
+            }
         }
     }
 }

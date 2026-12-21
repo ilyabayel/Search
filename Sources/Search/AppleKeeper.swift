@@ -42,13 +42,19 @@ import Security
 final class AppleKeeper {
     nonisolated static let flag = "--apple-passwords-keeper"
     nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "ApplePasswords")
-    nonisolated static var folder: URL { Store.file("AppleKeeper") }
-    nonisolated static var socket: URL { folder.appendingPathComponent("keeper.sock") }
+    nonisolated static var folder: URL {
+        Store.file("AppleKeeper")
+    }
+    nonisolated static var socket: URL {
+        folder.appendingPathComponent("keeper.sock")
+    }
 
     /// This process was started as the keeper: it keeps, and never returns.
     nonisolated static func runIfAsked() {
         let arguments = CommandLine.arguments
-        guard arguments.count >= 2, arguments[1] == flag else { return }
+        guard arguments.count >= 2, arguments[1] == flag else {
+            return
+        }
         // A debug build's test world may be given a made-up helper. A release
         // runs Apple's, checked to be Apple's, and nothing else: whoever can
         // start Search with arguments must not get a program run as Search.
@@ -57,7 +63,9 @@ final class AppleKeeper {
         #else
         let asked: URL? = nil
         #endif
-        guard let program = asked ?? AppleHelper.program() else { exit(1) }
+        guard let program = asked ?? AppleHelper.program() else {
+            exit(1)
+        }
         // Its own signature read now, while its files are where they were:
         // an update moves them aside and deletes them.
         Signature.settle()
@@ -65,18 +73,25 @@ final class AppleKeeper {
             // Where Search is now: an update puts the new one at the same
             // place, an uninstall leaves nothing there.
             let home = Bundle.main.bundlePath
-            let keeper = AppleKeeper(helper: HelperLink(program: program), admits: Signature.isSearch,
-                                     installed: { FileManager.default.fileExists(atPath: home) })
+            let keeper = AppleKeeper(
+                helper: HelperLink(program: program),
+                admits: Signature.isSearch,
+                installed: { FileManager.default.fileExists(atPath: home) }
+            )
             kept = keeper
             Task { @MainActor in
-                guard await keeper.start() else { exit(1) }
+                guard await keeper.start() else {
+                    exit(1)
+                }
             }
         }
         // The main thread's run loop drains the main queue, not
         // dispatchMain(): that one ends the main thread and hands the queue
         // to a worker, where MainActor.assumeIsolated traps on the first
         // connection (found by a process-level probe, 3 Dec).
-        while true { RunLoop.main.run() }
+        while true {
+            RunLoop.main.run()
+        }
     }
     private static var kept: AppleKeeper?
 
@@ -101,7 +116,9 @@ final class AppleKeeper {
     private let waits: TimeInterval
     private var away: DispatchSourceTimer?
     /// Whether it is waiting for a Search with a time limit (for tests).
-    var waitsWithALimit: Bool { away != nil }
+    var waitsWithALimit: Bool {
+        away != nil
+    }
     /// Whether Search is still on the Mac, asked while Search is away: one
     /// moved to the Trash takes its keeper with it.
     private let installed: () -> Bool
@@ -124,11 +141,19 @@ final class AppleKeeper {
     /// are gone, killed if still there after the time HostPipe gives them:
     /// at once for a helper stopped as it starts (idea 781), which the
     /// Search waiting for the keeper then sees gone at once, as before.
-    init(helper: AppleLink, admits: @escaping (Int32) -> Bool, folder: URL = AppleKeeper.folder,
-         socket: URL = AppleKeeper.socket, waitsForSearch: TimeInterval = AppleKeeper.waitsForSearch,
-         nudgeEvery: TimeInterval = ApplePasswords.keepAliveEvery,
-         installed: @escaping () -> Bool = { true },
-         onEnd: @escaping () -> Void = { HostPipe.stopAll(within: HostPipe.killGrace); exit(0) }) {
+    init(
+        helper: AppleLink,
+        admits: @escaping (Int32) -> Bool,
+        folder: URL = AppleKeeper.folder,
+        socket: URL = AppleKeeper.socket,
+        waitsForSearch: TimeInterval = AppleKeeper.waitsForSearch,
+        nudgeEvery: TimeInterval = ApplePasswords.keepAliveEvery,
+        installed: @escaping () -> Bool = { true },
+        onEnd: @escaping () -> Void = {
+            HostPipe.stopAll(within: HostPipe.killGrace)
+            exit(0)
+        }
+    ) {
         self.helper = helper
         self.admits = admits
         self.folder = folder
@@ -155,7 +180,9 @@ final class AppleKeeper {
             return false
         }
         // Ended while the helper was starting.
-        guard !ended else { return false }
+        guard !ended else {
+            return false
+        }
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
         source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.accept() } }
         source.setCancelHandler { close(fd) }
@@ -169,7 +196,9 @@ final class AppleKeeper {
 
     private func accept() {
         let fd = Darwin.accept(listener, nil, nil)
-        guard fd >= 0 else { return }
+        guard fd >= 0 else {
+            return
+        }
         // One Search at a time, and only Search.
         guard client == nil, UnixSocket.sameUser(fd), admits(fd) else {
             close(fd)
@@ -183,9 +212,13 @@ final class AppleKeeper {
         let channel = KeeperChannel(fd: fd)
         channel.onMessage = { [weak self] in self?.fromSearch($0) }
         channel.onEnd = { [weak self, weak channel] in
-            guard let self, let channel, self.client === channel else { return }
+            guard let self, let channel, self.client === channel else {
+                return
+            }
             self.client = nil
-            guard self.keeping else { return self.end("Search went, with nothing to keep") }
+            guard self.keeping else {
+                return self.end("Search went, with nothing to keep")
+            }
             // Kept: no time limit, until the pairing is let go.
             self.nudgeWhileAway()
         }
@@ -214,11 +247,21 @@ final class AppleKeeper {
         timer.schedule(wallDeadline: .now() + nudgeEvery, repeating: nudgeEvery)
         timer.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                guard self.socketIsOurs() else { return self.end("socket gone") }
+                guard let self else {
+                    return
+                }
+                guard self.socketIsOurs() else {
+                    return self.end("socket gone")
+                }
                 self.missing = self.installed() ? 0 : self.missing + 1
-                guard self.missing < 2 else { return self.end("Search isn't on the Mac any more") }
-                do { try self.helper.send(AppleMessages.tabEvent(tab: 1)) } catch { self.end("the helper couldn't be written to") }
+                guard self.missing < 2 else {
+                    return self.end("Search isn't on the Mac any more")
+                }
+                do {
+                    try self.helper.send(AppleMessages.tabEvent(tab: 1))
+                } catch {
+                    self.end("the helper couldn't be written to")
+                }
             }
         }
         timer.resume()
@@ -228,13 +271,17 @@ final class AppleKeeper {
     /// The file at `path`, never through a link: device and inode.
     nonisolated static func identity(of path: URL) -> (dev: dev_t, ino: ino_t)? {
         var info = stat()
-        guard lstat(path.path, &info) == 0, info.st_mode & S_IFMT == S_IFSOCK else { return nil }
+        guard lstat(path.path, &info) == 0, info.st_mode & S_IFMT == S_IFSOCK else {
+            return nil
+        }
         return (info.st_dev, info.st_ino)
     }
 
     /// Whether the socket file is still the one this keeper bound.
     func socketIsOurs() -> Bool {
-        guard let bound, let now = Self.identity(of: path) else { return false }
+        guard let bound, let now = Self.identity(of: path) else {
+            return false
+        }
         return now.dev == bound.dev && now.ino == bound.ino
     }
 
@@ -245,7 +292,8 @@ final class AppleKeeper {
                 var answer = ["keeper": "hello", "helper": helperID]
                 // Proof of the secret, over the asker's own fresh nonce.
                 if let secret, let nonce = (message["nonce"] as? String).flatMap({ Data(base64Encoded: $0) }) {
-                    answer["proof"] = Data(HMAC<SHA256>.authenticationCode(for: nonce, using: secret)).base64EncodedString()
+                    answer["proof"] = Data(HMAC<SHA256>.authenticationCode(for: nonce, using: secret))
+                        .base64EncodedString()
                 }
                 client?.send(answer)
             case "keep":
@@ -257,12 +305,18 @@ final class AppleKeeper {
                 keeping = true
             case "release":
                 keeping = false
-            case "stop": end("Search let go of the pairing")
-            default: break
+            case "stop":
+                end("Search let go of the pairing")
+            default:
+                break
             }
             return
         }
-        do { try helper.send(message) } catch { end("the helper couldn't be written to") }
+        do {
+            try helper.send(message)
+        } catch {
+            end("the helper couldn't be written to")
+        }
     }
 
     private func fromHelper(_ message: [String: Any]) {
@@ -274,16 +328,24 @@ final class AppleKeeper {
     }
 
     func end(_ why: String) {
-        guard !ended else { return }
+        guard !ended else {
+            return
+        }
         ended = true
         Self.log.notice("Keeper: ending, \(why, privacy: .public)")
         away?.cancel()
         nudging?.cancel()
         // The source's cancel handler closes the listener.
-        if let accepting { accepting.cancel() } else if listener >= 0 { close(listener) }
+        if let accepting {
+            accepting.cancel()
+        } else if listener >= 0 {
+            close(listener)
+        }
         accepting = nil
         // Only its own socket: one put there since is another keeper's.
-        if listener >= 0, socketIsOurs() { unlink(path.path) }
+        if listener >= 0, socketIsOurs() {
+            unlink(path.path)
+        }
         listener = -1
         client?.close()
         client = nil
@@ -316,8 +378,11 @@ final class KeeperLink: AppleLink {
 
     /// `launch`: how to start a keeper when none answers, saying whether it
     /// still runs; nil to only find one already running.
-    init(socket: URL = AppleKeeper.socket, admits: @escaping (Int32) -> Bool = Signature.isSearch,
-         launch: (() throws -> () -> Bool)?) {
+    init(
+        socket: URL = AppleKeeper.socket,
+        admits: @escaping (Int32) -> Bool = Signature.isSearch,
+        launch: (() throws -> () -> Bool)?
+    ) {
         self.path = socket
         self.admits = admits
         self.launch = launch
@@ -327,7 +392,9 @@ final class KeeperLink: AppleLink {
     /// quits (a process group of its own, as every child Foundation starts).
     static func launcher(program: URL? = nil) -> () throws -> () -> Bool {
         {
-            guard let me = Bundle.main.executableURL else { throw ApplePasswordsError.gone }
+            guard let me = Bundle.main.executableURL else {
+                throw ApplePasswordsError.gone
+            }
             let process = Process()
             process.executableURL = me
             process.arguments = [AppleKeeper.flag] + (program.map { [$0.path] } ?? [])
@@ -341,7 +408,9 @@ final class KeeperLink: AppleLink {
 
     /// Waited for without holding up the main thread: a keeper being
     /// started, or one asked to end.
-    private static func pause() async { try? await Task.sleep(nanoseconds: 50_000_000) }
+    private static func pause() async {
+        try? await Task.sleep(nanoseconds: 50_000_000)
+    }
 
     func start() async throws {
         var fd = UnixSocket.connect(path)
@@ -354,8 +423,12 @@ final class KeeperLink: AppleLink {
             stale.close()
             fd = nil
             let until = Date().addingTimeInterval(3)
-            while FileManager.default.fileExists(atPath: path.path), Date() < until { await Self.pause() }
-            guard !FileManager.default.fileExists(atPath: path.path) else { throw ApplePasswordsError.notTheHelper }
+            while FileManager.default.fileExists(atPath: path.path), Date() < until {
+                await Self.pause()
+            }
+            guard !FileManager.default.fileExists(atPath: path.path) else {
+                throw ApplePasswordsError.notTheHelper
+            }
         }
         if fd == nil, let launch {
             let running = try launch()
@@ -367,7 +440,9 @@ final class KeeperLink: AppleLink {
                 fd = UnixSocket.connect(path)
             }
         }
-        guard let fd else { throw ApplePasswordsError.gone }
+        guard let fd else {
+            throw ApplePasswordsError.gone
+        }
         // One started here is checked by its signature. One found running is
         // known by its proof instead (proves): the program it runs may be
         // one an update has since deleted.
@@ -377,7 +452,9 @@ final class KeeperLink: AppleLink {
         }
         let channel = KeeperChannel(fd: fd)
         channel.onMessage = { [weak self] message in
-            guard let self else { return }
+            guard let self else {
+                return
+            }
             // The keeper's answer to hello: which helper it holds.
             if message["keeper"] as? String == "hello" {
                 self.helperID = message["helper"] as? String ?? ""
@@ -401,11 +478,15 @@ final class KeeperLink: AppleLink {
     /// within `seconds`, or goes.
     @MainActor
     func identified(within seconds: TimeInterval = 3) async -> String? {
-        if !helperID.isEmpty { return helperID }
+        if !helperID.isEmpty {
+            return helperID
+        }
         // Closed before this was asked: no answer is coming, so none is
         // waited for (a keeper turning a Search away cost the pick-up its
         // whole wait).
-        guard channel != nil, !closed else { return nil }
+        guard channel != nil, !closed else {
+            return nil
+        }
         return await withCheckedContinuation { continuation in
             waiting.append(continuation)
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
@@ -425,19 +506,25 @@ final class KeeperLink: AppleLink {
     /// Whether the keeper proved it holds `secret`, given it by the Search
     /// that paired.
     func proves(_ secret: Data) -> Bool {
-        guard let proof else { return false }
+        guard let proof else {
+            return false
+        }
         return HMAC<SHA256>.isValidAuthenticationCode(proof, authenticating: nonce, using: SymmetricKey(data: secret))
     }
 
     func send(_ message: [String: Any]) throws {
-        guard let channel, channel.send(message) else { throw ApplePasswordsError.gone }
+        guard let channel, channel.send(message) else {
+            throw ApplePasswordsError.gone
+        }
     }
 
     /// Paired: the keeper outlives Search from now on, until let go, and
     /// knows `secret` when given.
     func keep(_ secret: Data?) {
         var message: [String: Any] = ["keeper": "keep"]
-        if let secret { message["secret"] = secret.base64EncodedString() }
+        if let secret {
+            message["secret"] = secret.base64EncodedString()
+        }
         channel?.send(message)
     }
 
@@ -523,10 +610,12 @@ final class KeychainPairings: PairingStore {
     private let service = "com.officecommun.search.apple-passwords-pairing"
 
     private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecUseDataProtectionKeychain as String: true,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: "pairing"]
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "pairing",
+        ]
     }
 
     /// A test world keeps it in a file of its own: a build without the
@@ -550,12 +639,21 @@ final class KeychainPairings: PairingStore {
     }
 
     func save(_ pairing: KeptPairing) -> Bool {
-        guard let data = try? JSONEncoder().encode(pairing) else { return false }
+        guard let data = try? JSONEncoder().encode(pairing) else {
+            return false
+        }
         clear()
         if let file {
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                     attributes: [.posixPermissions: 0o700])
-            return FileManager.default.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600])
+            try? FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            return FileManager.default.createFile(
+                atPath: file.path,
+                contents: data,
+                attributes: [.posixPermissions: 0o600]
+            )
         }
         var item = query
         item[kSecValueData as String] = data
@@ -564,13 +662,17 @@ final class KeychainPairings: PairingStore {
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(item as CFDictionary, nil)
         if status != errSecSuccess {
-            ApplePasswords.log.notice("The pairing wasn't kept for the next launch (keychain status \(status, privacy: .public))")
+            ApplePasswords.log
+                .notice("The pairing wasn't kept for the next launch (keychain status \(status, privacy: .public))")
         }
         return status == errSecSuccess
     }
 
     func clear() {
-        if let file { try? FileManager.default.removeItem(at: file); return }
+        if let file {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
         SecItemDelete(query as CFDictionary)
     }
 }
@@ -605,8 +707,13 @@ final class KeeperChannel {
         var chunk = [UInt8](repeating: 0, count: 65536)
         while true {
             let got = recv(fd, &chunk, chunk.count, 0)
-            if got > 0 { buffer.append(contentsOf: chunk[0..<got]); continue }
-            if got < 0, errno == EAGAIN || errno == EINTR { break }
+            if got > 0 {
+                buffer.append(contentsOf: chunk[0..<got])
+                continue
+            }
+            if got < 0, errno == EAGAIN || errno == EINTR {
+                break
+            }
             deliver()
             gone()
             return
@@ -617,16 +724,24 @@ final class KeeperChannel {
     private func deliver() {
         while let messages = Self.take(&buffer), let first = messages.first {
             onMessage?(first)
-            if closed { return }
+            if closed {
+                return
+            }
         }
-        if buffer.count > 4 + HostPipe.frameCap { gone() }
+        if buffer.count > 4 + HostPipe.frameCap {
+            gone()
+        }
     }
 
     /// The first whole message at the front of `buffer`, taken out of it.
     private static func take(_ buffer: inout Data) -> [[String: Any]]? {
-        guard buffer.count >= 4 else { return nil }
+        guard buffer.count >= 4 else {
+            return nil
+        }
         let length = Int(buffer.prefix(4).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).littleEndian })
-        guard length <= HostPipe.frameCap, buffer.count >= 4 + length else { return nil }
+        guard length <= HostPipe.frameCap, buffer.count >= 4 + length else {
+            return nil
+        }
         let body = buffer.subdata(in: 4..<(4 + length))
         buffer.removeSubrange(0..<(4 + length))
         let message = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
@@ -636,7 +751,9 @@ final class KeeperChannel {
     @discardableResult
     func send(_ message: [String: Any]) -> Bool {
         guard !closed, let json = try? JSONSerialization.data(withJSONObject: message), json.count <= HostPipe.frameCap
-        else { return false }
+        else {
+            return false
+        }
         var length = UInt32(json.count).littleEndian
         var frame = Data(bytes: &length, count: 4)
         frame.append(json)
@@ -646,12 +763,21 @@ final class KeeperChannel {
             var stalled = 0
             while sent < raw.count {
                 let wrote = Darwin.send(fd, raw.baseAddress! + sent, raw.count - sent, 0)
-                if wrote > 0 { sent += wrote; continue }
-                if wrote < 0, errno == EINTR { continue }
+                if wrote > 0 {
+                    sent += wrote
+                    continue
+                }
+                if wrote < 0, errno == EINTR {
+                    continue
+                }
                 if wrote < 0, errno == EAGAIN {
                     var ready = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-                    if poll(&ready, 1, 1000) == 0 { stalled += 1 }
-                    if stalled < 5 { continue }
+                    if poll(&ready, 1, 1000) == 0 {
+                        stalled += 1
+                    }
+                    if stalled < 5 {
+                        continue
+                    }
                 }
                 return false
             }
@@ -660,16 +786,24 @@ final class KeeperChannel {
     }
 
     private func gone() {
-        guard !closed else { return }
+        guard !closed else {
+            return
+        }
         close()
         onEnd?()
     }
 
     func close() {
-        guard !closed else { return }
+        guard !closed else {
+            return
+        }
         closed = true
         // Once reading, the source's cancel handler closes it.
-        if let reading { reading.cancel() } else { Darwin.close(fd) }
+        if let reading {
+            reading.cancel()
+        } else {
+            Darwin.close(fd)
+        }
         reading = nil
     }
 }
@@ -682,19 +816,31 @@ enum Signature {
         var file: SecStaticCode?
         var requirement: SecRequirement?
         var text: CFString?
-        guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
-              SecCodeCopyStaticCode(me, [], &file) == errSecSuccess, let file,
-              SecCodeCopyDesignatedRequirement(file, [], &requirement) == errSecSuccess, let requirement,
-              SecRequirementCopyString(requirement, [], &text) == errSecSuccess, let text
-        else { return nil }
+        guard SecCodeCopySelf([], &me) == errSecSuccess,
+              let me,
+              SecCodeCopyStaticCode(me, [], &file) == errSecSuccess,
+              let file,
+              SecCodeCopyDesignatedRequirement(file, [], &requirement) == errSecSuccess,
+              let requirement,
+              SecRequirementCopyString(requirement, [], &text) == errSecSuccess,
+              let text
+        else {
+            return nil
+        }
         return text as String
     }()
 
     /// Read now rather than at the first connection.
-    static func settle() { _ = mine }
+    static func settle() {
+        _ = mine
+    }
 
     static func isSearch(_ fd: Int32) -> Bool {
-        guard let mine, let token = AgentIdentity.token(of: fd), let code = AgentIdentity.code(token: token) else { return false }
+        guard let mine,
+              let token = AgentIdentity.token(of: fd),
+              let code = AgentIdentity.code(token: token) else {
+            return false
+        }
         return AgentIdentity.passes(code, mine)
     }
 }
@@ -709,11 +855,16 @@ enum UnixSocket {
     /// Connected, or nil when nothing listens there. Blocking.
     static func connect(_ path: URL) -> Int32? {
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { return nil }
+        guard fd >= 0 else {
+            return nil
+        }
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         let room = MemoryLayout.size(ofValue: address.sun_path)
-        guard path.path.utf8.count < room else { Darwin.close(fd); return nil }
+        guard path.path.utf8.count < room else {
+            Darwin.close(fd)
+            return nil
+        }
         withUnsafeMutablePointer(to: &address.sun_path) { sun in
             sun.withMemoryRebound(to: CChar.self, capacity: room) { _ = strlcpy($0, path.path, room) }
         }
@@ -721,7 +872,10 @@ enum UnixSocket {
         let done = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, size) }
         }
-        guard done == 0, sameUser(fd) else { Darwin.close(fd); return nil }
+        guard done == 0, sameUser(fd) else {
+            Darwin.close(fd)
+            return nil
+        }
         return fd
     }
 }

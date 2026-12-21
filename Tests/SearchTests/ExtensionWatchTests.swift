@@ -10,26 +10,43 @@ final class ExtensionWatchTests: XCTestCase {
     @MainActor private final class Context {
         var told: [[String: Any]] = []
         var alive = true
-        lazy var ear = ExtensionEar(extensionID: "test", say: { [unowned self] in told.append($0) }, hears: { [unowned self] in alive })
+        lazy var ear = ExtensionEar(
+            extensionID: "test",
+            say: { [unowned self] in told.append($0) },
+            hears: { [unowned self] in alive }
+        )
     }
 
     // MARK: groups
 
     private func shape(_ id: Int, _ name: String, collapsed: Bool = false) -> GroupWatch.Shape {
-        GroupWatch.Shape(id: UUID(uuid: (UInt8(id), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), name: name, collapsed: collapsed)
+        GroupWatch.Shape(
+            id: UUID(uuid: (UInt8(id), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+            name: name,
+            collapsed: collapsed
+        )
     }
 
     @MainActor private final class Groups {
         var now: Set<GroupWatch.Shape> = []
         var reads = 0
         var deferred: [() -> Void] = []
-        lazy var watch = GroupWatch(read: { [unowned self] in reads += 1; return now }, soon: { [unowned self] in deferred.append($0) })
-        func run() { let work = deferred; deferred = []; work.forEach { $0() } }
+        lazy var watch = GroupWatch(read: { [unowned self] in
+            reads += 1
+            return now
+        }, soon: { [unowned self] in deferred.append($0) })
+        func run() {
+            let work = deferred
+            deferred = []
+            work.forEach { $0() }
+        }
     }
 
     func testGroupsAreNeitherReadNorScheduledWhileNobodyListens() {
         let groups = Groups()
-        for _ in 0..<5 { groups.watch.changed() }
+        for _ in 0..<5 {
+            groups.watch.changed()
+        }
         XCTAssertEqual(groups.reads, 0)
         XCTAssertTrue(groups.deferred.isEmpty)
         XCTAssertFalse(groups.watch.isListened)
@@ -44,7 +61,9 @@ final class ExtensionWatchTests: XCTestCase {
         XCTAssertEqual(groups.reads, 1, "the groups as they are, once, as the first one starts to listen")
 
         groups.now = [shape(1, "Later"), shape(2, "Work")]
-        for _ in 0..<4 { groups.watch.changed() }
+        for _ in 0..<4 {
+            groups.watch.changed()
+        }
         XCTAssertEqual(groups.deferred.count, 1, "several changes at once are one look")
         XCTAssertTrue(first.told.isEmpty, "nothing is said before the change has been made")
         groups.run()
@@ -109,10 +128,15 @@ final class ExtensionWatchTests: XCTestCase {
             signals: { [unowned self] _ in
                 observing += 1
                 return { [unowned self] in stoppedObserving += 1 }
-            })
-        var pending: [(delay: TimeInterval, work: () -> Void, cancelled: Bool)] { scheduled.filter { !$0.cancelled } }
+            }
+        )
+        var pending: [(delay: TimeInterval, work: () -> Void, cancelled: Bool)] {
+            scheduled.filter { !$0.cancelled }
+        }
         /// Time passes to the next look, which is made.
-        func tick() { pending.last?.work() }
+        func tick() {
+            pending.last?.work()
+        }
     }
 
     func testNothingIsScheduledOrObservedForIdlenessWhileNobodyListens() {

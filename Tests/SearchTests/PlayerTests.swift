@@ -82,7 +82,8 @@ final class PlayerTests: XCTestCase {
         defer { (prefs.floatsOnLeave, prefs.floatStyle) = saved }
         prefs.floatsOnLeave = true
         prefs.floatStyle = .search
-        let music = tab("https://music.example"), audio = tab("https://audio.example"), other = tab("https://other.example")
+        let music = tab("https://music.example"), audio = tab("https://audio.example"),
+            other = tab("https://other.example")
         browser.activeID = audio.id
         music.noisy = true
         audio.noisy = true
@@ -90,7 +91,9 @@ final class PlayerTests: XCTestCase {
         XCTAssertTrue(browser.playerHolds.held(audio.id))
         XCTAssertEqual(browser.players.map(\.id), [music.id], "Only the tab just left waits")
         for _ in 0..<150 {
-            if browser.player === audio { break }
+            if browser.player === audio {
+                break
+            }
             try await Task.sleep(for: .milliseconds(30))
         }
         XCTAssertEqual(browser.players.map(\.id), [audio.id, music.id], "Both heard, newest first")
@@ -182,8 +185,11 @@ final class PlayerStackTests: XCTestCase {
         pinned.noisy = true
         here.noisy = true
 
-        XCTAssertEqual(browser.players.map(\.id), [pinned.id, video.id, music.id, stream.id],
-                       "Every tab playing but the one on screen, newest first")
+        XCTAssertEqual(
+            browser.players.map(\.id),
+            [pinned.id, video.id, music.id, stream.id],
+            "Every tab playing but the one on screen, newest first"
+        )
         XCTAssertTrue(browser.player === pinned, "The newest still leads")
         video.noisy = false
         XCTAssertEqual(browser.players.map(\.id), [pinned.id, music.id, stream.id])
@@ -253,8 +259,11 @@ final class PlayerOtherProfileTests: XCTestCase {
         personal.tucked = true
         other.tucked = false
 
-        XCTAssertEqual(other.players.map(\.id), [music.id],
-                       "Tucked behind, its tab in front plays out of sight: the row stays")
+        XCTAssertEqual(
+            other.players.map(\.id),
+            [music.id],
+            "Tucked behind, its tab in front plays out of sight: the row stays"
+        )
         let video = tab("https://video.example", in: other)
         video.noisy = true
         XCTAssertEqual(other.players.map(\.id), [video.id, music.id], "This window's own first")

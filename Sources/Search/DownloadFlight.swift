@@ -52,7 +52,9 @@ enum DownloadFlight {
     /// is there, which stands where the bubble's corner is (LinkBubble).
     static let edgeRoom: CGFloat = edgeSize + 10
 
-    static func duration(light: Bool) -> Double { light ? lightDuration : duration }
+    static func duration(light: Bool) -> Double {
+        light ? lightDuration : duration
+    }
 
     /// Where the file is at `t` (0…1), along a gentle curve that bows up
     /// toward a point `lift` × 2 above the higher end, easing out of the
@@ -61,8 +63,10 @@ enum DownloadFlight {
     static func point(from a: CGPoint, to b: CGPoint, at t: CGFloat, lift: CGFloat = lift) -> CGPoint {
         let e = glide(t), u = 1 - e
         let bend = CGPoint(x: (a.x + b.x) / 2, y: max(roof, min(a.y, b.y) - lift * 2))
-        return CGPoint(x: u * u * a.x + 2 * u * e * bend.x + e * e * b.x,
-                       y: u * u * a.y + 2 * u * e * bend.y + e * e * b.y)
+        return CGPoint(
+            x: u * u * a.x + 2 * u * e * bend.x + e * e * b.x,
+            y: u * u * a.y + 2 * u * e * bend.y + e * e * b.y
+        )
     }
 
     /// Slow off, quick through the middle, slow in.
@@ -95,7 +99,9 @@ struct DownloadTrip: Equatable {
     /// To the tab at the window's edge, the column folded away.
     let edge: Bool
 
-    static func == (a: DownloadTrip, b: DownloadTrip) -> Bool { a.id == b.id }
+    static func == (a: DownloadTrip, b: DownloadTrip) -> Bool {
+        a.id == b.id
+    }
 }
 
 /// The downloads button a window shows, for a flight to aim at. Held, not
@@ -105,8 +111,12 @@ final class DoorSpot {
 
     /// Its frame in its window's top-left points; nil while it isn't shown.
     var frame: CGRect? {
-        guard let view, let window = view.window, let content = window.contentView,
-              !view.isHiddenOrHasHiddenAncestor else { return nil }
+        guard let view,
+              let window = view.window,
+              let content = window.contentView,
+              !view.isHiddenOrHasHiddenAncestor else {
+            return nil
+        }
         let rect = view.convert(view.bounds, to: nil)
         let frame = CGRect(x: rect.minX, y: content.bounds.height - rect.maxY, width: rect.width, height: rect.height)
         // Slid out of the window with the column: not shown.
@@ -118,21 +128,34 @@ extension Browser {
     /// A download just begun in this window: thrown from the press that
     /// started it, if one did a moment ago.
     func launchFlight(for download: WKDownload) {
-        guard prefs.animatesDownloads, !Motion.reduced, !isPopup, let press = lastPress,
+        guard prefs.animatesDownloads,
+              !Motion.reduced,
+              !isPopup,
+              let press = lastPress,
               CACurrentMediaTime() - press.time < DownloadFlight.pressAge,
-              window?.isVisible == true else { return }
+              window?.isVisible == true else {
+            return
+        }
         // One press, one flight: a second download a page starts on its own
         // isn't thrown from the same spot.
         lastPress = nil
         let ext = download.originalRequest?.url?.pathExtension ?? ""
         let type = ext.isEmpty ? UTType.data : (UTType(filenameExtension: ext) ?? .data)
         let edge = folded && !peeking
-        let trip = DownloadTrip(from: press.at, icon: NSWorkspace.shared.icon(for: type),
-                                duration: DownloadFlight.duration(light: Motion.light), edge: edge)
-        if edge { withAnimation(.easeOut(duration: 0.2)) { downloadsEdge = true } }
+        let trip = DownloadTrip(
+            from: press.at,
+            icon: NSWorkspace.shared.icon(for: type),
+            duration: DownloadFlight.duration(light: Motion.light),
+            edge: edge
+        )
+        if edge {
+            withAnimation(.easeOut(duration: 0.2)) { downloadsEdge = true }
+        }
         flight = trip
         DispatchQueue.main.asyncAfter(deadline: .now() + trip.duration) { [weak self] in
-            guard let self, self.flight == trip else { return }
+            guard let self, self.flight == trip else {
+                return
+            }
             self.flight = nil
             self.doorBeat += 1
         }
@@ -154,8 +177,10 @@ struct DownloadFlightLayer: View {
                 if browser.downloadsEdge {
                     DownloadsEdge(browser: browser, gauge: gauge)
                         .position(edgeCenter(in: box.size))
-                        .transition(.offset(x: onRight ? DownloadFlight.edgeTravel : -DownloadFlight.edgeTravel)
-                            .combined(with: .opacity))
+                        .transition(
+                            .offset(x: onRight ? DownloadFlight.edgeTravel : -DownloadFlight.edgeTravel)
+                                .combined(with: .opacity)
+                        )
                 }
                 if let trip = browser.flight {
                     TimelineView(.animation) { context in
@@ -179,16 +204,22 @@ struct DownloadFlightLayer: View {
         // The file in: the edge tab shows its check, then goes out the way
         // it came. A failure, or the column back out, takes it at once.
         .onChange(of: gauge.done) { _, done in
-            guard done, browser.downloadsEdge else { return }
+            guard done, browser.downloadsEdge else {
+                return
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + DownloadFlight.check) {
                 withAnimation(.timingCurve(0.4, 0, 1, 1, duration: 0.26)) { browser.downloadsEdge = false }
             }
         }
         .onChange(of: gauge.showing) { _, showing in
-            if !showing, browser.downloadsEdge { browser.downloadsEdge = false }
+            if !showing, browser.downloadsEdge {
+                browser.downloadsEdge = false
+            }
         }
         .onChange(of: browser.folded) { _, folded in
-            if !folded, browser.downloadsEdge { browser.downloadsEdge = false }
+            if !folded, browser.downloadsEdge {
+                browser.downloadsEdge = false
+            }
         }
     }
 

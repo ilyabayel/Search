@@ -19,7 +19,9 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
     /// Said to a page, before its own scripts, with that on; and to the
     /// pages up when it changes.
     static let contactsOn = "window.__officeContacts = true;"
-    static func contacts(_ on: Bool) -> String { "window.__officeContacts = \(on);" }
+    static func contacts(_ on: Bool) -> String {
+        "window.__officeContacts = \(on);"
+    }
     /// Cards and addresses saved in Search is on (Prefs.fillsCards): the
     /// form script looks at boxes for a card (CardRelay.core). Off, it
     /// doesn't, and costs the pages nothing.
@@ -33,7 +35,9 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
     ) {
         guard let body = message.body as? [String: Any],
               let kind = body["kind"] as? String
-        else { return }
+        else {
+            return
+        }
         MainActor.assumeIsolated {
             // A frame only ever says where the caret is: same-origin frames
             // (which also report codeBlur) or cross-origin same-site https
@@ -45,29 +49,42 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
                 isSameOriginFrame = Self.sameOrigin(message.frameInfo.securityOrigin, as: tab?.pageAddress)
                 if !isSameOriginFrame {
                     guard kind == "focus",
-                          Self.sameSiteFrame(scheme: message.frameInfo.securityOrigin.protocol,
-                                             host: message.frameInfo.securityOrigin.host,
-                                             as: tab?.pageAddress,
-                                             ancestors: body["ancestors"] as? [String]) else { return }
+                          Self.sameSiteFrame(
+                              scheme: message.frameInfo.securityOrigin.protocol,
+                              host: message.frameInfo.securityOrigin.host,
+                              as: tab?.pageAddress,
+                              ancestors: body["ancestors"] as? [String]
+                          ) else {
+                        return
+                    }
                 } else {
-                    guard kind == "focus" || kind == "codeBlur" else { return }
+                    guard kind == "focus" || kind == "codeBlur" else {
+                        return
+                    }
                 }
             } else {
                 isSameOriginFrame = true
             }
             switch kind {
             case "codeBlur":
-                if let tab, let web = message.webView, web === tab.built, let old = body["field"] as? String,
+                if let tab,
+                   let web = message.webView,
+                   web === tab.built,
+                   let old = body["field"] as? String,
                    old == tab.codeFieldID {
                     tab.codeFieldID = nil
                     tab.built?.clearMessageCodeHint()
                 }
             case "navigationKey":
-                guard message.frameInfo.isMainFrame, let key = body["key"] as? String,
-                      let page = message.webView as? PageView, tab?.built === page,
+                guard message.frameInfo.isMainFrame,
+                      let key = body["key"] as? String,
+                      let page = message.webView as? PageView,
+                      tab?.built === page,
                       body["revision"] as? Int == page.navigationRevision,
                       let browser = ModernKeys.browser(for: page),
-                      let binding = ModernKeys.binding(for: key, in: browser) else { return }
+                      let binding = ModernKeys.binding(for: key, in: browser) else {
+                    return
+                }
                 binding.run(browser)
             case "cardSent":
                 // A form went out from the page with a card typed in, or a
@@ -76,8 +93,12 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
             case "form":
                 tab?.foundSignIn()
             case "submit":
-                guard let tab, let web = message.webView, tab.built === web,
-                      Self.sameOrigin(message.frameInfo.securityOrigin, as: tab.pageAddress) else { return }
+                guard let tab,
+                      let web = message.webView,
+                      tab.built === web,
+                      Self.sameOrigin(message.frameInfo.securityOrigin, as: tab.pageAddress) else {
+                    return
+                }
                 tab.sentSignIn(
                     user: body["user"] as? String ?? "",
                     password: body["password"] as? String ?? "",
@@ -85,22 +106,31 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
                     newPassword: body["newPassword"] as? Bool == true
                 )
             case "name":
-                guard let tab, let web = message.webView, tab.built === web,
-                      Self.sameOrigin(message.frameInfo.securityOrigin, as: tab.pageAddress) else { return }
+                guard let tab,
+                      let web = message.webView,
+                      tab.built === web,
+                      Self.sameOrigin(message.frameInfo.securityOrigin, as: tab.pageAddress) else {
+                    return
+                }
                 tab.gaveName(body["user"] as? String ?? "")
             case "settled":
                 tab?.settleSignIn(navigated: false)
             case "frameMoved":
                 guard message.frameInfo.isMainFrame,
                       let box = body["box"] as? [String: Double],
-                      let x = box["x"], let y = box["y"] else { return }
+                      let x = box["x"],
+                      let y = box["y"] else {
+                    return
+                }
                 tab?.signInFrameMoved(CGPoint(x: x, y: y))
             case "focus":
                 // A cross-origin same-site sign-in frame: never touches
                 // contacts, cards or Messages code hints; its box is offset
                 // by the main frame's frameBox() (#2320).
                 if !isSameOriginFrame {
-                    guard body["card"] == nil, body["contact"] == nil else { return }
+                    guard body["card"] == nil, body["contact"] == nil else {
+                        return
+                    }
                     tab?.signInFrameFocus(message.frameInfo, body: body)
                     break
                 }
@@ -114,7 +144,9 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
                 // Set only when it changes: every assignment to a published
                 // value redraws whatever watches the tab, same value or not.
                 let typing = body["typing"] as? Bool ?? false
-                if tab?.typing != typing { tab?.typing = typing }
+                if tab?.typing != typing {
+                    tab?.typing = typing
+                }
                 // The caret is inside a cross-origin same-site sign-in frame:
                 // the main frame's "nothing here" about the <iframe> element
                 // must not dismiss the child frame's account list.
@@ -132,17 +164,24 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
                 // The page's own word: the box with the caret is here, not in
                 // a payment frame of another origin (CardRelay).
                 let card = body["card"] as? String
-                if body["rect"] is [String: Double] || card != nil { tab?.cardFrameLeft() }
+                if body["rect"] is [String: Double] || card != nil {
+                    tab?.cardFrameLeft()
+                }
                 // A payment frame has the caret: the page's "nothing here"
                 // is about the frame's element, and isn't heard.
                 if !(body["rect"] is [String: Double]), tab?.cardFrameFocused == true {
                     let typing = body["typing"] as? Bool ?? false
-                    if tab?.typing != typing { tab?.typing = typing }
+                    if tab?.typing != typing {
+                        tab?.typing = typing
+                    }
                     break
                 }
                 tab?.fieldFrame = card != nil ? message.frameInfo : nil
                 if let rect = body["rect"] as? [String: Double],
-                   let x = rect["x"], let y = rect["y"], let w = rect["w"], let h = rect["h"] {
+                   let x = rect["x"],
+                   let y = rect["y"],
+                   let w = rect["w"],
+                   let h = rect["h"] {
                     // `wide`: a box that is clearly a sign-in's, offered the
                     // accounts of the site's other hosts too; otherwise only
                     // those kept for this very host.
@@ -153,13 +192,22 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
                     let generation = message.frameInfo.isMainFrame && message.webView === tab?.built &&
                         Self.sameOrigin(message.frameInfo.securityOrigin, as: tab?.pageAddress)
                         ? body["generate"] as? String : nil
-                    tab?.fieldFocused(CGRect(x: x, y: y, width: w, height: h), passwords: body["passwords"] as? Bool ?? true,
-                                      name: body["name"] as? Bool ?? false, wide: body["wide"] as? Bool ?? true,
-                                      code: body["code"] as? Bool ?? false,
-                                      typed: body["typed"] as? String ?? "",
-                                      fill: generation.map { .generate($0, needsAccount: body["needsAccount"] as? Bool == true) }
-                                        ?? card.map { .card($0, box: body["box"] as? Int ?? 0) }
-                                        ?? (body["contact"] as? String).map { .contact($0, box: body["box"] as? Int ?? 0) })
+                    tab?.fieldFocused(
+                        CGRect(x: x, y: y, width: w, height: h),
+                        passwords: body["passwords"] as? Bool ?? true,
+                        name: body["name"] as? Bool ?? false,
+                        wide: body["wide"] as? Bool ?? true,
+                        code: body["code"] as? Bool ?? false,
+                        typed: body["typed"] as? String ?? "",
+                        fill: generation.map { .generate($0, needsAccount: body["needsAccount"] as? Bool == true) }
+                            ?? card.map { .card($0, box: body["box"] as? Int ?? 0) }
+                            ?? (body["contact"] as? String).map {
+                                .contact(
+                                    $0,
+                                    box: body["box"] as? Int ?? 0
+                                )
+                            }
+                    )
                 } else {
                     tab?.fieldFocused(nil)
                 }
@@ -169,9 +217,14 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
                 // its way in is early, our window still in view, the chrome gone
                 // before WebKit's window covered it; on its way out, stale.
                 let on = body["on"] as? Bool ?? false
-                if on, let state = tab?.built?.fullscreenState,
-                   state == .enteringFullscreen || state == .exitingFullscreen { break }
-                if tab?.immersed != on { tab?.immersed = on }
+                if on,
+                   let state = tab?.built?.fullscreenState,
+                   state == .enteringFullscreen || state == .exitingFullscreen {
+                    break
+                }
+                if tab?.immersed != on {
+                    tab?.immersed = on
+                }
             default:
                 break
             }
@@ -185,13 +238,22 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
     }
 
     nonisolated static func sameOrigin(scheme: String, host: String, port: Int, as page: URL?) -> Bool {
-        guard let page, let pageScheme = page.scheme?.lowercased(), let pageHost = page.host()?.lowercased(),
+        guard let page,
+              let pageScheme = page.scheme?.lowercased(),
+              let pageHost = page.host()?.lowercased(),
               !pageHost.isEmpty
-        else { return false }
+        else {
+            return false
+        }
         let scheme = scheme.lowercased()
-        func plain(_ host: String) -> String { host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]")) }
+        func plain(_ host: String) -> String {
+            host.lowercased()
+                .trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        }
         func usual(_ port: Int?) -> Int {
-            guard let port, port != 0 else { return 0 }
+            guard let port, port != 0 else {
+                return 0
+            }
             return (scheme == "http" && port == 80) || (scheme == "https" && port == 443) ? 0 : port
         }
         return scheme == pageScheme && plain(host) == plain(pageHost) && usual(port) == usual(page.port)
@@ -212,18 +274,26 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
         guard let page,
               page.scheme?.lowercased() == "https",
               scheme.lowercased() == "https",
-              let pageHost = page.host()?.lowercased(), !pageHost.isEmpty,
+              let pageHost = page.host()?.lowercased(),
+              !pageHost.isEmpty,
               !host.isEmpty,
               Registrable.sameSite(host, pageHost, isSuffix: isSuffix)
-        else { return false }
+        else {
+            return false
+        }
         if let ancestors {
-            guard !ancestors.isEmpty else { return false }
+            guard !ancestors.isEmpty else {
+                return false
+            }
             for raw in ancestors {
                 guard let url = URL(string: raw),
                       url.scheme?.lowercased() == "https",
-                      let ancestorHost = url.host()?.lowercased(), !ancestorHost.isEmpty,
+                      let ancestorHost = url.host()?.lowercased(),
+                      !ancestorHost.isEmpty,
                       Registrable.sameSite(ancestorHost, pageHost, isSuffix: isSuffix)
-                else { return false }
+                else {
+                    return false
+                }
             }
         }
         return true
@@ -233,7 +303,9 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
     /// same-site sign-in frame's own (#2320). Only a frame `sameSiteFrame`
     /// let through counts; a payment frame's host never does.
     nonisolated static func accountsHost(page: String, frame: String?, signInFrame: Bool) -> String {
-        guard signInFrame, let frame = frame?.lowercased(), !frame.isEmpty else { return page }
+        guard signInFrame, let frame = frame?.lowercased(), !frame.isEmpty else {
+            return page
+        }
         return frame
     }
 

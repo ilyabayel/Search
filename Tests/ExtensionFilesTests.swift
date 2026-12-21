@@ -6,7 +6,8 @@ private enum TestFailure: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .check(let message): message
+        case .check(let message):
+            message
         }
     }
 }
@@ -24,7 +25,10 @@ private struct ExtensionFilesTests {
 
     private static func run() throws {
         let files = FileManager.default
-        let root = files.temporaryDirectory.appendingPathComponent("Extension Swap Tests – \(UUID().uuidString)", isDirectory: true)
+        let root = files.temporaryDirectory.appendingPathComponent(
+            "Extension Swap Tests – \(UUID().uuidString)",
+            isDirectory: true
+        )
         try files.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: root) }
 
@@ -72,7 +76,10 @@ private struct ExtensionFilesTests {
 
     private static func testMissingStagingRetry(staged: URL, target: URL) throws {
         try makeExtension(at: target, version: "1.0", asset: "kept asset")
-        try require(!FileManager.default.fileExists(atPath: staged.path), "staging unexpectedly exists before missing-stage test")
+        try require(
+            !FileManager.default.fileExists(atPath: staged.path),
+            "staging unexpectedly exists before missing-stage test"
+        )
 
         try expectFailure("missing staging") { try ExtensionFiles.replace(staged, at: target) }
         try verifyExtension(at: target, version: "1.0", asset: "kept asset")
@@ -125,7 +132,10 @@ private struct ExtensionFilesTests {
 
     private static func verifyExtension(at folder: URL, version: String, asset: String) throws {
         let manifest = try String(contentsOf: folder.appendingPathComponent("manifest.json"), encoding: .utf8)
-        try require(manifest == "{\"name\":\"Swap Test\",\"version\":\"\(version)\"}", "unexpected manifest at \(folder.path): \(manifest)")
+        try require(
+            manifest == "{\"name\":\"Swap Test\",\"version\":\"\(version)\"}",
+            "unexpected manifest at \(folder.path): \(manifest)"
+        )
         let icon = try String(contentsOf: folder.appendingPathComponent("assets/icon data.txt"), encoding: .utf8)
         try require(icon == asset, "unexpected asset at \(folder.path): \(icon)")
     }
@@ -151,21 +161,36 @@ private struct ExtensionFilesTests {
         var fullyCleared = false
         defer {
             if !fullyCleared {
-                for candidate in clearPaths { try? setFlags(0, at: candidate) }
+                for candidate in clearPaths {
+                    try? setFlags(0, at: candidate)
+                }
             }
         }
 
         var bodyError: Error?
-        do { try body() } catch { bodyError = error }
+        do {
+            try body()
+        } catch {
+            bodyError = error
+        }
 
         var clearError: Error?
         for candidate in clearPaths {
-            do { try setFlags(0, at: candidate) }
-            catch { if clearError == nil { clearError = error } }
+            do {
+                try setFlags(0, at: candidate)
+            } catch {
+                if clearError == nil {
+                    clearError = error
+                }
+            }
         }
         fullyCleared = clearError == nil
-        if let clearError { throw clearError }
-        if let bodyError { throw bodyError }
+        if let clearError {
+            throw clearError
+        }
+        if let bodyError {
+            throw bodyError
+        }
     }
 
     private static func setFlags(_ flags: UInt32, at path: URL) throws {
@@ -176,6 +201,8 @@ private struct ExtensionFilesTests {
     }
 
     private static func require(_ condition: Bool, _ message: String) throws {
-        guard condition else { throw TestFailure.check(message) }
+        guard condition else {
+            throw TestFailure.check(message)
+        }
     }
 }

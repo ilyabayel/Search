@@ -13,7 +13,9 @@ enum AboutWindow {
     /// Shown, or brought forward if it is already up. Never in a test run:
     /// a probe stays off every screen (the view is drawn by the bench).
     static func show() {
-        guard !Store.testing else { return }
+        guard !Store.testing else {
+            return
+        }
         if let window {
             window.makeKeyAndOrderFront(nil)
             return
@@ -25,8 +27,12 @@ enum AboutWindow {
             WhatsNew.showAgain(in: browser)
         }))
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: host.frame,
+            styleMask: [.titled, .closable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true

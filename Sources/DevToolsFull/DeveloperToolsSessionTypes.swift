@@ -26,18 +26,33 @@ extension DeveloperToolsSession {
         /// Text and comments by their node type, not their name: a payload
         /// without a nodeName must not turn a text node into a `<>` tag.
         var display: String {
-            if let pseudoType { return "::" + pseudoType }
-            if let shadowRootType { return "#shadow-root (\(shadowRootType))" }
-            switch type {
-            case 10: return "<!DOCTYPE \(name)>"
-            case 3, 4: return Self.collapsed(text)
-            case 8: return "<!--" + text + "-->"
-            case 9, 11: return name.isEmpty ? Self.name(forType: type) : name
-            default: break
+            if let pseudoType {
+                return "::" + pseudoType
             }
-            if name == "#text" { return Self.collapsed(text) }
-            if name.hasPrefix("#") { return name }
-            if type != 1, name.isEmpty { return Self.name(forType: type) }
+            if let shadowRootType {
+                return "#shadow-root (\(shadowRootType))"
+            }
+            switch type {
+            case 10:
+                return "<!DOCTYPE \(name)>"
+            case 3, 4:
+                return Self.collapsed(text)
+            case 8:
+                return "<!--" + text + "-->"
+            case 9, 11:
+                return name.isEmpty ? Self.name(forType: type) : name
+            default:
+                break
+            }
+            if name == "#text" {
+                return Self.collapsed(text)
+            }
+            if name.hasPrefix("#") {
+                return name
+            }
+            if type != 1, name.isEmpty {
+                return Self.name(forType: type)
+            }
             let pairs = stride(from: 0, to: max(0, attributes.count - 1), by: 2).prefix(8).map {
                 " \(attributes[$0])=\"\(attributes[$0 + 1])\""
             }
@@ -52,12 +67,18 @@ extension DeveloperToolsSession {
 
         static func name(forType type: Int) -> String {
             switch type {
-            case 3: "#text"
-            case 4: "#cdata-section"
-            case 8: "#comment"
-            case 9: "#document"
-            case 11: "#document-fragment"
-            default: ""
+            case 3:
+                "#text"
+            case 4:
+                "#cdata-section"
+            case 8:
+                "#comment"
+            case 9:
+                "#document"
+            case 11:
+                "#document-fragment"
+            default:
+                ""
             }
         }
 
@@ -67,8 +88,13 @@ extension DeveloperToolsSession {
         static let inlineTextLimit = 80
 
         func inlineText(in nodes: [Int: DOMNode]) -> String? {
-            guard type == 1, count <= 1, children.count == 1, let child = nodes[children[0]],
-                  child.type == 3 else { return nil }
+            guard type == 1,
+                  count <= 1,
+                  children.count == 1,
+                  let child = nodes[children[0]],
+                  child.type == 3 else {
+                return nil
+            }
             let text = Self.collapsed(child.text)
             return !text.isEmpty && text.count <= Self.inlineTextLimit ? text : nil
         }
@@ -79,22 +105,34 @@ extension DeveloperToolsSession {
         /// any other pseudo-element after that).
         var childRank: Int {
             switch pseudoType {
-            case "marker": return 0
-            case "before": return 1
-            case "after": return 6
-            case .some: return 7
-            case nil: break
+            case "marker":
+                return 0
+            case "before":
+                return 1
+            case "after":
+                return 6
+            case .some:
+                return 7
+            case nil:
+                break
             }
-            if shadowRootType != nil { return 2 }
+            if shadowRootType != nil {
+                return 2
+            }
             switch type {
-            case 11: return 3
-            case 9: return 4
-            default: return 5
+            case 11:
+                return 3
+            case 9:
+                return 4
+            default:
+                return 5
             }
         }
 
         /// Not one of the parent's own DOM children but shown beside them.
-        var isExtraChild: Bool { childRank != 5 }
+        var isExtraChild: Bool {
+            childRank != 5
+        }
 
         /// Rows under a node in Chrome's order, each once; nodes of the
         /// same kind keep the order they came in.
@@ -126,7 +164,9 @@ extension DeveloperToolsSession {
         var inheritable = true
         /// A shorthand's longhands, shown when it is expanded.
         var longhands: [Detail] = []
-        var id: String { name }
+        var id: String {
+            name
+        }
 
         /// The declaration as a rule's text holds it; switched off, inside
         /// a comment, as Web Inspector keeps it.
@@ -139,7 +179,9 @@ extension DeveloperToolsSession {
     struct StyleID: Equatable {
         let sheet: String
         let ordinal: Int
-        var protocolValue: [String: Any] { ["styleSheetId": sheet, "ordinal": ordinal] }
+        var protocolValue: [String: Any] {
+            ["styleSheetId": sheet, "ordinal": ordinal]
+        }
     }
 
     struct StyleRule: Identifiable {
@@ -163,8 +205,12 @@ extension DeveloperToolsSession {
         /// The selector's column on `sourceLine`, 0-based, for a source map
         /// of a sheet minified onto few lines.
         var sourceColumn: Int? = nil
-        var editable: Bool { style != nil }
-        var inline: Bool { id == 0 }
+        var editable: Bool {
+            style != nil
+        }
+        var inline: Bool {
+            id == 0
+        }
     }
 
     struct EventListener: Identifiable, Equatable {
@@ -184,7 +230,9 @@ extension DeveloperToolsSession {
         let column: Int?
 
         init?(_ raw: [String: Any]) {
-            guard let id = raw["id"] as? Int, let type = raw["type"] as? String else { return nil }
+            guard let id = raw["id"] as? Int, let type = raw["type"] as? String else {
+                return nil
+            }
             self.id = id
             self.type = type
             target = raw["target"] as? String ?? ""
@@ -201,7 +249,9 @@ extension DeveloperToolsSession {
         }
 
         var location: String {
-            guard !url.isEmpty else { return line.map { "line \($0 + 1)" } ?? "" }
+            guard !url.isEmpty else {
+                return line.map { "line \($0 + 1)" } ?? ""
+            }
             let name = URL(string: url)?.lastPathComponent ?? url
             return name + (line.map { ":\($0 + 1)" } ?? "")
         }
@@ -244,41 +294,53 @@ extension DeveloperToolsSession {
             type == "EventSource" || mimeType?.split(separator: ";").first?
                 .trimmingCharacters(in: .whitespaces).lowercased() == "text/event-stream"
         }
-        var failed: Bool { failure != nil || (status ?? 0) >= 400 }
+        var failed: Bool {
+            failure != nil || (status ?? 0) >= 400
+        }
         var failure: String?
         var cached = false
         var time: Double? {
-            guard let started, let ended else { return nil }
+            guard let started, let ended else {
+                return nil
+            }
             return max(0, (ended - started) * 1_000)
         }
         var name: String {
-            guard let address = URL(string: url) else { return url }
+            guard let address = URL(string: url) else {
+                return url
+            }
             return address.path.isEmpty || address.path == "/" ? address.host() ?? url : address.lastPathComponent
         }
 
         var initiator: String {
             if let initiatorURL, let address = URL(string: initiatorURL) {
-                return address.path.isEmpty || address.path == "/" ? address.host() ?? initiatorURL : address.lastPathComponent
+                return address.path.isEmpty || address.path == "/" ? address.host() ?? initiatorURL : address
+                    .lastPathComponent
             }
             return initiatorType ?? "—"
         }
 
         mutating func applyResponse(_ response: [String: Any]?, received at: Double?) {
             received = at
-            guard let response else { return }
+            guard let response else {
+                return
+            }
             status = response["status"] as? Int
             statusText = response["statusText"] as? String
             mimeType = response["mimeType"] as? String
             cached = response["fromDiskCache"] as? Bool == true
                 || (response["source"] as? String ?? "").localizedCaseInsensitiveContains("cache")
             if let timing = response["timing"] as? [String: Any],
-               let fetch = timing["fetchStart"] as? Double, fetch.isFinite {
+               let fetch = timing["fetchStart"] as? Double,
+               fetch.isFinite {
                 if let request = timing["requestStart"] as? Double, request.isFinite, request >= 0 {
                     sent = fetch + request / 1_000
                 }
                 if let reply = timing["responseStart"] as? Double, reply.isFinite, reply >= 0 {
                     let firstByte = fetch + reply / 1_000
-                    if let started, firstByte >= started { received = firstByte }
+                    if let started, firstByte >= started {
+                        received = firstByte
+                    }
                 }
             }
         }
@@ -295,9 +357,13 @@ extension DeveloperToolsSession {
         let frame: String
         let url: String
         let type: String
-        var id: String { frame + "\n" + url }
+        var id: String {
+            frame + "\n" + url
+        }
         var name: String {
-            guard let address = URL(string: url) else { return url }
+            guard let address = URL(string: url) else {
+                return url
+            }
             return address.lastPathComponent.isEmpty ? address.host() ?? url : address.lastPathComponent
         }
     }
@@ -318,7 +384,9 @@ extension DeveloperToolsSession {
         /// Console.CallFrame numbers them), for the Summary's source links.
         var frames: [ConsoleCallFrame] = []
 
-        var milliseconds: Double { (end - start) * 1_000 }
+        var milliseconds: Double {
+            (end - start) * 1_000
+        }
 
         /// A record's stackTrace as the Summary links it: the first five
         /// frames, as `stack` keeps.
@@ -328,9 +396,12 @@ extension DeveloperToolsSession {
 
         static func frame(_ raw: [String: Any]) -> String {
             let name = (raw["functionName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "(anonymous)"
-            guard let url = raw["url"] as? String, !url.isEmpty else { return name }
+            guard let url = raw["url"] as? String, !url.isEmpty else {
+                return name
+            }
             let file = URL(string: url)?.lastPathComponent ?? url
-            let line = (raw["lineNumber"] as? NSNumber).map { ":\($0.intValue)" } ?? ""  // 1-based already (Console.CallFrame)
+            let line = (raw["lineNumber"] as? NSNumber)
+                .map { ":\($0.intValue)" } ?? "" // 1-based already (Console.CallFrame)
             return "\(name) — \(file.isEmpty ? url : file)\(line)"
         }
     }
@@ -346,24 +417,35 @@ extension DeveloperToolsSession {
         case threeG = "3G"
         case offline = "Offline"
 
-        var id: Self { self }
+        var id: Self {
+            self
+        }
         /// Milliseconds, as Chromium's NetworkManager defines each preset.
         var latency: Double {
             switch self {
-            case .fast4G: return 60 * 2.75
-            case .slow4G: return 150 * 3.75
-            case .threeG: return 400 * 5
-            default: return 0
+            case .fast4G:
+                return 60 * 2.75
+            case .slow4G:
+                return 150 * 3.75
+            case .threeG:
+                return 400 * 5
+            default:
+                return 0
             }
         }
 
         var detail: String {
             switch self {
-            case .unrestricted: return "No throttling"
-            case .fast4G: return "Fast 4G: 165 ms latency, 8.1 Mbps down, 1.35 Mbps up"
-            case .slow4G: return "Slow 4G: 562.5 ms latency, 1.44 Mbps down, 675 kbps up"
-            case .threeG: return "3G: 2,000 ms latency, 400 kbps down, 400 kbps up"
-            case .offline: return "Offline: every request fails"
+            case .unrestricted:
+                return "No throttling"
+            case .fast4G:
+                return "Fast 4G: 165 ms latency, 8.1 Mbps down, 1.35 Mbps up"
+            case .slow4G:
+                return "Slow 4G: 562.5 ms latency, 1.44 Mbps down, 675 kbps up"
+            case .threeG:
+                return "3G: 2,000 ms latency, 400 kbps down, 400 kbps up"
+            case .offline:
+                return "Offline: every request fails"
             }
         }
     }
@@ -385,7 +467,9 @@ struct DeveloperHighlight: Equatable {
     struct RGBA: Equatable {
         var r: Int, g: Int, b: Int
         var a: Double
-        var protocolValue: [String: Any] { ["r": r, "g": g, "b": b, "a": a] }
+        var protocolValue: [String: Any] {
+            ["r": r, "g": g, "b": b, "a": a]
+        }
     }
 
     var content: RGBA?
@@ -402,28 +486,44 @@ struct DeveloperHighlight: Equatable {
     static let marginColor = RGBA(r: 246, g: 178, b: 107, a: 0.66)
 
     /// All four boxes and the label: a hover in the tree, a pick.
-    static let chrome = DeveloperHighlight(content: contentColor, padding: paddingColor,
-                                           border: borderColor, margin: marginColor)
+    static let chrome = DeveloperHighlight(
+        content: contentColor,
+        padding: paddingColor,
+        border: borderColor,
+        margin: marginColor
+    )
 
     enum Layer: CaseIterable { case content, padding, border, margin }
 
     /// One box alone, as hovering that box in the box model shows it.
     static func only(_ layer: Layer) -> DeveloperHighlight {
         switch layer {
-        case .content: DeveloperHighlight(content: contentColor)
-        case .padding: DeveloperHighlight(padding: paddingColor)
-        case .border: DeveloperHighlight(border: borderColor)
-        case .margin: DeveloperHighlight(margin: marginColor)
+        case .content:
+            DeveloperHighlight(content: contentColor)
+        case .padding:
+            DeveloperHighlight(padding: paddingColor)
+        case .border:
+            DeveloperHighlight(border: borderColor)
+        case .margin:
+            DeveloperHighlight(margin: marginColor)
         }
     }
 
     /// DOM.HighlightConfig.
     var protocolValue: [String: Any] {
         var config: [String: Any] = ["showInfo": showInfo && DeveloperElementsSettings.detailedInspectTooltip]
-        if let content { config["contentColor"] = content.protocolValue }
-        if let padding { config["paddingColor"] = padding.protocolValue }
-        if let border { config["borderColor"] = border.protocolValue }
-        if let margin { config["marginColor"] = margin.protocolValue }
+        if let content {
+            config["contentColor"] = content.protocolValue
+        }
+        if let padding {
+            config["paddingColor"] = padding.protocolValue
+        }
+        if let border {
+            config["borderColor"] = border.protocolValue
+        }
+        if let margin {
+            config["marginColor"] = margin.protocolValue
+        }
         return config
     }
 }

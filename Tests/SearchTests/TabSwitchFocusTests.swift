@@ -34,9 +34,12 @@ final class TabSwitchFocusTests: XCTestCase {
         let empty = browser.newTab()
         XCTAssertTrue(empty.isBlank)
 
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
-                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         browser.window = window
         window.contentView = NSHostingView(rootView: ContentView(browser: browser))
@@ -46,21 +49,31 @@ final class TabSwitchFocusTests: XCTestCase {
             window.close()
         }
 
-        func settle() async throws { try await Task.sleep(for: .milliseconds(600)) }
-        func number(_ tab: Search.Tab) -> Int? { browser.tabShortcutTargets.firstIndex { $0.tab === tab } }
+        func settle() async throws {
+            try await Task.sleep(for: .milliseconds(600))
+        }
+        func number(_ tab: Search.Tab) -> Int? {
+            browser.tabShortcutTargets.firstIndex { $0.tab === tab }
+        }
         func controlTab(to tab: Search.Tab) {
             browser.switchTabs(backwards: false)
             browser.commitTabSwitch(picking: tab.id)
         }
         func pageHasTheKeys(_ tab: Search.Tab) -> Bool {
-            guard let web = tab.built, let responder = window.firstResponder as? NSView else { return false }
+            guard let web = tab.built, let responder = window.firstResponder as? NSView else {
+                return false
+            }
             return responder === web || responder.isDescendant(of: web)
         }
         func fieldHasTheKeys() -> Bool {
-            guard let editor = window.firstResponder as? NSTextView else { return false }
+            guard let editor = window.firstResponder as? NSTextView else {
+                return false
+            }
             return editor.delegate is AddressField.Field
         }
-        func what() -> String { String(describing: window.firstResponder) }
+        func what() -> String {
+            String(describing: window.firstResponder)
+        }
 
         browser.select(first)
         try await settle()

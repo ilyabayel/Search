@@ -101,7 +101,10 @@ struct DeveloperDrawerView: View {
             if !closed.isEmpty {
                 Divider()
                 ForEach(closed) { panel in
-                    Button { shell.panels.closed.remove(panel); session.select(panel) } label: {
+                    Button {
+                        shell.panels.closed.remove(panel)
+                        session.select(panel)
+                    } label: {
                         Label(panel.rawValue, systemImage: panel.icon)
                     }
                 }
@@ -135,17 +138,24 @@ struct DeveloperDrawerView: View {
             } else {
                 DeveloperSourcesSearchView(session: session) { shell.closeDrawerTab(.tool(.search)) }
             }
-        case .tool(.networkConditions): DeveloperNetworkConditionsView(session: session, tools: session.networkTools)
+        case .tool(.networkConditions):
+            DeveloperNetworkConditionsView(session: session, tools: session.networkTools)
         case .tool(.requestBlocking):
             DeveloperNetworkBlockingView(tools: session.networkTools, requests: session.requests) {
                 shell.closeDrawerTab(.tool(.requestBlocking))
             }
-        case .tool(.coverage): DeveloperCoverageView(session: session, coverage: session.coverage)
-        case .tool(.cssOverview): DeveloperCSSOverviewView(session: session)
-        case .tool(.issues): DeveloperIssuesView(session: session)
-        case .tool(.developerResources): DeveloperResourcesView(session: session)
-        case .tool(.quickSource): DeveloperQuickSourceView(session: session)
-        case .panel(let shown): panel(shown)
+        case .tool(.coverage):
+            DeveloperCoverageView(session: session, coverage: session.coverage)
+        case .tool(.cssOverview):
+            DeveloperCSSOverviewView(session: session)
+        case .tool(.issues):
+            DeveloperIssuesView(session: session)
+        case .tool(.developerResources):
+            DeveloperResourcesView(session: session)
+        case .tool(.quickSource):
+            DeveloperQuickSourceView(session: session)
+        case .panel(let shown):
+            panel(shown)
         }
     }
 
@@ -162,11 +172,26 @@ struct DeveloperNetworkConditionsView: View {
 
     /// A few of Chrome's built-in user agents.
     static let presets: [(name: String, agent: String)] = [
-        ("Chrome — Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
-        ("Chrome — Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
-        ("Chrome — Android Mobile", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"),
-        ("Safari — iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"),
-        ("Safari — iPad", "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"),
+        (
+            "Chrome — Mac",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        (
+            "Chrome — Windows",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        (
+            "Chrome — Android Mobile",
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        ),
+        (
+            "Safari — iPhone",
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        ),
+        (
+            "Safari — iPad",
+            "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        ),
         ("Firefox — Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.7; rv:132.0) Gecko/20100101 Firefox/132.0"),
         ("Firefox — Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0"),
         ("Googlebot", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"),
@@ -176,9 +201,11 @@ struct DeveloperNetworkConditionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 section("Caching") {
-                    Toggle("Disable cache", isOn: Binding(get: { session.cacheDisabled },
-                                                          set: { session.setCacheDisabled($0) }))
-                        .toggleStyle(.developerCheckbox)
+                    Toggle("Disable cache", isOn: Binding(
+                        get: { session.cacheDisabled },
+                        set: { session.setCacheDisabled($0) }
+                    ))
+                    .toggleStyle(.developerCheckbox)
                 }
                 section("Network throttling") {
                     Menu(tools.activeProfileName ?? session.throttle.rawValue) {
@@ -197,12 +224,18 @@ struct DeveloperNetworkConditionsView: View {
                 section("User agent") {
                     Toggle("Use browser default", isOn: Binding(
                         get: { session.userAgentOverride == nil },
-                        set: { session.setUserAgentOverride($0 ? nil : (draft.isEmpty ? Self.presets[0].agent : draft)) }))
-                        .toggleStyle(.developerCheckbox)
+                        set: {
+                            session.setUserAgentOverride($0 ? nil : (draft.isEmpty ? Self.presets[0].agent : draft))
+                        }
+                    ))
+                    .toggleStyle(.developerCheckbox)
                     if session.userAgentOverride != nil {
                         Menu(Self.presets.first { $0.agent == session.userAgentOverride }?.name ?? "Custom…") {
                             ForEach(Self.presets, id: \.name) { preset in
-                                Button(preset.name) { draft = preset.agent; session.setUserAgentOverride(preset.agent) }
+                                Button(preset.name) {
+                                    draft = preset.agent
+                                    session.setUserAgentOverride(preset.agent)
+                                }
                             }
                         }
                         .fixedSize()
@@ -217,19 +250,29 @@ struct DeveloperNetworkConditionsView: View {
                 section("Accepted Content-Encodings") {
                     Toggle("Use browser default", isOn: Binding(
                         get: { tools.acceptedEncodings == nil },
-                        set: { tools.acceptedEncodings = $0 ? nil : Set(DeveloperNetworkTools.ContentEncoding.allCases) }))
-                        .toggleStyle(.developerCheckbox)
+                        set: {
+                            tools.acceptedEncodings = $0 ? nil : Set(DeveloperNetworkTools.ContentEncoding.allCases)
+                        }
+                    ))
+                    .toggleStyle(.developerCheckbox)
                     if tools.acceptedEncodings != nil {
                         HStack(spacing: DeveloperToolsStyle.controlSpacing) {
                             ForEach(DeveloperNetworkTools.ContentEncoding.allCases) { encoding in
                                 Toggle(encoding.rawValue, isOn: Binding(
                                     get: { tools.acceptedEncodings?.contains(encoding) == true },
                                     set: { on in
-                                        guard var next = tools.acceptedEncodings else { return }
-                                        if on { next.insert(encoding) } else { next.remove(encoding) }
+                                        guard var next = tools.acceptedEncodings else {
+                                            return
+                                        }
+                                        if on {
+                                            next.insert(encoding)
+                                        } else {
+                                            next.remove(encoding)
+                                        }
                                         tools.acceptedEncodings = next
-                                    }))
-                                    .toggleStyle(.developerCheckbox)
+                                    }
+                                ))
+                                .toggleStyle(.developerCheckbox)
                             }
                         }
                         Text("An empty selection requests an uncompressed response.")
@@ -242,10 +285,14 @@ struct DeveloperNetworkConditionsView: View {
                         Toggle("Disable " + format.title, isOn: Binding(
                             get: { tools.disabledImageFormats.contains(format) },
                             set: { on in
-                                if on { tools.disabledImageFormats.insert(format) }
-                                else { tools.disabledImageFormats.remove(format) }
-                            }))
-                            .toggleStyle(.developerCheckbox)
+                                if on {
+                                    tools.disabledImageFormats.insert(format)
+                                } else {
+                                    tools.disabledImageFormats.remove(format)
+                                }
+                            }
+                        ))
+                        .toggleStyle(.developerCheckbox)
                     }
                 }
                 .disabled(!session.requestInterception)

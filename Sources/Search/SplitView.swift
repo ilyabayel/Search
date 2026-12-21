@@ -46,16 +46,24 @@ struct SplitStage: View {
         // content, too wide, was centred in it — the column cut off at the
         // left and the pages past the right edge, for good.
         PaneStageView(
-            tabs: shown, split: split, focused: ahead?.id ?? browser.activeID,
+            tabs: shown,
+            split: split,
+            focused: ahead?.id ?? browser.activeID,
             commit: { id, sizes, across in browser.setSplitSizes(id, sizes, across: across) },
             focus: { tab in browser.focusPane(tab) },
             frames: { frames = $0 },
             action: { action in
                 switch action {
-                case .swap: browser.swapSplit()
-                case .even: browser.evenSplit()
-                case .separate: if let tab = browser.active { browser.detachSplit(tab) }
-                case .closeBoth: browser.closeSplit()
+                case .swap:
+                    browser.swapSplit()
+                case .even:
+                    browser.evenSplit()
+                case .separate:
+                    if let tab = browser.active {
+                        browser.detachSplit(tab)
+                    }
+                case .closeBoth:
+                    browser.closeSplit()
                 }
             },
             hover: { hovered = $0 },
@@ -72,19 +80,26 @@ struct SplitStage: View {
             ZStack(alignment: .topLeading) {
                 ForEach(shown) { tab in
                     if let frame = SplitStage.frame(for: tab.id, in: frames, shown: shown.count) {
-                        PaneLayers(browser: browser, tab: tab, paired: shown.count > 1, width: frame.width,
-                                   hovered: hovered == tab.id, corner: corner, squareTop: squareTop)
-                            .frame(width: frame.width, height: frame.height)
-                            .offset(x: frame.minX, y: frame.minY)
-                            // At the pages' own frames, never on a spring:
-                            // sprung down to nothing as a tab closed or the
-                            // field came up, they overshot below zero, and
-                            // AppKit got views of negative size on every
-                            // frame before the loop that quit Search (#2139).
-                            .transaction { $0.animation = nil }
-                            // Only opacity moves. Keep the frame and the
-                            // AppKit views inside the animation-free subtree.
-                            .transition(tab.isBlank ? .opacity : .identity)
+                        PaneLayers(
+                            browser: browser,
+                            tab: tab,
+                            paired: shown.count > 1,
+                            width: frame.width,
+                            hovered: hovered == tab.id,
+                            corner: corner,
+                            squareTop: squareTop
+                        )
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.minX, y: frame.minY)
+                        // At the pages' own frames, never on a spring:
+                        // sprung down to nothing as a tab closed or the
+                        // field came up, they overshot below zero, and
+                        // AppKit got views of negative size on every
+                        // frame before the loop that quit Search (#2139).
+                        .transaction { $0.animation = nil }
+                        // Only opacity moves. Keep the frame and the
+                        // AppKit views inside the animation-free subtree.
+                        .transition(tab.isBlank ? .opacity : .identity)
                     }
                 }
                 // Each page's own toolbar, in the room the stage left above it.
@@ -107,7 +122,9 @@ struct SplitStage: View {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, tab in
                             if let frame = frames[tab.id], hovered == tab.id || onControls == tab.id {
                                 SplitPaneControls(browser: browser, tab: tab, index: index, count: shown.count)
-                                    .onHover { on in onControls = on ? tab.id : (onControls == tab.id ? nil : onControls) }
+                                    .onHover { on in
+                                        onControls = on ? tab.id : (onControls == tab.id ? nil : onControls)
+                                    }
                                     .frame(width: frame.width)
                                     .padding(.top, 8)
                                     .offset(x: frame.minX, y: frame.minY)
@@ -120,9 +137,11 @@ struct SplitStage: View {
                 // Over a page it could split, before the hand is at an edge
                 // or has stopped: where letting go would split it. Gone once
                 // the split itself is shown.
-                if drag.preview == nil, let over = drag.over, over.browserID == ObjectIdentifier(browser),
+                if drag.preview == nil,
+                   let over = drag.over,
+                   over.browserID == ObjectIdentifier(browser),
                    let frame = over.whole == nil ? frames[over.targetID]
-                    : shown.compactMap({ frames[$0.id] }).reduce(nil, { ($0 ?? $1).union($1) }) {
+                   : shown.compactMap({ frames[$0.id] }).reduce(nil, { ($0 ?? $1).union($1) }) {
                     SplitDropHint(width: frame.width, height: frame.height, sides: over.whole)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
@@ -131,12 +150,17 @@ struct SplitStage: View {
                         .accessibilityHidden(true)
                 }
                 if let preview = drag.preview, preview.browserID == ObjectIdentifier(browser) {
-                    SplitDropPreview(preview: preview, tabs: browser.tabs,
-                                     split: browser.tabs.first { $0.id == preview.targetID }.flatMap(browser.split(for:)),
-                                     carried: browser.tabs.first { $0.id == preview.sourceID }.flatMap(browser.split(for:)))
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    SplitDropPreview(
+                        preview: preview,
+                        tabs: browser.tabs,
+                        split: browser.tabs.first { $0.id == preview.targetID }
+                            .flatMap(browser.split(for:)),
+                        carried: browser.tabs.first { $0.id == preview.sourceID }
+                            .flatMap(browser.split(for:))
+                    )
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
         }
@@ -167,22 +191,36 @@ struct SplitDropHint: View {
     /// The sides marked: every one, or those a whole split takes.
     var sides: Set<TabDrag.Side>? = nil
 
-    private func has(_ side: TabDrag.Side) -> Bool { sides?.contains(side) ?? true }
+    private func has(_ side: TabDrag.Side) -> Bool {
+        sides?.contains(side) ?? true
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            if has(.left) { edge } else { Color.clear.frame(width: TabDrag.band(for: width)) }
+            if has(.left) {
+                edge
+            } else {
+                Color.clear.frame(width: TabDrag.band(for: width))
+            }
             if TabDrag.stacks(height: height), has(.top) || has(.bottom) {
                 VStack(spacing: 0) {
-                    if has(.top) { stack }
+                    if has(.top) {
+                        stack
+                    }
                     Spacer(minLength: 0)
-                    if has(.bottom) { stack }
+                    if has(.bottom) {
+                        stack
+                    }
                 }
                 .frame(maxWidth: .infinity)
             } else {
                 Spacer(minLength: 0)
             }
-            if has(.right) { edge } else { Color.clear.frame(width: TabDrag.band(for: width)) }
+            if has(.right) {
+                edge
+            } else {
+                Color.clear.frame(width: TabDrag.band(for: width))
+            }
         }
     }
 
@@ -262,7 +300,9 @@ private struct PaneLayers: View {
     var corner: CGFloat = 0
     var squareTop = false
 
-    private var focused: Bool { browser.activeID == tab.id }
+    private var focused: Bool {
+        browser.activeID == tab.id
+    }
 
     /// Whose page the other one is, said on the page itself: under the
     /// pointer, or all the time while the tabs are folded away and nothing
@@ -299,8 +339,14 @@ private struct PaneLayers: View {
             if tab.isBlank, focused || !paired, browser.windowBlankID == nil, !browser.fieldOverPeek {
                 BlankField(browser: browser, tab: tab.id)
             } else if focused, !tab.isBlank, !browser.fieldOnWindow, !browser.fieldOverPeek {
-                Omnibox(browser: browser, over: true, fitted: true, tab: tab.id,
-                        corner: corner, squareTop: squareTop)
+                Omnibox(
+                    browser: browser,
+                    over: true,
+                    fitted: true,
+                    tab: tab.id,
+                    corner: corner,
+                    squareTop: squareTop
+                )
             }
 
             // An empty page of a pair: the field, and the tabs already open,
@@ -328,8 +374,12 @@ private struct PaneLayers: View {
                 // it (DownloadFlight.swift).
                 let room = browser.downloadsEdge ? DownloadFlight.edgeRoom : 0
                 let right = browser.prefs.sidebar && browser.prefs.sidePosition == .right
-                LinkBubble(status: browser.linkStatus, page: paired ? tab.built : nil,
-                           leadingRoom: right ? 0 : room, trailingRoom: right ? room : 0)
+                LinkBubble(
+                    status: browser.linkStatus,
+                    page: paired ? tab.built : nil,
+                    leadingRoom: right ? 0 : room,
+                    trailingRoom: right ? room : 0
+                )
             }
         }
         // The accounts under a sign-in box are the stage's (PaneStage.showAccounts):
@@ -347,7 +397,9 @@ private struct PaneLayers: View {
         .accessibilityLabel(tab.label.isEmpty ? "New Tab" : tab.label)
         .accessibilityHint(paired && !focused ? "Click to focus this page" : "")
         .accessibilityAction(named: "Focus page") {
-            if paired { browser.focusPane(tab) }
+            if paired {
+                browser.focusPane(tab)
+            }
         }
         .clipped()
     }
@@ -376,7 +428,8 @@ struct SplitDropPreview: View {
     /// other.
     private var made: TabSplit {
         let target = preview.targetID
-        if let carried, !carried.contains(target),
+        if let carried,
+           !carried.contains(target),
            let both = TabSplit.combine(split ?? TabSplit(tabs: [target]), carried, on: preview.side) {
             return both
         }
@@ -408,7 +461,8 @@ struct SplitDropPreview: View {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(made.tabs.enumerated()), id: \.element) { index, id in
                     let frame = index < laid.pages.count ? laid.pages[index] : .zero
-                    let proposed = id == Self.carriedID || (carried.map { $0.contains(id) && !$0.contains(preview.targetID) } ?? false)
+                    let proposed = id == Self
+                        .carriedID || (carried.map { $0.contains(id) && !$0.contains(preview.targetID) } ?? false)
                     half(title: id == Self.carriedID ? carriedTitle : label(id), proposed: proposed)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
@@ -479,7 +533,9 @@ private struct OpenTabs: View {
     /// The Home grid's height and a gap, when this side shows it (HomeGrid,
     /// drawn only on the side you're on).
     private var below: CGFloat {
-        guard browser.activeID == blank.id else { return 0 }
+        guard browser.activeID == blank.id else {
+            return 0
+        }
         let grid = HomeGrid.height(browser)
         return grid > 0 ? grid + 20 : 0
     }
@@ -555,7 +611,13 @@ private struct PaneQuestionCard: View {
     @State private var text = ""
     @State private var ready = false
 
-    private var prompting: Bool { if case .prompt = question.kind { return true } else { return false } }
+    private var prompting: Bool {
+        if case .prompt = question.kind {
+            return true
+        } else {
+            return false
+        }
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -583,7 +645,11 @@ private struct PaneQuestionCard: View {
                     TextField("", text: $text)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 13))
-                        .onSubmit { if ready { answer(true) } }
+                        .onSubmit {
+                            if ready {
+                                answer(true)
+                            }
+                        }
                 }
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
@@ -597,13 +663,18 @@ private struct PaneQuestionCard: View {
             .padding(18)
             .frame(width: min(380, max(0, width - 32)))
             .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(
+                Palette.hairline,
+                lineWidth: 1
+            ))
             .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
             .simultaneousGesture(TapGesture().onEnded { browser.focusPane(tab) })
             .padding(.top, 56)
         }
         .onAppear {
-            if case .prompt(let given) = question.kind { text = given }
+            if case .prompt(let given) = question.kind {
+                text = given
+            }
             let wait = max(0, 0.5 - Date().timeIntervalSince(question.asked))
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { ready = true }
         }

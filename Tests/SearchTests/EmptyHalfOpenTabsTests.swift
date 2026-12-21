@@ -25,7 +25,11 @@ final class EmptyHalfOpenTabsTests: XCTestCase {
             browser.typed = "notes"
             let first = try XCTUnwrap(browser.offers.first)
             XCTAssertEqual(first.tab, tabs[8].id, "the open tab first")
-            XCTAssertEqual(browser.offers.filter { $0.url == first.url }.count, 1, "not offered again as a place to load")
+            XCTAssertEqual(
+                browser.offers.filter { $0.url == first.url }.count,
+                1,
+                "not offered again as a place to load"
+            )
             browser.take(first)
             let pair = try XCTUnwrap(browser.activeSplit, "still a pair")
             XCTAssertEqual(pair.tabs, [tabs[0].id, tabs[8].id], "brought in beside the page")
@@ -77,11 +81,15 @@ final class EmptyHalfOpenTabsTests: XCTestCase {
         prefs.splitView = true
         let titles = (1...8).map { "Page \($0)" } + ["Notes"]
         for (number, title) in titles.enumerated() {
-            if number > 0 { browser.newTab() }
+            if number > 0 {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "https://example.invalid/\(number + 1)")!, title: title)
         }
         // Looked at from the last to the first: "Notes" longest ago.
-        for tab in browser.tabs.reversed() { browser.select(tab) }
+        for tab in browser.tabs.reversed() {
+            browser.select(tab)
+        }
         try body(browser, browser.tabs)
     }
 }

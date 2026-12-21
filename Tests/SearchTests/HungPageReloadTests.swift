@@ -30,7 +30,10 @@ final class HungPageReloadTests: XCTestCase {
             tab.web.evaluateJavaScript("setTimeout(function () { for (;;) {} }, 0); true;", completionHandler: nil)
             try await Task.sleep(nanoseconds: 300_000_000)
             var asked = 0
-            Web.responsiveInTest = { _ in asked += 1; return false }
+            Web.responsiveInTest = { _ in
+                asked += 1
+                return false
+            }
             tab.reload()
             XCTAssertEqual(asked, 1, "the reload asked whether the page answers")
             Web.responsiveInTest = nil
@@ -40,7 +43,9 @@ final class HungPageReloadTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
             XCTAssertNotEqual(self.process(tab), first, "the stuck process was ended")
-            guard self.process(tab) != first else { return }
+            guard self.process(tab) != first else {
+                return
+            }
             try await self.waitFor { try await self.inPage(tab, "document.title") as? String == "loaded" }
             let now = self.process(tab)
             XCTAssertNotNil(now)
@@ -68,8 +73,12 @@ final class HungPageReloadTests: XCTestCase {
 
     private func withPage(_ body: (Tab) async throws -> Void) async throws {
         let browser = Browser(record: WindowRecord())
-        let owner = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: 400, height: 300),
-                             styleMask: [.borderless], backing: .buffered, defer: false)
+        let owner = NSWindow(
+            contentRect: NSRect(x: -30000, y: -30000, width: 400, height: 300),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
         owner.isReleasedWhenClosed = false
         browser.window = owner
         defer { owner.close() }
@@ -80,7 +89,10 @@ final class HungPageReloadTests: XCTestCase {
         await withCheckedContinuation { (ready: CheckedContinuation<Void, Never>) in
             Shield.shared.whenReady { ready.resume() }
         }
-        let server = try LocalPageServer(["/": .init(type: "text/html; charset=utf-8", body: "<title>loaded</title><p>hi</p>")])
+        let server = try LocalPageServer(["/": .init(
+            type: "text/html; charset=utf-8",
+            body: "<title>loaded</title><p>hi</p>"
+        )])
         defer { server.stop() }
         tab.go(to: server.url("/"))
         try await waitFor { try await self.inPage(tab, "document.title") as? String == "loaded" }
@@ -95,14 +107,20 @@ final class HungPageReloadTests: XCTestCase {
     private func inPage(_ tab: Tab, _ script: String) async throws -> Any? {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Any?, Error>) in
             tab.web.evaluateJavaScript(script) { result, error in
-                if let error { done.resume(throwing: error) } else { done.resume(returning: result) }
+                if let error {
+                    done.resume(throwing: error)
+                } else {
+                    done.resume(returning: result)
+                }
             }
         }
     }
 
     private func waitFor(_ condition: () async throws -> Bool) async throws {
         for _ in 0..<150 {
-            if (try? await condition()) == true { return }
+            if (try? await condition()) == true {
+                return
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
     }

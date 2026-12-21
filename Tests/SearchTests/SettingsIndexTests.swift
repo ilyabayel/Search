@@ -11,19 +11,61 @@ final class SettingsIndexTests: XCTestCase {
         super.setUp()
     }
 
-    private let touched = ["sidebar", "sidebar.position", "tabs.sleep", SleepPace.key, "float.leave", "float.away",
-                           "pins.home", "pins.peek", "links.peek", "links.peekClick", "pages.120", "pages.120.mode",
-                           "swipe.history", "tabs.address", "links.show", "float.flicks", "spaces", "pins.list",
-                           "newtab.floating", "search.shift", "search.shiftCustom", "tabs.swipeBackCloses",
-                           "tabs.memory", "tabs.pullRequestStatus", "fold.loadingLine", "pins.colours", "pins.sameTab",
-                           "passwords.save", "passwords.fill", "passwords.generate",
-                           "passwords.apple", "passwords.apple.keep", "passwords.messages", "passwords.apple.save", "window.glass", "layout.cards", "markdown.local",
-                           "tabs.closeGroupedTabs", "tabs.copySelectedAddresses", "tabs.groupColourBelow", "find.center",
-                           "float.style", YouTubePiPSkip.key, "tabs.keepAwakeRing", "links.peek.mission"]
+    private let touched = [
+        "sidebar",
+        "sidebar.position",
+        "tabs.sleep",
+        SleepPace.key,
+        "float.leave",
+        "float.away",
+        "pins.home",
+        "pins.peek",
+        "links.peek",
+        "links.peekClick",
+        "pages.120",
+        "pages.120.mode",
+        "swipe.history",
+        "tabs.address",
+        "links.show",
+        "float.flicks",
+        "spaces",
+        "pins.list",
+        "newtab.floating",
+        "search.shift",
+        "search.shiftCustom",
+        "tabs.swipeBackCloses",
+        "tabs.memory",
+        "tabs.pullRequestStatus",
+        "fold.loadingLine",
+        "pins.colours",
+        "pins.sameTab",
+        "passwords.save",
+        "passwords.fill",
+        "passwords.generate",
+        "passwords.apple",
+        "passwords.apple.keep",
+        "passwords.messages",
+        "passwords.apple.save",
+        "window.glass",
+        "layout.cards",
+        "markdown.local",
+        "tabs.closeGroupedTabs",
+        "tabs.copySelectedAddresses",
+        "tabs.groupColourBelow",
+        "find.center",
+        "float.style",
+        YouTubePiPSkip.key,
+        "tabs.keepAwakeRing",
+        "links.peek.mission",
+    ]
 
     private func fresh(_ body: () -> Void) {
         let saved = touched.map { ($0, Store.settings.object(forKey: $0)) }
-        defer { for (key, value) in saved { Store.settings.set(value, forKey: key) } }
+        defer {
+            for (key, value) in saved {
+                Store.settings.set(value, forKey: key)
+            }
+        }
         touched.forEach(Store.settings.removeObject(forKey:))
         body()
     }
@@ -33,7 +75,9 @@ final class SettingsIndexTests: XCTestCase {
         for item in SettingsIndex.items {
             XCTAssertNotNil(SettingsIndex.group(item.group), item.id)
             XCTAssertLessThanOrEqual(item.detail.count, 90, item.id)
-            if let parent = item.parent { XCTAssertNotNil(SettingsIndex.item(parent), item.id) }
+            if let parent = item.parent {
+                XCTAssertNotNil(SettingsIndex.item(parent), item.id)
+            }
         }
     }
 
@@ -141,17 +185,37 @@ final class SettingsIndexTests: XCTestCase {
     /// Plain words on the rows (idea 1411): the jargon is out of the titles and
     /// details, and the old words still find the rows.
     func testPlainWordsAndTheOldOnesStillFind() {
-        let jargon = ["socket", "CSS", "keychain", "cross-site", "Global Privacy Control", "http://", "Liquid Glass that"]
+        let jargon = [
+            "socket",
+            "CSS",
+            "keychain",
+            "cross-site",
+            "Global Privacy Control",
+            "http://",
+            "Liquid Glass that",
+        ]
         for item in SettingsIndex.items {
             for word in jargon {
-                XCTAssertFalse((item.title + " " + item.detail).localizedCaseInsensitiveContains(word), "\(item.id): \(word)")
+                XCTAssertFalse(
+                    (item.title + " " + item.detail).localizedCaseInsensitiveContains(word),
+                    "\(item.id): \(word)"
+                )
             }
         }
-        for (words, id) in [("cross-site", "sites.keep"), ("itp", "sites.keep"), ("gclid", "privacy.clickIDs"),
-                            ("global privacy control", "privacy.gpc"), ("socket", "bench"), ("css", "sites.styles"),
-                            ("keychain", "passwords.open"), ("https", "privacy.httpsFirst")] {
+        for (words, id) in [
+            ("cross-site", "sites.keep"),
+            ("itp", "sites.keep"),
+            ("gclid", "privacy.clickIDs"),
+            ("global privacy control", "privacy.gpc"),
+            ("socket", "bench"),
+            ("css", "sites.styles"),
+            ("keychain", "passwords.open"),
+            ("https", "privacy.httpsFirst"),
+        ] {
             // A row for a feature this Mac's WebKit lacks isn't listed at all.
-            guard SettingsIndex.item(id) != nil else { continue }
+            guard SettingsIndex.item(id) != nil else {
+                continue
+            }
             XCTAssertTrue(SettingsIndex.find(words).contains { $0.id == id }, words)
         }
     }
@@ -297,7 +361,9 @@ final class SettingsIndexTests: XCTestCase {
         fresh {
             let prefs = Preferences()
             for key in ["window.glass.grain", "window.glass.clear"] {
-                guard let row = SettingsIndex.item(key) else { return XCTFail(key) }
+                guard let row = SettingsIndex.item(key) else {
+                    return XCTFail(key)
+                }
                 XCTAssertTrue(SettingsIndex.find("grain").contains { $0.id == "window.glass.grain" })
                 prefs.glass = false
                 prefs.usesSpaces = true
@@ -372,7 +438,9 @@ final class SettingsIndexTests: XCTestCase {
             prefs.savesPasswords = true
             XCTAssertFalse(SettingsIndex.applies(item, prefs))
             prefs.savesToApplePasswords = true
-            if #available(macOS 15.4, *) { XCTAssertTrue(SettingsIndex.applies(item, prefs)) }
+            if #available(macOS 15.4, *) {
+                XCTAssertTrue(SettingsIndex.applies(item, prefs))
+            }
             prefs.generatesPasswords = true
             XCTAssertTrue(Preferences().generatesPasswords)
             prefs.fillsPasswords = false
@@ -394,7 +462,9 @@ final class SettingsIndexTests: XCTestCase {
             XCTAssertFalse(prefs.savesToApplePasswords)
             XCTAssertFalse(SettingsIndex.applies(row, prefs))
             prefs.applePasswords = true
-            if #available(macOS 15.4, *) { XCTAssertTrue(SettingsIndex.applies(row, prefs)) }
+            if #available(macOS 15.4, *) {
+                XCTAssertTrue(SettingsIndex.applies(row, prefs))
+            }
             prefs.savesToApplePasswords = true
             XCTAssertTrue(Preferences().savesToApplePasswords)
             XCTAssertEqual(row.page, .passwords)
@@ -605,7 +675,9 @@ final class SettingsIndexTests: XCTestCase {
     }
 
     func testProfileExtensionsFollowTheProfileCountAndKeepTheChoice() throws {
-        guard #available(macOS 15.4, *) else { return }
+        guard #available(macOS 15.4, *) else {
+            return
+        }
         let profiles = Profiles.shared
         let prefs = Shared.prefs
         let before = prefs.profileExtensions
@@ -640,7 +712,10 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertLessThanOrEqual(drawn.count, 112, "rows with Advanced open")
         // Each page's Advanced holds what it says.
         for page in SettingsPanel.Page.allCases {
-            XCTAssertTrue(SettingsIndex.advanced(of: page).allSatisfy { $0.advanced && $0.page == page && $0.within == nil })
+            XCTAssertTrue(
+                SettingsIndex.advanced(of: page)
+                    .allSatisfy { $0.advanced && $0.page == page && $0.within == nil }
+            )
             for group in SettingsIndex.groups(of: page) {
                 XCTAssertTrue(SettingsIndex.items(in: group.id).allSatisfy { !$0.advanced && $0.within == nil })
             }
@@ -678,13 +753,16 @@ final class SettingsIndexTests: XCTestCase {
             XCTAssertNotNil(row, line.id)
             // A row of lines alone is wide; one with a switch of its own
             // keeps it on the right, its lines under it (idea 1484).
-            if row?.hasOwnControl == false { XCTAssertEqual(row?.kind, .wide, line.id) }
+            if row?.hasOwnControl == false {
+                XCTAssertEqual(row?.kind, .wide, line.id)
+            }
             XCTAssertEqual(row?.page, line.page, line.id)
             XCTAssertEqual(row?.advanced, line.advanced, line.id)
             XCTAssertNil(row?.within, line.id)
             XCTAssertFalse(line.findOnly, line.id)
             // By the words of its title (a key's symbol alone isn't a word).
-            let words = line.title.split(separator: " ").filter { $0.allSatisfy { $0.isLetter || $0 == "'" } }.joined(separator: " ")
+            let words = line.title.split(separator: " ").filter { $0.allSatisfy { $0.isLetter || $0 == "'" } }
+                .joined(separator: " ")
             XCTAssertTrue(SettingsIndex.find(words).contains { $0.id == line.id }, line.id)
         }
         // Every row of lines has some.
@@ -696,14 +774,29 @@ final class SettingsIndexTests: XCTestCase {
     /// The switches taken out are gone from the pages but the find field
     /// still says they are always there, or finds them in their menu.
     func testRetiredSwitchesAreFoundAsAlwaysOn() {
-        for id in ["sidebar.player", "tabs.undoReopens", "meet.pip", "video.keys", "pins.keep", "commandbar",
-                   "updates.notice", "newtab.recent"] {
+        for id in [
+            "sidebar.player",
+            "tabs.undoReopens",
+            "meet.pip",
+            "video.keys",
+            "pins.keep",
+            "commandbar",
+            "updates.notice",
+            "newtab.recent",
+        ] {
             let item = SettingsIndex.item(id)
             XCTAssertEqual(item?.kind, .note, id)
             XCTAssertEqual(item?.findOnly, true, id)
             XCTAssertTrue(SettingsIndex.find(item?.title ?? "").contains { $0.id == id }, id)
         }
-        for id in ["tabs.reading", "tabs.give", "reader.twins", "field.hidesPage", "tabs.clickAddressOnly", "pages.bounce"] {
+        for id in [
+            "tabs.reading",
+            "tabs.give",
+            "reader.twins",
+            "field.hidesPage",
+            "tabs.clickAddressOnly",
+            "pages.bounce",
+        ] {
             XCTAssertNil(SettingsIndex.item(id), id)
         }
         XCTAssertTrue(SettingsIndex.find("export spaces").contains { $0.id == "general.exportSpaces" })
@@ -720,7 +813,11 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertNil(HomeTheme.stored("not-a-theme"))
         let keys = ["home.theme", "home.shuffle", "home.tuning"]
         let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
-        defer { for (key, value) in saved { Store.settings.set(value, forKey: key) } }
+        defer {
+            for (key, value) in saved {
+                Store.settings.set(value, forKey: key)
+            }
+        }
         Store.settings.set("stickers", forKey: "home.theme")
         Store.settings.set(true, forKey: "home.shuffle")
         Store.settings.set(#"{"pack":"ocean","intensity":0.5}"#, forKey: "home.tuning")
@@ -748,7 +845,10 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.lines(of: "tabs.liquid").contains { $0.id == "tabs.liquid.pins" })
         XCTAssertTrue(SettingsIndex.find("double click rename").contains { $0.id == "tabs.clickRenames" })
         XCTAssertTrue(SettingsIndex.find("backspace").contains { $0.id == "keys.backspaceBack" })
-        XCTAssertTrue(SettingsIndex.find("smooth scrolling").contains { $0.id == "wheel.smooth" && $0.advanced && $0.within == "mouse.habits" })
+        XCTAssertTrue(
+            SettingsIndex.find("smooth scrolling")
+                .contains { $0.id == "wheel.smooth" && $0.advanced && $0.within == "mouse.habits" }
+        )
         XCTAssertTrue(SettingsIndex.find("site tiles").contains { $0.id == "home.tiles" })
         // The loading line: a visible switch on Appearance, found by its words.
         for word in ["loading", "progress", "line", "loading line"] {
@@ -766,7 +866,9 @@ final class SettingsIndexTests: XCTestCase {
         let keys = ["sidebar", "layout.cards", "sidebar.floating"]
         let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
         defer {
-            for (key, value) in saved { Store.settings.set(value, forKey: key) }
+            for (key, value) in saved {
+                Store.settings.set(value, forKey: key)
+            }
         }
         keys.forEach(Store.settings.removeObject(forKey:))
 
@@ -807,7 +909,11 @@ final class SettingsIndexTests: XCTestCase {
     func testRememberedDownloadFolderIsScopedAndTemporary() throws {
         let keys = ["downloads.ask", "downloads.rememberFolder"]
         let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
-        defer { for (key, value) in saved { Store.settings.set(value, forKey: key) } }
+        defer {
+            for (key, value) in saved {
+                Store.settings.set(value, forKey: key)
+            }
+        }
         keys.forEach(Store.settings.removeObject(forKey:))
         let prefs = Preferences()
         let row = try XCTUnwrap(SettingsIndex.item("downloads.rememberFolder"))

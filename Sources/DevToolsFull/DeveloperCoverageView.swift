@@ -96,7 +96,9 @@ struct DeveloperCoverageView: View {
                 .developerToolsField()
                 .frame(maxWidth: 260)
             Spacer(minLength: 0)
-            if coverage.starting { ProgressView().controlSize(.mini) }
+            if coverage.starting {
+                ProgressView().controlSize(.mini)
+            }
         }
         .padding(.horizontal, DeveloperToolsStyle.gutter)
         .frame(height: DeveloperToolsStyle.toolbarHeight)
@@ -241,8 +243,10 @@ struct DeveloperCoverageView: View {
             }
             Spacer(minLength: 0)
             if coverage.skippedSheets > 0 {
-                Text("\(coverage.skippedSheets) cross-origin stylesheet\(coverage.skippedSheets == 1 ? "" : "s") not read")
-                    .foregroundStyle(.tertiary)
+                Text(
+                    "\(coverage.skippedSheets) cross-origin stylesheet\(coverage.skippedSheets == 1 ? "" : "s") not read"
+                )
+                .foregroundStyle(.tertiary)
             }
         }
         .foregroundStyle(.secondary)

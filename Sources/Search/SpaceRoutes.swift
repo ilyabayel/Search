@@ -29,11 +29,15 @@ struct SpaceRoute: Equatable, Identifiable {
     /// A host, lowercased, without www.: "notion.so".
     var site: String
     var space: UUID
-    var id: String { site }
+    var id: String {
+        site
+    }
 
     /// As it is kept in the settings: a plain dictionary, readable with
     /// `defaults read`.
-    var plist: [String: String] { ["site": site, "space": space.uuidString] }
+    var plist: [String: String] {
+        ["site": site, "space": space.uuidString]
+    }
 
     init(site: String, space: UUID) {
         self.site = site
@@ -42,8 +46,11 @@ struct SpaceRoute: Equatable, Identifiable {
 
     init?(plist: Any) {
         guard let entry = plist as? [String: String],
-              let site = entry["site"].flatMap(SpaceRoutes.site), let space = entry["space"].flatMap(UUID.init)
-        else { return nil }
+              let site = entry["site"].flatMap(SpaceRoutes.site),
+              let space = entry["space"].flatMap(UUID.init)
+        else {
+            return nil
+        }
         self.init(site: site, space: space)
     }
 }
@@ -60,32 +67,53 @@ enum SpaceRoutes {
     /// that isn't a host.
     static func site(_ typed: String) -> String? {
         var text = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if text.hasPrefix("*.") { text.removeFirst(2) }
-        guard !text.isEmpty else { return nil }
-        if !text.contains("://") { text = "https://" + text }
-        guard let host = URLComponents(string: text)?.host else { return nil }
+        if text.hasPrefix("*.") {
+            text.removeFirst(2)
+        }
+        guard !text.isEmpty else {
+            return nil
+        }
+        if !text.contains("://") {
+            text = "https://" + text
+        }
+        guard let host = URLComponents(string: text)?.host else {
+            return nil
+        }
         return clean(host)
     }
 
     /// The site of a web address; nil for anything but http and https.
     static func site(of url: URL) -> String? {
-        guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host else { return nil }
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host else {
+            return nil
+        }
         return clean(host.lowercased())
     }
 
     private static func clean(_ host: String) -> String? {
         var host = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        if host.hasSuffix(".") { host.removeLast() }
-        if host.hasPrefix("www."), host.dropFirst(4).contains(".") { host.removeFirst(4) }
-        guard !host.isEmpty, host.count <= 253,
+        if host.hasSuffix(".") {
+            host.removeLast()
+        }
+        if host.hasPrefix("www."), host.dropFirst(4).contains(".") {
+            host.removeFirst(4)
+        }
+        guard !host.isEmpty,
+              host.count <= 253,
               host.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." || $0 == ":" })
-        else { return nil }
+        else {
+            return nil
+        }
         // An IPv6 address as it is; a name has no empty label, and one with
         // no dot is only ever localhost.
-        if host.contains(":") { return host }
+        if host.contains(":") {
+            return host
+        }
         guard host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({ !$0.isEmpty }),
               host.contains(".") || host == "localhost"
-        else { return nil }
+        else {
+            return nil
+        }
         return host
     }
 
@@ -94,7 +122,9 @@ enum SpaceRoutes {
     /// The rule for an address: the one whose site is its host or a domain
     /// of it, the longest such site when more than one is.
     static func match(_ url: URL, in routes: [SpaceRoute]) -> SpaceRoute? {
-        guard let host = site(of: url) else { return nil }
+        guard let host = site(of: url) else {
+            return nil
+        }
         return routes
             .filter { host == $0.site || (!host.contains(":") && host.hasSuffix("." + $0.site)) }
             .max { $0.site.count < $1.site.count }
@@ -103,29 +133,47 @@ enum SpaceRoutes {
     /// The space a rule sends an address to: only while the setting and
     /// spaces are both on, and only a space that is still there.
     static func space(for url: URL, routes: [SpaceRoute], on: Bool, spaces: [UUID: Space]) -> Space? {
-        guard on, let route = match(url, in: routes) else { return nil }
+        guard on, let route = match(url, in: routes) else {
+            return nil
+        }
         return spaces[route.space]
     }
 
     @MainActor static func space(for url: URL) -> Space? {
         let prefs = Shared.prefs
-        return space(for: url, routes: prefs.spaceRoutes, on: prefs.usesSpaces && prefs.sendsLinksToSpaces,
-                     spaces: Spaces.known)
+        return space(
+            for: url,
+            routes: prefs.spaceRoutes,
+            on: prefs.usesSpaces && prefs.sendsLinksToSpaces,
+            spaces: Spaces.known
+        )
     }
 
     /// The space a link from another app is sent to: its rule's, else the
     /// one chosen for everything else, if it is a web link and that space
     /// is still there.
-    static func space(forOutside url: URL, routes: [SpaceRoute], other: UUID?, on: Bool,
-                      spaces: [UUID: Space]) -> Space? {
-        guard on, site(of: url) != nil else { return nil }
+    static func space(
+        forOutside url: URL,
+        routes: [SpaceRoute],
+        other: UUID?,
+        on: Bool,
+        spaces: [UUID: Space]
+    ) -> Space? {
+        guard on, site(of: url) != nil else {
+            return nil
+        }
         return space(for: url, routes: routes, on: on, spaces: spaces) ?? other.flatMap { spaces[$0] }
     }
 
     @MainActor static func space(forOutside url: URL) -> Space? {
         let prefs = Shared.prefs
-        return space(forOutside: url, routes: prefs.spaceRoutes, other: prefs.spaceForOtherLinks,
-                     on: prefs.usesSpaces && prefs.sendsLinksToSpaces, spaces: Spaces.known)
+        return space(
+            forOutside: url,
+            routes: prefs.spaceRoutes,
+            other: prefs.spaceForOtherLinks,
+            on: prefs.usesSpaces && prefs.sendsLinksToSpaces,
+            spaces: Spaces.known
+        )
     }
 
     /// One site to one space, in place of any rule the site had.
@@ -149,10 +197,15 @@ enum SpaceRoutes {
     /// one in front first; otherwise `source`, or a window of the space's
     /// profile, switched to it. Nil if it couldn't be.
     @MainActor static func window(for space: Space, from source: Browser) -> Browser? {
-        let windows = ([Browsers.front].compactMap { $0 } + Browsers.all.reversed()).filter { $0.isOpen && $0.regularWindow }
-        if let shown = windows.first(where: { $0.spaceID == space.id }) { return shown }
+        let windows = ([Browsers.front].compactMap { $0 } + Browsers.all.reversed())
+            .filter { $0.isOpen && $0.regularWindow }
+        if let shown = windows.first(where: { $0.spaceID == space.id }) {
+            return shown
+        }
         let window = space.profileID == source.profileID ? source : Browsers.open(profile: space.profileID)
-        guard window.prefs.usesSpaces else { return nil }
+        guard window.prefs.usesSpaces else {
+            return nil
+        }
         window.switchSpace(to: space.id)
         // With profiles in one window, the switch can bring that profile's
         // window into this one's place (see OneWindow.swift).
@@ -174,20 +227,28 @@ extension Browser {
     /// everything else, sends it to, already in its space. Nil to open it as
     /// always.
     func routed(_ url: URL) -> Browser? {
-        guard !isPopup, let space = SpaceRoutes.space(forOutside: url), space.id != spaceID else { return nil }
+        guard !isPopup, let space = SpaceRoutes.space(forOutside: url), space.id != spaceID else {
+            return nil
+        }
         return SpaceRoutes.window(for: space, from: self)
     }
 
     /// A link a page opens in a new tab, opened in front in the space a rule
     /// sends it to. False when no rule sends it out of the page's space.
     func sendToSpace(_ url: URL, from source: Tab?) -> Bool {
-        guard !isPopup, let source, !source.shy, let space = SpaceRoutes.space(for: url) else { return false }
+        guard !isPopup, let source, !source.shy, let space = SpaceRoutes.space(for: url) else {
+            return false
+        }
         // A small window's page is in the space chosen for it, if one was.
         let here = parked.first { $0.value.tabs.contains { $0 === source } }?.key
             ?? LittleWindow.holding(source.id)?.chosenSpace ?? spaceID
-        guard space.id != here, let target = SpaceRoutes.window(for: space, from: self) else { return false }
+        guard space.id != here, let target = SpaceRoutes.window(for: space, from: self) else {
+            return false
+        }
         target.open(url, foreground: true)
-        if target !== self { Browsers.show(target) }
+        if target !== self {
+            Browsers.show(target)
+        }
         return true
     }
 
@@ -199,17 +260,25 @@ extension Browser {
     /// instead: a space gone is asked about again, as Open in Search asks
     /// (LittleWindow.keep); with spaces off, nothing opens.
     func sendToChosenSpace(_ url: URL, from source: Tab?) -> Bool {
-        guard let source, let chosen = LittleWindow.holding(source.id)?.chosenSpace else { return false }
+        guard let source, let chosen = LittleWindow.holding(source.id)?.chosenSpace else {
+            return false
+        }
         // Tucked: the browser kept out of sight for another profile's small
         // window, maybe at the chosen space itself (see Browsers.outOfSight).
-        guard chosen != spaceID || tucked else { return false }
+        guard chosen != spaceID || tucked else {
+            return false
+        }
         let space = SpaceRoutes.space(for: url)?.id ?? chosen
         guard let target = Browsers.window(showing: space) else {
-            if Spaces.known[space] == nil { LinkChooserPanel.shared.ask(url, sender: nil) }
+            if Spaces.known[space] == nil {
+                LinkChooserPanel.shared.ask(url, sender: nil)
+            }
             return true
         }
         target.open(url, foreground: true)
-        if target !== self { Browsers.show(target) }
+        if target !== self {
+            Browsers.show(target)
+        }
         return true
     }
 }
@@ -226,8 +295,11 @@ struct SpaceRouteList: View {
         let choices = SpaceRoutes.choices
         ForEach(prefs.spaceRoutes) { route in
             Rule()
-            Line(route.site, choices.first { $0.id == route.space }.map { "Opens in \($0.name)" }
-                 ?? "Its space is gone, so links open as usual") {
+            Line(
+                route.site,
+                choices.first { $0.id == route.space }.map { "Opens in \($0.name)" }
+                    ?? "Its space is gone, so links open as usual"
+            ) {
                 Pill("Remove") { SpaceRoutes.remove(route.site) }
             }
         }
@@ -258,7 +330,8 @@ struct SpaceRouteList: View {
             // A deleted space shows as Current space, which is where links go then.
             Picker("Everything else", selection: Binding(
                 get: { prefs.spaceForOtherLinks.flatMap { id in choices.contains { $0.id == id } ? id : nil } },
-                set: { prefs.spaceForOtherLinks = $0 })) {
+                set: { prefs.spaceForOtherLinks = $0 }
+            )) {
                 Text("Current space").tag(UUID?.none)
                 Divider()
                 ForEach(choices, id: \.id) { Text($0.name).tag(Optional($0.id)) }
@@ -270,7 +343,9 @@ struct SpaceRouteList: View {
     }
 
     private func add() {
-        guard let site = SpaceRoutes.site(typed), let space = chosen ?? SpaceRoutes.choices.first?.id else { return }
+        guard let site = SpaceRoutes.site(typed), let space = chosen ?? SpaceRoutes.choices.first?.id else {
+            return
+        }
         SpaceRoutes.set(site, to: space)
         typed = ""
     }

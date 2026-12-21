@@ -25,10 +25,15 @@ final class DataLossTests: XCTestCase {
         super.tearDown()
     }
 
-    private func entry(_ url: String) -> Session.Entry { Session.Entry(url: url, title: url) }
+    private func entry(_ url: String) -> Session.Entry {
+        Session.Entry(url: url, title: url)
+    }
 
     private func row(_ count: Int) -> Session.Shape {
-        Session.Shape(tabs: (0..<count).map { entry("https://site\($0).example/a/long/enough/path/to/make/the/file/grow") }, active: 0)
+        Session.Shape(
+            tabs: (0..<count).map { entry("https://site\($0).example/a/long/enough/path/to/make/the/file/grow") },
+            active: 0
+        )
     }
 
     private func copies(_ sub: String) -> [String] {
@@ -40,7 +45,10 @@ final class DataLossTests: XCTestCase {
     func testAFileReplacedIsKeptAndAShrinkIsKeptApart() throws {
         let space = UUID()
         Session.write(now: true, space: space, row(30))
-        XCTAssertTrue(copies("").filter { $0.first?.isNumber == true }.isEmpty, "nothing to keep before the first write")
+        XCTAssertTrue(
+            copies("").filter { $0.first?.isNumber == true }.isEmpty,
+            "nothing to keep before the first write"
+        )
         Session.write(now: true, space: space, row(31))
         let day = try XCTUnwrap(copies("").first { $0.first?.isNumber == true })
         let kept = Backups.folder.appendingPathComponent(day).appendingPathComponent("session-\(space.uuidString).json")
@@ -54,7 +62,10 @@ final class DataLossTests: XCTestCase {
         let shrunk = copies("shrunk")
         XCTAssertEqual(shrunk.count, 1)
         XCTAssertTrue(shrunk[0].hasPrefix("session-\(space.uuidString)."))
-        let before = try Data(contentsOf: Backups.folder.appendingPathComponent("shrunk").appendingPathComponent(shrunk[0]))
+        let before = try Data(
+            contentsOf: Backups.folder.appendingPathComponent("shrunk")
+                .appendingPathComponent(shrunk[0])
+        )
         XCTAssertEqual(try JSONDecoder().decode(Session.Shape.self, from: before).tabs.count, 32)
         XCTAssertEqual(Session.read(space: space).tabs.count, 0, "an empty row written on purpose still reads as empty")
     }
@@ -69,8 +80,11 @@ final class DataLossTests: XCTestCase {
         let whole = try Data(contentsOf: file)
         try whole.prefix(whole.count / 2).write(to: file)
         XCTAssertEqual(Session.read(space: space).tabs.count, 13, "what was last written, from Backups/latest")
-        XCTAssertEqual(try JSONDecoder().decode(Session.Shape.self, from: Data(contentsOf: file)).tabs.count, 13,
-                       "and put back in its place")
+        XCTAssertEqual(
+            try JSONDecoder().decode(Session.Shape.self, from: Data(contentsOf: file)).tabs.count,
+            13,
+            "and put back in its place"
+        )
         let aside = try files.contentsOfDirectory(atPath: Store.folder.path)
             .filter { $0.hasPrefix("session-\(space.uuidString).unreadable-") }
         XCTAssertEqual(aside.count, 1, "what didn't read is set aside, not lost")
@@ -96,7 +110,11 @@ final class DataLossTests: XCTestCase {
         let file = Store.file("spaces.json")
         let had = try? Data(contentsOf: file)
         defer {
-            if let had { try? had.write(to: file) } else { try? files.removeItem(at: file) }
+            if let had {
+                try? had.write(to: file)
+            } else {
+                try? files.removeItem(at: file)
+            }
             try? files.contentsOfDirectory(atPath: Store.folder.path)
                 .filter { $0.hasPrefix("spaces.unreadable-") }
                 .forEach { try? files.removeItem(at: Store.file($0)) }
@@ -150,7 +168,11 @@ final class DataLossTests: XCTestCase {
     /// of everything: Backups/ goes whole, and with it the rows set aside.
     func testClearingHistoryOrSigningOutEmptiesBackups() throws {
         let browser = Browser(record: WindowRecord())
-        for clear in [{ browser.clearHistory() }, { browser.clearHistory(in: Space.firstID) }, { browser.clearSites() }] {
+        for clear in [
+            { browser.clearHistory() },
+            { browser.clearHistory(in: Space.firstID) },
+            { browser.clearSites() },
+        ] {
             let space = UUID()
             Session.write(now: true, space: space, row(3))
             Session.write(now: true, space: space, row(4))
@@ -191,7 +213,11 @@ final class DataLossTests: XCTestCase {
         let file = Store.file("pins.json")
         let had = try? Data(contentsOf: file)
         defer {
-            if let had { try? had.write(to: file) } else { try? files.removeItem(at: file) }
+            if let had {
+                try? had.write(to: file)
+            } else {
+                try? files.removeItem(at: file)
+            }
             try? files.contentsOfDirectory(atPath: Store.folder.path)
                 .filter { $0.hasPrefix("pins.unreadable-") }
                 .forEach { try? files.removeItem(at: Store.file($0)) }
@@ -213,7 +239,13 @@ final class DataLossTests: XCTestCase {
     func testPinFoldersGoneComeBackFromTheirCopy() throws {
         let file = Store.file("pin-folders.json")
         let had = try? Data(contentsOf: file)
-        defer { if let had { try? had.write(to: file) } else { try? files.removeItem(at: file) } }
+        defer {
+            if let had {
+                try? had.write(to: file)
+            } else {
+                try? files.removeItem(at: file)
+            }
+        }
         let space = UUID()
         let work = PinFolder(id: UUID(), name: "Work"), news = PinFolder(id: UUID(), name: "News", collapsed: true)
         let good = try XCTUnwrap(PinFolders.encode([space: [work, news]]))
@@ -247,8 +279,15 @@ final class DataLossTests: XCTestCase {
 
     /// Only the files that hold the browser's shape, and only in its folder.
     func testOnlyTheShapeFilesAreKept() {
-        for name in ["spaces.json", "pins.json", "pin-folders.json", "windows.json", "profiles.json",
-                     "session.json", "session-\(UUID().uuidString).json"] {
+        for name in [
+            "spaces.json",
+            "pins.json",
+            "pin-folders.json",
+            "windows.json",
+            "profiles.json",
+            "session.json",
+            "session-\(UUID().uuidString).json",
+        ] {
             XCTAssertTrue(Backups.keeps(name), name)
         }
         for name in ["history.json", "bookmarks.json", "icloud.json", "downloads.json"] {

@@ -21,7 +21,9 @@ final class SitePanelScriptsTests: XCTestCase {
             panels.drop(in: browser)
             try? FileManager.default.removeItem(at: file)
             scripts.on = wasOn
-            if wasOn { scripts.reload() }
+            if wasOn {
+                scripts.reload()
+            }
         }
         try FileManager.default.createDirectory(at: scripts.directory, withIntermediateDirectories: true)
         try """
@@ -40,7 +42,9 @@ final class SitePanelScriptsTests: XCTestCase {
         """)
         let server = try LocalPageServer([
             "/start": .init(status: "302 Found", type: "text/html", body: "", headers: ["Location": "/read/one"]),
-            "/read/one": page, "/read/skip": page, "/read/two": page
+            "/read/one": page,
+            "/read/skip": page,
+            "/read/two": page,
         ])
         defer { server.stop() }
         panels.loadSite(server.url("/start"), space: browser.spaceID, in: browser)

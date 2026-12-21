@@ -9,7 +9,10 @@ import XCTest
 /// dimmed but still plain to see.
 @MainActor
 final class HelmAlignTests: XCTestCase {
-    override class func setUp() { TestWorld.enter(); super.setUp() }
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
 
     /// Rows of ink, darkest ink, drawn on white in a band as tall as the
     /// strip the lights are centred in.
@@ -25,9 +28,14 @@ final class HelmAlignTests: XCTestCase {
         var darkest: CGFloat = 1
         for y in 0..<rep.pixelsHigh {
             for x in 0..<rep.pixelsWide {
-                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else {
+                    continue
+                }
                 let level = min(c.redComponent, c.greenComponent, c.blueComponent)
-                if level < 0.97 { top = min(top, y); bottom = max(bottom, y) }
+                if level < 0.97 {
+                    top = min(top, y)
+                    bottom = max(bottom, y)
+                }
                 darkest = min(darkest, level)
             }
         }

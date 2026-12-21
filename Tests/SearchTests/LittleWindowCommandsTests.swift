@@ -25,12 +25,24 @@ final class LittleWindowCommandsTests: XCTestCase {
         return (try XCTUnwrap(LittleWindow.holding(tab.id)), tab)
     }
 
-    private func press(_ chars: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags, in little: LittleWindow) -> Bool {
+    private func press(
+        _ chars: String,
+        _ code: UInt16,
+        _ flags: NSEvent.ModifierFlags,
+        in little: LittleWindow
+    ) -> Bool {
         let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: flags,
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: little.windowNumber,
-            context: nil, characters: chars, charactersIgnoringModifiers: chars,
-            isARepeat: false, keyCode: Self.keyCode(typing: chars, or: code))!
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: flags,
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: little.windowNumber,
+            context: nil,
+            characters: chars,
+            charactersIgnoringModifiers: chars,
+            isARepeat: false,
+            keyCode: Self.keyCode(typing: chars, or: code)
+        )!
         return little.take(event)
     }
 
@@ -38,7 +50,9 @@ final class LittleWindowCommandsTests: XCTestCase {
     /// it: on an AZERTY Mac code 13 is z and 46 is a comma, not w and m.
     private static func keyCode(typing letter: String, or qwerty: UInt16) -> UInt16 {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let layout = KeyLayout.Layout(source) else { return qwerty }
+              let layout = KeyLayout.Layout(source) else {
+            return qwerty
+        }
         return (0..<128).map(UInt16.init).first { layout.type($0, modifiers: 0) == letter.lowercased() } ?? qwerty
     }
 
@@ -134,7 +148,9 @@ final class LittleWindowCommandsTests: XCTestCase {
         let (little, tab) = try little(over: browser, at: address.absoluteString)
         defer {
             little.close()
-            if let mark = browser.bookmarks.bookmark(for: address) { browser.bookmarks.remove(mark.id) }
+            if let mark = browser.bookmarks.bookmark(for: address) {
+                browser.bookmarks.remove(mark.id)
+            }
         }
 
         XCTAssertEqual(browser.bookmarkWithoutCard(tab), "Bookmarked")

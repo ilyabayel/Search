@@ -25,8 +25,12 @@ struct Archived: Codable, Identifiable, Equatable {
     /// When it was closed.
     let closed: Date
 
-    var label: String { title.isEmpty ? Address.withoutWWW(Address.editable(url)) : title }
-    var site: String { Address.withoutWWW(url.host() ?? Address.editable(url)) }
+    var label: String {
+        title.isEmpty ? Address.withoutWWW(Address.editable(url)) : title
+    }
+    var site: String {
+        Address.withoutWWW(url.host() ?? Address.editable(url))
+    }
 }
 
 @MainActor
@@ -60,7 +64,9 @@ final class Archive: ObservableObject {
     }
 
     static func of(_ profile: UUID) -> Archive {
-        if let archive = made[profile] { return archive }
+        if let archive = made[profile] {
+            return archive
+        }
         let archive = Archive(file: fileName(of: profile))
         made[profile] = archive
         return archive
@@ -77,7 +83,9 @@ final class Archive: ObservableObject {
 
     /// A tab Search just closed. A page already here moves to the top.
     func add(_ url: URL, title: String, at closed: Date = Date()) {
-        guard !retired, let url = History.kept(url) else { return }
+        guard !retired, let url = History.kept(url) else {
+            return
+        }
         var list = tabs.filter { $0.url != url }
         list.insert(Archived(url: url, title: title, closed: closed), at: 0)
         tabs = Archive.trimmed(list, now: Date())
@@ -85,13 +93,17 @@ final class Archive: ObservableObject {
     }
 
     func remove(_ id: Archived.ID) {
-        guard tabs.contains(where: { $0.id == id }) else { return }
+        guard tabs.contains(where: { $0.id == id }) else {
+            return
+        }
         tabs.removeAll { $0.id == id }
         save()
     }
 
     func clear() {
-        guard !tabs.isEmpty else { return }
+        guard !tabs.isEmpty else {
+            return
+        }
         tabs = []
         save()
     }
@@ -104,7 +116,9 @@ final class Archive: ObservableObject {
             return
         }
         let kept = tabs.filter { $0.closed < cutoff }
-        guard kept.count != tabs.count else { return }
+        guard kept.count != tabs.count else {
+            return
+        }
         tabs = kept
         save()
     }
@@ -118,7 +132,9 @@ final class Archive: ObservableObject {
         // cutoff moves while the archive sits open.
         let since = now.addingTimeInterval(-Archive.lasts)
         let fresh = tabs.prefix { $0.closed >= since }
-        if words.isEmpty { return Array(fresh) }
+        if words.isEmpty {
+            return Array(fresh)
+        }
         return fresh.filter { tab in
             let text = (tab.title + " " + tab.url.absoluteString).lowercased()
             return words.allSatisfy { text.contains($0) }
@@ -132,18 +148,20 @@ final class Archive: ObservableObject {
     }
 
     private func save() {
-        guard !retired else { return }
+        guard !retired else {
+            return
+        }
         let snapshot = tabs
         Disk.write(file) { try? Archive.encoder.encode(snapshot) }
     }
 
-    nonisolated private static let encoder: JSONEncoder = {
+    private nonisolated static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return encoder
     }()
 
-    nonisolated private static let decoder: JSONDecoder = {
+    private nonisolated static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
@@ -152,14 +170,20 @@ final class Archive: ObservableObject {
 
 extension Browser {
     /// This window's profile's.
-    var archive: Archive { Archive.of(profileID) }
+    var archive: Archive {
+        Archive.of(profileID)
+    }
 
     /// Closing one by itself (Closing.swift): into the archive first. Its
     /// address as the tab knows it, asleep or not; Search's own pages are
     /// one click away already.
     func archive(_ tab: Tab) {
-        guard !tab.shy, let url = tab.address ?? tab.page?.url, InternalPage(url: url) == nil,
-              ["http", "https", "file"].contains(url.scheme?.lowercased() ?? "") else { return }
+        guard !tab.shy,
+              let url = tab.address ?? tab.page?.url,
+              InternalPage(url: url) == nil,
+              ["http", "https", "file"].contains(url.scheme?.lowercased() ?? "") else {
+            return
+        }
         archive.add(url, title: tab.title)
     }
 
@@ -177,7 +201,9 @@ extension Browser {
             if newValue {
                 // With the spaces out and Settings › Spaces' switch on,
                 // beside the tray instead (SpacesSpread.swift).
-                if !takenBySpread(.archive) { show(InternalPage(.archive)) }
+                if !takenBySpread(.archive) {
+                    show(InternalPage(.archive))
+                }
             } else {
                 leaveSpread(.archive)
                 putAway(.archive)
@@ -195,7 +221,9 @@ struct ArchivePanel: View {
     @FocusState private var hunting: Bool
     @State private var hunt = ""
 
-    private var listed: [Archived] { archive.listed(matching: hunt) }
+    private var listed: [Archived] {
+        archive.listed(matching: hunt)
+    }
 
     var body: some View {
         let listed = self.listed
@@ -215,10 +243,14 @@ struct ArchivePanel: View {
                                         .padding(.bottom, 6)
                                 case .tab(let tab, let first, let last):
                                     VStack(spacing: 0) {
-                                        if !first { Rule() }
-                                        Row(tab: tab,
+                                        if !first {
+                                            Rule()
+                                        }
+                                        Row(
+                                            tab: tab,
                                             go: { browser.reopen(tab) },
-                                            remove: { archive.remove(tab.id) })
+                                            remove: { archive.remove(tab.id) }
+                                        )
                                     }
                                     .background(Palette.ground)
                                     .clipShape(HistoryPanel.Slice(first: first, last: last))
@@ -278,11 +310,15 @@ struct ArchivePanel: View {
         while at < listed.count {
             let day = calendar.startOfDay(for: listed[at].closed)
             var end = at
-            while end < listed.count, calendar.startOfDay(for: listed[end].closed) == day { end += 1 }
+            while end < listed.count, calendar.startOfDay(for: listed[end].closed) == day {
+                end += 1
+            }
             made.append(Line(id: "day \(day.timeIntervalSince1970)", kind: .day(When.day(day)), first: made.isEmpty))
             for index in at..<end {
-                made.append(Line(id: listed[index].id.uuidString,
-                                 kind: .tab(listed[index], first: index == at, last: index == end - 1)))
+                made.append(Line(
+                    id: listed[index].id.uuidString,
+                    kind: .tab(listed[index], first: index == at, last: index == end - 1)
+                ))
             }
             at = end
         }
@@ -299,8 +335,11 @@ struct ArchivePanel: View {
 
         var body: some View {
             HStack(spacing: 12) {
-                Mark(icon: Favicons.shared.cached(for: tab.url),
-                     letter: tab.site.first.map { String($0).uppercased() } ?? "•", size: 16)
+                Mark(
+                    icon: Favicons.shared.cached(for: tab.url),
+                    letter: tab.site.first.map { String($0).uppercased() } ?? "•",
+                    size: 16
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tab.label)
                         .font(.system(size: 13))

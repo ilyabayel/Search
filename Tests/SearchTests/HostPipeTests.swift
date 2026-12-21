@@ -14,7 +14,11 @@ final class HostPipeTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        for file in pids { if let pid = pid(file) { kill(pid, SIGKILL) } }
+        for file in pids {
+            if let pid = pid(file) {
+                kill(pid, SIGKILL)
+            }
+        }
         try? FileManager.default.removeItem(at: folder)
     }
 
@@ -49,14 +53,18 @@ final class HostPipeTests: XCTestCase {
     }
 
     private func alive(_ file: URL) -> Bool {
-        guard let pid = pid(file) else { return false }
+        guard let pid = pid(file) else {
+            return false
+        }
         return kill(pid, 0) == 0
     }
 
     private func settle(_ seconds: TimeInterval = 5, until: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end {
-            if until() { return true }
+            if until() {
+                return true
+            }
             Thread.sleep(forTimeInterval: 0.02)
         }
         return until()
@@ -66,22 +74,47 @@ final class HostPipeTests: XCTestCase {
         private let lock = NSLock()
         private var value = 0
         private var items: [Any] = []
-        func bump() { lock.lock(); value += 1; lock.unlock() }
-        func first() -> Bool { lock.lock(); defer { lock.unlock() }; value += 1; return value == 1 }
-        var count: Int { lock.lock(); defer { lock.unlock() }; return value }
-        func add(_ item: Any) { lock.lock(); items.append(item); lock.unlock() }
-        var all: [Any] { lock.lock(); defer { lock.unlock() }; return items }
+        func bump() {
+            lock.lock()
+            value += 1
+            lock.unlock()
+        }
+        func first() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            value += 1
+            return value == 1
+        }
+        var count: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return value
+        }
+        func add(_ item: Any) {
+            lock.lock()
+            items.append(item)
+            lock.unlock()
+        }
+        var all: [Any] {
+            lock.lock()
+            defer { lock.unlock() }
+            return items
+        }
     }
 
     private func pipe(_ script: URL, exits: Counter, messages: Counter? = nil) -> HostPipe {
         let pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/")
         pipe.onExit = { exits.bump() }
-        if let messages { pipe.onMessage = { messages.add($0) } }
+        if let messages {
+            pipe.onMessage = { messages.add($0) }
+        }
         return pipe
     }
 
     private func waiting(_ pipe: HostPipe) async throws -> Task<Any?, Error> {
-        let task = Task { try await pipe.readOne() }
+        let task = Task {
+            try await pipe.readOne()
+        }
         try await Task.sleep(nanoseconds: 100_000_000)
         return task
     }
@@ -91,10 +124,17 @@ final class HostPipeTests: XCTestCase {
         let once = Counter()
         return await withCheckedContinuation { (done: CheckedContinuation<Result<Any?, Error>, Never>) in
             let finish: @Sendable (Result<Any?, Error>) -> Void = { outcome in
-                if once.first() { done.resume(returning: outcome) }
+                if once.first() {
+                    done.resume(returning: outcome)
+                }
             }
-            Task { finish(await task.result) }
-            Task { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)); finish(.failure(TimedOut())) }
+            Task {
+                finish(await task.result)
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+                finish(.failure(TimedOut()))
+            }
         }
     }
 
@@ -112,7 +152,9 @@ final class HostPipeTests: XCTestCase {
         try pipe.write(["hello": "made up"])
         let reply = try await result(first).get() as? [String: Any]
         XCTAssertEqual((reply?["blob"] as? String)?.count, 200_000)
-        guard case .failure(let error) = await result(second) else { return XCTFail("second waiter got a reply") }
+        guard case .failure(let error) = await result(second) else {
+            return XCTFail("second waiter got a reply")
+        }
         XCTAssertEqual(error.localizedDescription, "Native host has exited.")
         XCTAssertTrue(settle { exits.count == 1 })
         XCTAssertTrue(settle { !self.alive(pidFile) })
@@ -132,7 +174,14 @@ final class HostPipeTests: XCTestCase {
         let reply = Counter()
         pipe.onMessage = { [unowned pipe] _ in
             Task {
-                do { reply.add(Result<Any?, Error>.success(try await pipe.readOne())) } catch { reply.add(Result<Any?, Error>.failure(error)) }
+                do {
+                    reply.add(Result<Any?, Error>.success(try await pipe.readOne()))
+                } catch {
+                    reply.add(Result<
+                        Any?,
+                        Error
+                    >.failure(error))
+                }
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -154,7 +203,9 @@ final class HostPipeTests: XCTestCase {
         let exits = Counter(), messages = Counter()
         let pipe = pipe(script, exits: exits, messages: messages)
         try pipe.start()
-        for n in 0..<5 { try pipe.write(["n": n]) }
+        for n in 0..<5 {
+            try pipe.write(["n": n])
+        }
         XCTAssertTrue(settle { messages.all.count == 5 })
         XCTAssertEqual(messages.all.compactMap { ($0 as? [String: Any])?["echo"] as? Int }, Array(0..<5))
         try pipe.write(["n": 5])
@@ -187,8 +238,16 @@ final class HostPipeTests: XCTestCase {
         final class Note: @unchecked Sendable {
             private let lock = NSLock()
             private var text: String?
-            var value: String? { lock.lock(); defer { lock.unlock() }; return text }
-            func set(_ new: String) { lock.lock(); text = new; lock.unlock() }
+            var value: String? {
+                lock.lock()
+                defer { lock.unlock() }
+                return text
+            }
+            func set(_ new: String) {
+                lock.lock()
+                text = new
+                lock.unlock()
+            }
         }
         let (quitting, _) = try host("sys.exit(3)")
         let quit = Note()
@@ -273,7 +332,9 @@ final class HostPipeTests: XCTestCase {
         try pipe.start()
         let waiter = try await waiting(pipe)
         try pipe.write(["hello": "made up"])
-        guard case .failure(let error) = await result(waiter, within: 5) else { return XCTFail("waiter got a reply") }
+        guard case .failure(let error) = await result(waiter, within: 5) else {
+            return XCTFail("waiter got a reply")
+        }
         XCTAssertEqual(error.localizedDescription, "Native host has exited.")
         XCTAssertTrue(settle { exits.count == 1 })
         XCTAssertTrue(settle { !self.alive(pidFile) })
@@ -291,7 +352,9 @@ final class HostPipeTests: XCTestCase {
         let exits = Counter()
         let pipe = pipe(script, exits: exits)
         try pipe.start()
-        let reply = try await result(Task { try await pipe.request(["hello": "made up"]) }).get() as? [String: Any]
+        let reply = try await result(Task {
+            try await pipe.request(["hello": "made up"])
+        }).get() as? [String: Any]
         XCTAssertEqual((reply?["pad"] as? String)?.count, HostPipe.frameCap - "{\"pad\": \"\"}".count)
         XCTAssertTrue(settle { exits.count == 1 })
         pipe.stop()
@@ -309,7 +372,11 @@ final class HostPipeTests: XCTestCase {
         """)
         let exits = Counter()
         // A one-shot host's: a connected one's lasts while its group runs (see (m)).
-        let pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/", wholeGroup: false)
+        let pipe = HostPipe(
+            program: script,
+            origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/",
+            wholeGroup: false
+        )
         pipe.onExit = { exits.bump() }
         try pipe.start()
         XCTAssertTrue(settle { self.alive(childFile) })
@@ -317,14 +384,21 @@ final class HostPipeTests: XCTestCase {
         try pipe.write(["hello": "made up"])
         XCTAssertTrue(settle { !self.alive(pidFile) })
         let exited = Date()
-        guard case .failure(let error) = await result(waiter) else { return XCTFail("waiter got a reply") }
+        guard case .failure(let error) = await result(waiter) else {
+            return XCTFail("waiter got a reply")
+        }
         XCTAssertEqual(error.localizedDescription, "Native host has exited.")
         XCTAssertLessThan(Date().timeIntervalSince(exited), HostPipe.exitGrace + 1)
         XCTAssertEqual(exits.count, 1)
         XCTAssertTrue(alive(childFile))
         // Ended as a host whose output closed is: its input is closed too.
         XCTAssertTrue(settle { (try? pipe.write(["after": true])) == nil })
-        XCTAssertThrowsError(try pipe.write(["after": true])) { XCTAssertEqual($0.localizedDescription, "Native host has exited.") }
+        XCTAssertThrowsError(try pipe.write(["after": true])) {
+            XCTAssertEqual(
+                $0.localizedDescription,
+                "Native host has exited."
+            )
+        }
         pipe.stop()
         XCTAssertEqual(exits.count, 1)
     }
@@ -336,17 +410,27 @@ final class HostPipeTests: XCTestCase {
         let (script, _) = try host("""
         send({"echo": read()["n"]})
         """)
-        func open() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1 }
+        func open() -> Int {
+            (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1
+        }
         // One round first, for what Foundation keeps for good.
         for n in 0..<41 {
-            if n == 1 { try await Task.sleep(nanoseconds: UInt64((HostPipe.killGrace + 0.5) * 1e9)) }
+            if n == 1 {
+                try await Task.sleep(nanoseconds: UInt64((HostPipe.killGrace + 0.5) * 1e9))
+            }
             let before = n == 1 ? open() : nil
-            let pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/", wholeGroup: false)
+            let pipe = HostPipe(
+                program: script,
+                origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/",
+                wholeGroup: false
+            )
             try pipe.start()
             let reply = try await pipe.request(["n": n]) as? [String: Int]
             XCTAssertEqual(reply?["echo"], n)
             pipe.stop()
-            if let before { baseline = before }
+            if let before {
+                baseline = before
+            }
         }
         try await Task.sleep(nanoseconds: UInt64((HostPipe.killGrace + 1) * 1e9))
         XCTAssertLessThanOrEqual(open(), baseline + 2, "descriptors left open by 40 one-shot messages")
@@ -375,18 +459,36 @@ final class HostPipeTests: XCTestCase {
             XCTAssertEqual(setrlimit(RLIMIT_NOFILE, &limit), 0)
             while true {
                 let fd = Darwin.open("/dev/null", O_RDONLY)
-                if fd < 0 { break }
+                if fd < 0 {
+                    break
+                }
                 fillers.append(fd)
             }
-            pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/", wholeGroup: false)
+            pipe = HostPipe(
+                program: script,
+                origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/",
+                wholeGroup: false
+            )
             XCTAssertThrowsError(try pipe.start()) {
-                XCTAssertEqual($0.localizedDescription, "Native host could not start: Search has no file descriptors left.")
+                XCTAssertEqual(
+                    $0.localizedDescription,
+                    "Native host could not start: Search has no file descriptors left."
+                )
             }
-            XCTAssertThrowsError(try pipe.write(["n": 1])) { XCTAssertEqual($0.localizedDescription, "Native host has exited.") }
+            XCTAssertThrowsError(try pipe.write(["n": 1])) {
+                XCTAssertEqual(
+                    $0.localizedDescription,
+                    "Native host has exited."
+                )
+            }
             pipe.stop()
         }
         // And once there are descriptors again, a new one runs as ever.
-        let again = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/", wholeGroup: false)
+        let again = HostPipe(
+            program: script,
+            origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/",
+            wholeGroup: false
+        )
         let exits = Counter()
         again.onExit = { exits.bump() }
         try again.start()
@@ -404,7 +506,9 @@ final class HostPipeTests: XCTestCase {
             let exits = Counter()
             let pipe = pipe(script, exits: exits)
             try pipe.start()
-            let reply = try await result(Task { try await pipe.request(["n": n]) }, within: 5).get() as? [String: Any]
+            let reply = try await result(Task {
+                try await pipe.request(["n": n])
+            }, within: 5).get() as? [String: Any]
             XCTAssertEqual(reply?["echo"] as? Int, n)
             pipe.stop()
         }
@@ -417,8 +521,14 @@ final class HostPipeTests: XCTestCase {
         let pipe = pipe(script, exits: exits)
         try pipe.start()
         XCTAssertTrue(settle { exits.count == 1 })
-        for task in [Task { try await pipe.request(["n": 1]) }, Task { try await pipe.readOne() }] {
-            guard case .failure(let error) = await result(task, within: 1) else { return XCTFail("got a reply") }
+        for task in [Task {
+            try await pipe.request(["n": 1])
+        }, Task {
+            try await pipe.readOne()
+        }] {
+            guard case .failure(let error) = await result(task, within: 1) else {
+                return XCTFail("got a reply")
+            }
             XCTAssertEqual(error.localizedDescription, "Native host has exited.")
         }
         pipe.stop()
@@ -432,7 +542,9 @@ final class HostPipeTests: XCTestCase {
         try pipe.start()
         let waiter = try await waiting(pipe)
         try pipe.write(["hello": "made up"])
-        guard case .failure(let error) = await result(waiter) else { return XCTFail("waiter got a reply") }
+        guard case .failure(let error) = await result(waiter) else {
+            return XCTFail("waiter got a reply")
+        }
         XCTAssertEqual(error.localizedDescription, "Native host has exited.")
         XCTAssertTrue(settle { exits.count == 1 })
         pipe.stop()
@@ -482,7 +594,9 @@ final class HostPipeTests: XCTestCase {
         try await Task.sleep(for: .seconds(HostPipe.exitGrace + 1))
         XCTAssertEqual(exits.count, 0, "the connection ended with the host's exit")
         for n in 0..<3 {
-            let reply = try await result(Task { try await pipe.request(["n": n]) }, within: 5).get() as? [String: Any]
+            let reply = try await result(Task {
+                try await pipe.request(["n": n])
+            }, within: 5).get() as? [String: Any]
             XCTAssertEqual(reply?["echo"] as? Int, n)
             XCTAssertEqual((reply?["from"] as? Int).map { pid_t($0) }, pid(childFile))
         }
@@ -509,7 +623,9 @@ final class HostPipeTests: XCTestCase {
         XCTAssertTrue(settle { self.alive(childFile) })
         try await Task.sleep(for: .seconds(HostPipe.exitGrace + 0.5))
         XCTAssertEqual(exits.count, 0)
-        let reply = try await result(Task { try await pipe.request(["n": 7]) }, within: 5).get() as? [String: Any]
+        let reply = try await result(Task {
+            try await pipe.request(["n": 7])
+        }, within: 5).get() as? [String: Any]
         XCTAssertEqual(reply?["bye"] as? Int, 7)
         XCTAssertTrue(settle { exits.count == 1 }, "the connection outlived its last process")
         pipe.stop()
@@ -568,7 +684,10 @@ extension HostPipeTests {
         DispatchQueue.global().async { try? pipe.write(big) }
         Thread.sleep(forTimeInterval: 0.3)
         let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async { HostPipe.stopAll(); done.signal() }
+        DispatchQueue.global().async {
+            HostPipe.stopAll()
+            done.signal()
+        }
         XCTAssertEqual(done.wait(timeout: .now() + 2), .success, "the quit waited on a stuck write")
         XCTAssertTrue(settle(2) { !self.alive(deafPid) })
     }
@@ -587,7 +706,11 @@ extension HostPipeTests {
         read()
         send({"ok": True})
         """)
-        let pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/", wholeGroup: false)
+        let pipe = HostPipe(
+            program: script,
+            origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/",
+            wholeGroup: false
+        )
         try pipe.start()
         let reply = try await pipe.request(["go": 1])
         pipe.stop()
@@ -627,7 +750,10 @@ extension HostPipeTests {
         """
     }
 
-    private func openDescriptors() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1 }
+    private func openDescriptors() -> Int {
+        (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ??
+            -1
+    }
 
     func testAChildThatLeftTheGroupKeepsTheConnectionAndGoesWithThePort() async throws {
         let childFile = folder.appendingPathComponent("child.pid")
@@ -651,15 +777,24 @@ extension HostPipeTests {
         bystander.standardInput = FileHandle.nullDevice
         bystander.standardOutput = FileHandle.nullDevice
         try bystander.run()
-        defer { if bystander.isRunning { kill(bystander.processIdentifier, SIGKILL) } }
+        defer {
+            if bystander.isRunning {
+                kill(bystander.processIdentifier, SIGKILL)
+            }
+        }
         XCTAssertTrue(settle { self.alive(bystanderPid) })
         try await Task.sleep(for: .seconds(HostPipe.exitGrace + 1))
         XCTAssertEqual(exits.count, 0, "the connection ended with the host's exit")
-        let reply = try await result(Task { try await pipe.request(["n": 3]) }, within: 5).get() as? [String: Any]
+        let reply = try await result(Task {
+            try await pipe.request(["n": 3])
+        }, within: 5).get() as? [String: Any]
         XCTAssertEqual(reply?["echo"] as? Int, 3)
         XCTAssertEqual((reply?["from"] as? Int).map { pid_t($0) }, child)
         pipe.stop()
-        XCTAssertTrue(settle(HostPipe.killGrace + 3) { !self.alive(childFile) }, "the child outside the group was left running")
+        XCTAssertTrue(
+            settle(HostPipe.killGrace + 3) { !self.alive(childFile) },
+            "the child outside the group was left running"
+        )
         XCTAssertTrue(alive(bystanderPid), "a process that held nothing of the connection was stopped")
     }
 
@@ -701,7 +836,10 @@ extension HostPipeTests {
             }
             let pipe: HostPipe
             if n % 2 == 0 {
-                pipe = HostPipe(program: try host(stubborn).0, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/")
+                pipe = HostPipe(
+                    program: try host(stubborn).0,
+                    origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/"
+                )
             } else {
                 let childFile = folder.appendingPathComponent("child-\(n).pid")
                 pids.append(childFile)
@@ -710,14 +848,19 @@ extension HostPipeTests {
                 pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/")
             }
             try pipe.start()
-            let reply = try await result(Task { try await pipe.request(["n": n]) }, within: 10).get() as? [String: Any]
+            let reply = try await result(Task {
+                try await pipe.request(["n": n])
+            }, within: 10).get() as? [String: Any]
             XCTAssertEqual(reply?["echo"] as? Int, n)
             pipe.stop()
             kept.append(pipe)
         }
         try await Task.sleep(for: .seconds(HostPipe.killGrace + 1))
         let left = (pids + files).filter { alive($0) }
-        XCTAssertTrue(settle(5) { (self.pids + files).allSatisfy { !self.alive($0) } }, "processes left: \(left.map(\.lastPathComponent))")
+        XCTAssertTrue(
+            settle(5) { (self.pids + files).allSatisfy { !self.alive($0) } },
+            "processes left: \(left.map(\.lastPathComponent))"
+        )
         XCTAssertLessThanOrEqual(openDescriptors(), baseline + 2, "descriptors left open by 24 connections")
         withExtendedLifetime(kept) {}
     }

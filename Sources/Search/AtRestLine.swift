@@ -20,11 +20,17 @@ struct AtRestLine: View {
     /// and its space, the port. Measured once a port.
     static func besideName(_ rest: AtRest, size: CGFloat) -> CGFloat {
         var beside: CGFloat = rest.kind == .notSecure ? size + 2 : 0
-        guard !rest.tail.isEmpty else { return beside }
+        guard !rest.tail.isEmpty else {
+            return beside
+        }
         let key = "\(size) \(rest.tail)"
-        if let known = measured[key] { return beside + known }
+        if let known = measured[key] {
+            return beside + known
+        }
         let width = ceil((rest.tail as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width)
-        if measured.count > 200 { measured.removeAll() }
+        if measured.count > 200 {
+            measured.removeAll()
+        }
         measured[key] = width
         beside += width
         return beside
@@ -58,9 +64,17 @@ struct AtRestLine: View {
                 .fontWeight(rest.kind == .file || rest.kind == .other ? .regular : .medium)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .modifier(RecordsTitle(key: record.map { "\($0.uuidString.prefix(8).lowercased())/rest" },
-                                       title: .init(text: rest.name, size: size,
-                                                    medium: !(rest.kind == .file || rest.kind == .other), middle: true)))
+                .modifier(
+                    RecordsTitle(
+                        key: record.map { "\($0.uuidString.prefix(8).lowercased())/rest" },
+                        title: .init(
+                            text: rest.name,
+                            size: size,
+                            medium: !(rest.kind == .file || rest.kind == .other),
+                            middle: true
+                        )
+                    )
+                )
                 .layoutPriority(1)
             if !rest.tail.isEmpty {
                 Text(rest.tail)
@@ -102,11 +116,17 @@ struct TitleAtRest: View {
     var badgeSpacing: CGFloat = Metrics.tabSpacing
     var badgeClearance: CGFloat = 0
 
-    private var on: Bool { shown && rest != nil }
+    private var on: Bool {
+        shown && rest != nil
+    }
     /// The number takes the line while it is shown, whatever the address
     /// rule would say.
-    private var titleHidden: Bool { memory != nil || (on && !hovering) }
-    private var restHidden: Bool { memory != nil || hovering }
+    private var titleHidden: Bool {
+        memory != nil || (on && !hovering)
+    }
+    private var restHidden: Bool {
+        memory != nil || hovering
+    }
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -116,14 +136,20 @@ struct TitleAtRest: View {
                 .truncationMode(.tail)
                 .foregroundStyle(colour)
                 .modifier(TidyGlint(tidy: tidy == label ? tidy : nil))
-                .modifier(RecordsTitle(key: record.map { "\($0.uuidString.prefix(8).lowercased())/title" },
-                                       title: .init(text: label, size: size, shown: !(on && !hovering))))
+                .modifier(
+                    RecordsTitle(
+                        key: record.map { "\($0.uuidString.prefix(8).lowercased())/title" },
+                        title: .init(text: label, size: size, shown: !(on && !hovering))
+                    )
+                )
                 .opacity(titleHidden ? 0 : 1)
                 // ViewThatFits asks for the ideal (unconstrained) width.
                 // Protect a readable title, or the *visible* address/memory,
                 // not the full length of a title hidden behind that line.
-                .frame(idealWidth: pullRequestStatus == nil ? nil : titleHidden ? 0 : Metrics.tabTitleRoom,
-                       alignment: .leading)
+                .frame(
+                    idealWidth: pullRequestStatus == nil ? nil : titleHidden ? 0 : Metrics.tabTitleRoom,
+                    alignment: .leading
+                )
             if let rest, on {
                 AtRestLine(rest: rest, size: size, compact: !roomy, record: record)
                     .opacity(restHidden ? 0 : 1)
@@ -146,7 +172,12 @@ struct TitleAtRest: View {
         .animation(Motion.quick, value: dim)
         .animation(nil, value: hovering)
         .animation(Motion.reduced ? nil : .easeInOut(duration: 0.16), value: memory)
-        .pullRequestSign(pullRequestStatus, spacing: badgeSpacing, idealTitleWidth: nil, trailingClearance: badgeClearance)
+        .pullRequestSign(
+            pullRequestStatus,
+            spacing: badgeSpacing,
+            idealTitleWidth: nil,
+            trailingClearance: badgeClearance
+        )
     }
 }
 

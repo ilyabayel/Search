@@ -12,23 +12,29 @@
 import CryptoKit
 import Foundation
 
-let context = Data("com.officecommun.search.appcast".utf8)  // = Updater.postQuantumContext
+let context = Data("com.officecommun.search.appcast".utf8) // = Updater.postQuantumContext
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("mldsa: \(message)\n".utf8))
     exit(1)
 }
 
-guard #available(macOS 26, *) else { fail("ML-DSA needs macOS 26") }
+guard #available(macOS 26, *) else {
+    fail("ML-DSA needs macOS 26")
+}
 
 func publicKey(_ base64: String) -> MLDSA65.PublicKey {
     guard let raw = Data(base64Encoded: base64), let key = try? MLDSA65.PublicKey(rawRepresentation: raw)
-    else { fail("that public key doesn't read as ML-DSA-65 (base64 of its raw representation)") }
+    else {
+        fail("that public key doesn't read as ML-DSA-65 (base64 of its raw representation)")
+    }
     return key
 }
 
 func read(_ path: String) -> Data {
-    guard let data = FileManager.default.contents(atPath: path) else { fail("can't read \(path)") }
+    guard let data = FileManager.default.contents(atPath: path) else {
+        fail("can't read \(path)")
+    }
     return data
 }
 
@@ -45,8 +51,14 @@ case ("keygen", 2):
     let key = try MLDSA65.PrivateKey()
     let text = Data((key.integrityCheckedRepresentation.base64EncodedString() + "\n").utf8)
     let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-    do { try handle.write(contentsOf: text); try handle.synchronize(); try handle.close() }
-    catch { unlink(path); fail("can't write \(path)") }
+    do {
+        try handle.write(contentsOf: text)
+        try handle.synchronize()
+        try handle.close()
+    } catch {
+        unlink(path)
+        fail("can't write \(path)")
+    }
     print(key.publicKey.rawRepresentation.base64EncodedString())
 case ("sign", 4):
     let feed = read(args[args.startIndex + 1])
@@ -54,18 +66,31 @@ case ("sign", 4):
     let text = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
         .trimmingCharacters(in: .whitespacesAndNewlines)
     guard let raw = Data(base64Encoded: text), let key = try? MLDSA65.PrivateKey(integrityCheckedRepresentation: raw)
-    else { fail("no private key on stdin, or not one scripts/mldsa-keygen wrote") }
+    else {
+        fail("no private key on stdin, or not one scripts/mldsa-keygen wrote")
+    }
     guard key.publicKey.rawRepresentation == expected.rawRepresentation
-    else { fail("this private key isn't the one for Updater.postQuantumKey — not signing") }
+    else {
+        fail("this private key isn't the one for Updater.postQuantumKey — not signing")
+    }
     let signature = try key.signature(for: feed, context: context)
-    guard expected.isValidSignature(signature, for: feed, context: context) else { fail("the signature doesn't check out") }
+    guard expected.isValidSignature(signature, for: feed, context: context)
+    else {
+        fail("the signature doesn't check out")
+    }
     guard FileManager.default.createFile(atPath: args[args.startIndex + 2], contents: signature)
-    else { fail("can't write \(args[args.startIndex + 2])") }
+    else {
+        fail("can't write \(args[args.startIndex + 2])")
+    }
 case ("verify", 4):
     let feed = read(args[args.startIndex + 1])
     let signature = read(args[args.startIndex + 2])
     guard publicKey(args[args.startIndex + 3]).isValidSignature(signature, for: feed, context: context)
-    else { fail("\(args[args.startIndex + 1]): the ML-DSA-65 signature doesn't hold up") }
+    else {
+        fail("\(args[args.startIndex + 1]): the ML-DSA-65 signature doesn't hold up")
+    }
 default:
-    fail("usage: mldsa.swift keygen <file> | sign <feed> <signature> <public key> | verify <feed> <signature> <public key>")
+    fail(
+        "usage: mldsa.swift keygen <file> | sign <feed> <signature> <public key> | verify <feed> <signature> <public key>"
+    )
 }

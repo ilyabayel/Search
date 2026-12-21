@@ -22,7 +22,9 @@ final class BookmarkExtensionsDoorTests: XCTestCase {
             browser.closeAll()
             Session.write(now: true, space: browser.spaceID, Session.Shape(tabs: [], active: -1))
         }
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         browsers.removeAll()
         try await super.tearDown()
     }
@@ -128,8 +130,12 @@ final class BookmarkExtensionsDoorTests: XCTestCase {
     private func hostAndFindCatcher<V: View>(_ view: V) throws -> (NSWindow, RightClick.Catcher) {
         let host = NSHostingView(rootView: view.frame(width: 40, height: 40))
         host.frame = NSRect(x: 0, y: 0, width: 40, height: 40)
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 40, height: 40),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 40, height: 40),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = host
         host.layoutSubtreeIfNeeded()
@@ -138,9 +144,13 @@ final class BookmarkExtensionsDoorTests: XCTestCase {
     }
 
     private func findCatcher(in view: NSView) -> RightClick.Catcher? {
-        if let catcher = view as? RightClick.Catcher { return catcher }
+        if let catcher = view as? RightClick.Catcher {
+            return catcher
+        }
         for subview in view.subviews {
-            if let found = findCatcher(in: subview) { return found }
+            if let found = findCatcher(in: subview) {
+                return found
+            }
         }
         return nil
     }

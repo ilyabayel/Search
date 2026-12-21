@@ -17,7 +17,9 @@ final class SettingsScrollKeptTests: XCTestCase {
     private func sectionScroll(in view: NSView) -> NSScrollView? {
         var found: [NSScrollView] = []
         func walk(_ view: NSView) {
-            if let scroll = view as? NSScrollView { found.append(scroll) }
+            if let scroll = view as? NSScrollView {
+                found.append(scroll)
+            }
             view.subviews.forEach(walk)
         }
         walk(view)
@@ -36,8 +38,12 @@ final class SettingsScrollKeptTests: XCTestCase {
                 .scrollKept(offset) { said = $0 }
             }
             .frame(width: 300, height: 400)
-            let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
-                                  styleMask: .borderless, backing: .buffered, defer: false)
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false
+            )
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: content)
             window.contentView?.layoutSubtreeIfNeeded()
@@ -54,7 +60,10 @@ final class SettingsScrollKeptTests: XCTestCase {
         first.close()
 
         let second = host(500)
-        defer { second.contentView = nil; second.close() }
+        defer {
+            second.contentView = nil
+            second.close()
+        }
         try await Task.sleep(for: .milliseconds(300))
         let again = try XCTUnwrap(sectionScroll(in: try XCTUnwrap(second.contentView)))
         XCTAssertEqual(again.contentView.bounds.origin.y, 500, accuracy: 1)
@@ -82,7 +91,7 @@ final class SettingsScrollKeptTests: XCTestCase {
         XCTAssertEqual(browser.settingsAdvanced, [other: [.privacy]])
         XCTAssertEqual(browser.settingsScrolls, [
             SettingsPanel.scrollKey(tab: other, page: .privacy): 100,
-            SettingsPanel.scrollKey(tab: other, page: .tabs): 100
+            SettingsPanel.scrollKey(tab: other, page: .tabs): 100,
         ])
     }
 
@@ -99,9 +108,12 @@ final class SettingsScrollKeptTests: XCTestCase {
         let page = browser.tabs[0]
         page.restore(url: URL(string: "about:blank#page")!, title: "Page")
 
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 1000, height: 600),
-                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 1000, height: 600),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         browser.window = window
         window.contentView = NSHostingView(rootView: ContentView(browser: browser))
@@ -110,7 +122,9 @@ final class SettingsScrollKeptTests: XCTestCase {
             window.contentView = nil
             window.close()
         }
-        func settle() async throws { try await Task.sleep(for: .milliseconds(700)) }
+        func settle() async throws {
+            try await Task.sleep(for: .milliseconds(700))
+        }
 
         let settings = browser.show(InternalPage(.settings, SettingsPanel.Page.privacy.rawValue))
         try await settle()

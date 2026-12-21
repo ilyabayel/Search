@@ -35,8 +35,14 @@ enum SnapGeometry {
         var offset: CGPoint = .zero
         var scale: CGFloat = 1
 
-        init(kind: Kind, rect: CGRect = .zero, scroll: CGPoint = .zero, document: CGSize = .zero,
-             offset: CGPoint = .zero, scale: CGFloat = 1) {
+        init(
+            kind: Kind,
+            rect: CGRect = .zero,
+            scroll: CGPoint = .zero,
+            document: CGSize = .zero,
+            offset: CGPoint = .zero,
+            scale: CGFloat = 1
+        ) {
             self.kind = kind
             self.rect = rect
             self.scroll = scroll
@@ -48,16 +54,20 @@ enum SnapGeometry {
         /// As the page posts it. Nil for anything else, a cancel included.
         init?(_ value: Any?) {
             guard let found = value as? [String: Any],
-                  let kind = (found["kind"] as? String).flatMap(Kind.init) else { return nil }
+                  let kind = (found["kind"] as? String).flatMap(Kind.init) else {
+                return nil
+            }
             func number(_ key: String) -> CGFloat {
                 (found[key] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
             }
-            self.init(kind: kind,
-                      rect: CGRect(x: number("x"), y: number("y"), width: number("w"), height: number("h")),
-                      scroll: CGPoint(x: number("sx"), y: number("sy")),
-                      document: CGSize(width: number("dw"), height: number("dh")),
-                      offset: CGPoint(x: number("vx"), y: number("vy")),
-                      scale: number("vs") > 0 ? number("vs") : 1)
+            self.init(
+                kind: kind,
+                rect: CGRect(x: number("x"), y: number("y"), width: number("w"), height: number("h")),
+                scroll: CGPoint(x: number("sx"), y: number("sy")),
+                document: CGSize(width: number("dw"), height: number("dh")),
+                offset: CGPoint(x: number("vx"), y: number("vy")),
+                scale: number("vs") > 0 ? number("vs") : 1
+            )
         }
     }
 
@@ -90,21 +100,34 @@ enum SnapGeometry {
     /// CSS pixel bigger.
     static func view(_ css: CGRect, _ choice: Choice, zoom: CGFloat) -> CGRect {
         let factor = choice.scale * zoom
-        return CGRect(x: (css.minX - choice.offset.x) * factor, y: (css.minY - choice.offset.y) * factor,
-                      width: css.width * factor, height: css.height * factor)
+        return CGRect(
+            x: (css.minX - choice.offset.x) * factor,
+            y: (css.minY - choice.offset.y) * factor,
+            width: css.width * factor,
+            height: css.height * factor
+        )
     }
 
     /// Nil when there is nothing there to take: a click on nothing, an
     /// area dragged off the page.
-    static func plan(_ choice: Choice, zoom: CGFloat, backing: CGFloat,
-                     tallest: CGFloat = SnapGeometry.tallest, budget: CGFloat = SnapGeometry.budget) -> Plan? {
+    static func plan(
+        _ choice: Choice,
+        zoom: CGFloat,
+        backing: CGFloat,
+        tallest: CGFloat = SnapGeometry.tallest,
+        budget: CGFloat = SnapGeometry.budget
+    ) -> Plan? {
         let page = page(choice)
         // A page that says it has no size is its viewport.
         let bounds = page.width > 0 && page.height > 0 ? page : choice.rect
         let css = choice.kind == .page ? bounds : choice.rect.intersection(bounds)
-        guard !css.isNull, css.width >= 2, css.height >= 2 else { return nil }
+        guard !css.isNull, css.width >= 2, css.height >= 2 else {
+            return nil
+        }
         var rect = view(css, choice, zoom: zoom).integral
-        guard rect.width >= 2, rect.height >= 2 else { return nil }
+        guard rect.width >= 2, rect.height >= 2 else {
+            return nil
+        }
 
         // Its size with no pinch zoom: a whole page is taken at that, a part
         // as you see it.
@@ -129,13 +152,21 @@ enum SnapGeometry {
     /// `size` is the part drawn, in points, from the page's top: all of it,
     /// or `tallest` of it. `scale` is pixels a point: the screen's, or less
     /// for a picture past `budget`. Nil for a page with no size.
-    static func raster(_ page: CGSize, backing: CGFloat, tallest: CGFloat = SnapGeometry.tallest,
-                       budget: CGFloat = SnapGeometry.budget) -> (size: CGSize, scale: CGFloat, cropped: Bool)? {
-        guard page.width >= 2, page.height >= 2 else { return nil }
+    static func raster(
+        _ page: CGSize,
+        backing: CGFloat,
+        tallest: CGFloat = SnapGeometry.tallest,
+        budget: CGFloat = SnapGeometry.budget
+    ) -> (size: CGSize, scale: CGFloat, cropped: Bool)? {
+        guard page.width >= 2, page.height >= 2 else {
+            return nil
+        }
         let size = CGSize(width: page.width.rounded(.down), height: min(page.height, tallest).rounded(.down))
         var scale = backing
         let pixels = size.width * size.height * scale * scale
-        if pixels > budget { scale = (budget / (size.width * size.height)).squareRoot() }
+        if pixels > budget {
+            scale = (budget / (size.width * size.height)).squareRoot()
+        }
         return (size, scale, page.height > tallest)
     }
 
@@ -143,15 +174,31 @@ enum SnapGeometry {
     /// `scale` pixels a point, on white as the page's own ground is.
     static func draw(pdf data: Data, page: CGSize? = nil, backing: CGFloat) -> (image: NSImage, cropped: Bool)? {
         guard let provider = CGDataProvider(data: data as CFData),
-              let document = CGPDFDocument(provider), let first = document.page(at: 1) else { return nil }
+              let document = CGPDFDocument(provider),
+              let first = document.page(at: 1) else {
+            return nil
+        }
         let box = first.getBoxRect(.mediaBox)
-        guard let plan = raster(page ?? box.size, backing: backing) else { return nil }
+        guard let plan = raster(page ?? box.size, backing: backing) else {
+            return nil
+        }
         let (size, scale, cropped) = plan
         let wide = Int((size.width * scale).rounded(.down)), high = Int((size.height * scale).rounded(.down))
-        guard wide > 0, high > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
+        guard wide > 0,
+              high > 0,
+              let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: wide,
+                  height: high,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: srgb,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else {
+            return nil
+        }
         context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: wide, height: high))
         context.interpolationQuality = .high
@@ -160,7 +207,9 @@ enum SnapGeometry {
         // the bitmap's, so a page cut short keeps its top.
         context.translateBy(x: -box.minX, y: size.height - box.maxY)
         context.drawPDFPage(first)
-        guard let cg = context.makeImage() else { return nil }
+        guard let cg = context.makeImage() else {
+            return nil
+        }
         return (NSImage(cgImage: cg, size: size), cropped)
     }
 
@@ -184,10 +233,17 @@ enum SnapGeometry {
     /// The picture as a PNG at its full resolution, tagged with its size in
     /// points so a Retina capture opens at the size it was on screen.
     static func png(_ image: NSImage) -> (png: Data, tiff: Data)? {
-        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return nil
+        }
         let rep = NSBitmapImageRep(cgImage: cg)
-        if image.size.width > 0, image.size.height > 0 { rep.size = image.size }
-        guard let png = rep.representation(using: .png, properties: [:]), let tiff = rep.tiffRepresentation else { return nil }
+        if image.size.width > 0, image.size.height > 0 {
+            rep.size = image.size
+        }
+        guard let png = rep.representation(using: .png, properties: [:]),
+              let tiff = rep.tiffRepresentation else {
+            return nil
+        }
         return (png, tiff)
     }
 
@@ -211,7 +267,9 @@ enum SnapGeometry {
     /// for the layer's outline.
     static var accent: String {
         let color = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-        func byte(_ part: CGFloat) -> Int { Int((part * 255).rounded()) }
+        func byte(_ part: CGFloat) -> Int {
+            Int((part * 255).rounded())
+        }
         return "\(byte(color.redComponent)), \(byte(color.greenComponent)), \(byte(color.blueComponent))"
     }
 
@@ -502,26 +560,40 @@ extension Browser {
     /// Capture… in the View menu: the layer goes up over the page in
     /// front, or, if it is already up, comes down.
     func toggleSnap() {
-        if snapping { return stopSnapping() }
-        guard prefs.capturesPages, let tab = active, tab.isWeb else { return }
+        if snapping {
+            return stopSnapping()
+        }
+        guard prefs.capturesPages, let tab = active, tab.isWeb else {
+            return
+        }
         // One pointing mode at a time.
-        if veiling { toggleHiding() }
+        if veiling {
+            toggleHiding()
+        }
         snapping = true
         snapTab = tab
         tab.web.callInSearch(SnapGeometry.script + """
 
         return await new Promise(function (answer) { window.__officeCapture.on(answer, accent); });
         """, arguments: ["accent": SnapGeometry.accent]) { [weak self, weak tab] value in
-            guard let self, let tab, snapTab === tab else { return }
+            guard let self, let tab, snapTab === tab else {
+                return
+            }
             snapping = false
             snapTab = nil
-            guard let choice = SnapGeometry.Choice(value) else { return }
+            guard let choice = SnapGeometry.Choice(value) else {
+                return
+            }
             // A test run keeps out of the Mac's clipboard and Downloads.
             if Store.testing {
                 let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("search-bench-snap")
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                snap(choice, in: tab, folder: folder,
-                     board: NSPasteboard(name: NSPasteboard.Name("search.bench.snap"))) { taken in
+                snap(
+                    choice,
+                    in: tab,
+                    folder: folder,
+                    board: NSPasteboard(name: NSPasteboard.Name("search.bench.snap"))
+                ) { taken in
                     SnapGeometry.taken = taken.merging(["kind": choice.kind.rawValue]) { $1 }
                 }
             } else {
@@ -542,8 +614,14 @@ extension Browser {
     /// The bench's way in, past the layer: the same picture, written to
     /// `file` (or into `folder`, unless Copy captures only is on) and
     /// copied to `board` rather than to Downloads and the Mac's clipboard.
-    func snap(_ choice: SnapGeometry.Choice, in tab: Tab, to file: URL? = nil, folder: URL? = nil,
-              board: NSPasteboard = .general, finished: (([String: Any]) -> Void)? = nil) {
+    func snap(
+        _ choice: SnapGeometry.Choice,
+        in tab: Tab,
+        to file: URL? = nil,
+        folder: URL? = nil,
+        board: NSPasteboard = .general,
+        finished: (([String: Any]) -> Void)? = nil
+    ) {
         let web = tab.web
         let backing = web.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         guard let plan = SnapGeometry.plan(choice, zoom: web.pageZoom, backing: backing) else {
@@ -558,8 +636,16 @@ extension Browser {
             finished?(["error": reason ?? "no picture"])
         }
         let done: (NSImage, Bool) -> Void = { [weak self] image, cropped in
-            self?.keep(image, cropped: cropped, rect: plan.rect, passing: passing, file: file, board: board,
-                       failed: failed, finished: finished)
+            self?.keep(
+                image,
+                cropped: cropped,
+                rect: plan.rect,
+                passing: passing,
+                file: file,
+                board: board,
+                failed: failed,
+                finished: finished
+            )
         }
         // The whole page: as a PDF, which has all of it, drawn at the
         // screen's scale. takeSnapshot leaves white what is off screen.
@@ -568,7 +654,10 @@ extension Browser {
                 MainActor.assumeIsolated {
                     switch result {
                     case .success(let pdf):
-                        guard let drawn = SnapGeometry.draw(pdf: pdf, backing: backing) else { return failed("no page in the PDF") }
+                        guard let drawn = SnapGeometry.draw(pdf: pdf, backing: backing)
+                        else {
+                            return failed("no page in the PDF")
+                        }
                         done(drawn.image, drawn.cropped)
                     case .failure(let error):
                         failed(error.localizedDescription)
@@ -581,37 +670,60 @@ extension Browser {
         config.rect = plan.rect
         // After the layer has gone from the screen, so it is never in it.
         config.afterScreenUpdates = true
-        if let width = plan.width { config.snapshotWidth = NSNumber(value: Double(width)) }
+        if let width = plan.width {
+            config.snapshotWidth = NSNumber(value: Double(width))
+        }
         web.takeSnapshot(with: config) { image, error in
             MainActor.assumeIsolated {
-                guard let image else { return failed(error?.localizedDescription) }
+                guard let image else {
+                    return failed(error?.localizedDescription)
+                }
                 done(image, plan.cropped)
             }
         }
     }
 
     /// The picture on the clipboard and in its file, if it has one, and said so.
-    private func keep(_ image: NSImage, cropped: Bool, rect: CGRect, passing: Bool, file: URL?, board: NSPasteboard,
-                      failed: (String?) -> Void, finished: (([String: Any]) -> Void)?) {
-        guard let data = SnapGeometry.png(image) else { return failed("no PNG") }
+    private func keep(
+        _ image: NSImage,
+        cropped: Bool,
+        rect: CGRect,
+        passing: Bool,
+        file: URL?,
+        board: NSPasteboard,
+        failed: (String?) -> Void,
+        finished: (([String: Any]) -> Void)?
+    ) {
+        guard let data = SnapGeometry.png(image) else {
+            return failed("no PNG")
+        }
         SnapGeometry.copy(png: data.png, tiff: data.tiff, passing: passing, to: board)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let wrote = file.map { (try? data.png.write(to: $0, options: .atomic)) != nil } ?? false
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self else {
+                    return
+                }
                 let copied = cropped ? "The top of the page copied" : "Copied"
                 if let file, wrote {
-                    self.announce("\(copied) and saved to \(file.deletingLastPathComponent().lastPathComponent)", file: file)
+                    self.announce(
+                        "\(copied) and saved to \(file.deletingLastPathComponent().lastPathComponent)",
+                        file: file
+                    )
                 } else if file == nil {
                     self.announce(copied)
                 } else {
                     self.announce("\(copied), but couldn't save it")
                 }
                 let rep = NSBitmapImageRep(data: data.png)
-                finished?(["path": wrote ? file?.path ?? "" : "", "width": rep?.pixelsWide ?? 0,
-                           "height": rep?.pixelsHigh ?? 0, "points": [image.size.width, image.size.height],
-                           "rect": [rect.minX, rect.minY, rect.width, rect.height],
-                           "cropped": cropped])
+                finished?([
+                    "path": wrote ? file?.path ?? "" : "",
+                    "width": rep?.pixelsWide ?? 0,
+                    "height": rep?.pixelsHigh ?? 0,
+                    "points": [image.size.width, image.size.height],
+                    "rect": [rect.minX, rect.minY, rect.width, rect.height],
+                    "cropped": cropped,
+                ])
             }
         }
     }

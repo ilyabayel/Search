@@ -47,13 +47,15 @@ enum AdWalls {
     }
 
     static let sites: [Site] = [
-        Site(hosts: ["youmath.it"],
-             answered: [
-                 "https://htlb.casalemedia.com/openrtb/pbjs",
-                 "https://fastlane.rubiconproject.com/a/api/fastlane.json",
-                 "https://eus.rubiconproject.com/usync.html",
-             ],
-             google: true),
+        Site(
+            hosts: ["youmath.it"],
+            answered: [
+                "https://htlb.casalemedia.com/openrtb/pbjs",
+                "https://fastlane.rubiconproject.com/a/api/fastlane.json",
+                "https://eus.rubiconproject.com/usync.html",
+            ],
+            google: true
+        ),
         Site(hosts: ["chimica-online.it"], answered: [], google: true),
     ]
 
@@ -61,12 +63,16 @@ enum AdWalls {
     /// neutraliser of the first entry (`test.adWallHosts`).
     static var sitesThisRun: [Site] {
         guard Store.testing, let extra = Store.settings.stringArray(forKey: "test.adWallHosts"), !extra.isEmpty
-        else { return sites }
+        else {
+            return sites
+        }
         return sites + [Site(hosts: extra, answered: sites[0].answered, google: true)]
     }
 
     static func site(for host: String?) -> Site? {
-        guard let host = host?.lowercased() else { return nil }
+        guard let host = host?.lowercased() else {
+            return nil
+        }
         return sitesThisRun.first { site in
             site.hosts.contains { host == $0 || host.hasSuffix("." + $0) }
         }
@@ -76,7 +82,9 @@ enum AdWalls {
     /// Shield is off or paused there, or for a site not listed.
     @MainActor
     static func scripts(for host: String?) -> [WKUserScript] {
-        guard Shield.shared.enabled, !Shield.shared.isPaused(on: host), let site = site(for: host) else { return [] }
+        guard Shield.shared.enabled, !Shield.shared.isPaused(on: host), let site = site(for: host) else {
+            return []
+        }
         return [Armed.script(page(site), .atDocumentStart, mainFrameOnly: true, in: .page)]
     }
 

@@ -86,32 +86,60 @@ enum SyncSettings {
 
     /// Their keys, readable anywhere (SyncItems.understood).
     static let known: Set<String> = [
-        "look", "glyph", "search.engine", "search.custom", "search.customSuggest", "search.suggest",
-        "search.keywords", "spaces",
-        "pins.list", "pins.home", "tabs.close.after", "tabs.newPlace", "tabs.shortcuts", "shield",
-        "privacy.clickIDs", "privacy.gpc", "bookmarks.bar", "bookmarks.side", "quit.confirm",
+        "look",
+        "glyph",
+        "search.engine",
+        "search.custom",
+        "search.customSuggest",
+        "search.suggest",
+        "search.keywords",
+        "spaces",
+        "pins.list",
+        "pins.home",
+        "tabs.close.after",
+        "tabs.newPlace",
+        "tabs.shortcuts",
+        "shield",
+        "privacy.clickIDs",
+        "privacy.gpc",
+        "bookmarks.bar",
+        "bookmarks.side",
+        "quit.confirm",
     ]
 
     /// A setting whose switch was taken out: read and sent as before, never
     /// taken from another Mac outside a test world.
     private static func retired(_ setting: Setting) -> Setting {
         Setting(key: setting.key, read: setting.read, write: { prefs, text in
-            if Retired.synced { setting.write(prefs, text) }
+            if Retired.synced {
+                setting.write(prefs, text)
+            }
         })
     }
 
-    private static func coded<T: Codable & Equatable>(_ key: String, _ path: ReferenceWritableKeyPath<Preferences, T>) -> Setting {
+    private static func coded<T: Codable & Equatable>(
+        _ key: String,
+        _ path: ReferenceWritableKeyPath<Preferences, T>
+    ) -> Setting {
         Setting(key: key, read: { SyncMerge.text($0[keyPath: path]) }, write: { prefs, text in
-            guard let value = SyncMerge.value(T.self, text), prefs[keyPath: path] != value else { return }
+            guard let value = SyncMerge.value(T.self, text), prefs[keyPath: path] != value else {
+                return
+            }
             prefs[keyPath: path] = value
         })
     }
 
-    private static func raw<T: RawRepresentable & Equatable>(_ key: String, _ path: ReferenceWritableKeyPath<Preferences, T>) -> Setting
+    private static func raw<T: RawRepresentable & Equatable>(
+        _ key: String,
+        _ path: ReferenceWritableKeyPath<Preferences, T>
+    ) -> Setting
         where T.RawValue: Codable {
         Setting(key: key, read: { SyncMerge.text($0[keyPath: path].rawValue) }, write: { prefs, text in
-            guard let raw = SyncMerge.value(T.RawValue.self, text), let value = T(rawValue: raw),
-                  prefs[keyPath: path] != value else { return }
+            guard let raw = SyncMerge.value(T.RawValue.self, text),
+                  let value = T(rawValue: raw),
+                  prefs[keyPath: path] != value else {
+                return
+            }
             prefs[keyPath: path] = value
         })
     }
@@ -122,8 +150,11 @@ enum SyncSettings {
     /// setting reads as what the Macs last agreed (`agreed`), and is taken.
     static let defaultChanged: Set<String> = ["glyph"]
 
-    @MainActor static func items(_ prefs: Preferences, agreed: [String: String] = [:],
-                                 store: UserDefaults = Store.settings) -> [String: String] {
+    @MainActor static func items(
+        _ prefs: Preferences,
+        agreed: [String: String] = [:],
+        store: UserDefaults = Store.settings
+    ) -> [String: String] {
         var out: [String: String] = [:]
         for setting in all {
             let key = "set:" + setting.key
@@ -138,7 +169,9 @@ enum SyncSettings {
 
     @MainActor static func apply(_ live: [String: String], to prefs: Preferences) {
         for setting in all {
-            if let text = live["set:" + setting.key] { setting.write(prefs, text) }
+            if let text = live["set:" + setting.key] {
+                setting.write(prefs, text)
+            }
         }
     }
 }
@@ -155,7 +188,9 @@ final class Sync: ObservableObject {
     /// The other Macs whose files were read, by name.
     @Published private(set) var others: [String] = []
 
-    var on: Bool { folder != nil }
+    var on: Bool {
+        folder != nil
+    }
 
     nonisolated static let folderKey = "sync.folder"
     nonisolated static let deviceKey = "sync.device"
@@ -173,13 +208,19 @@ final class Sync: ObservableObject {
     /// file in the folder, so this one makes its own (ICloudLedger.claimed).
     nonisolated static func device(in defaults: UserDefaults, mac: String?) -> String {
         let keptMac = defaults.string(forKey: deviceMacKey)
-        if let kept = defaults.string(forKey: deviceKey), !kept.isEmpty, keptMac == nil || mac == nil || keptMac == mac {
-            if keptMac == nil, let mac { defaults.set(mac, forKey: deviceMacKey) }
+        if let kept = defaults.string(forKey: deviceKey),
+           !kept.isEmpty,
+           keptMac == nil || mac == nil || keptMac == mac {
+            if keptMac == nil, let mac {
+                defaults.set(mac, forKey: deviceMacKey)
+            }
             return kept
         }
         let made = UUID().uuidString
         defaults.set(made, forKey: deviceKey)
-        if let mac { defaults.set(mac, forKey: deviceMacKey) }
+        if let mac {
+            defaults.set(mac, forKey: deviceMacKey)
+        }
         return made
     }
 
@@ -198,7 +239,9 @@ final class Sync: ObservableObject {
 
     /// At launch: carries on if it was on.
     func start() {
-        guard folder == nil, let path = Store.settings.string(forKey: Sync.folderKey), !path.isEmpty else { return }
+        guard folder == nil, let path = Store.settings.string(forKey: Sync.folderKey), !path.isEmpty else {
+            return
+        }
         folder = URL(fileURLWithPath: path, isDirectory: true)
         begin()
     }
@@ -213,8 +256,12 @@ final class Sync: ObservableObject {
         panel.prompt = "Sync Here"
         let drive = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
-        if FileManager.default.fileExists(atPath: drive.path) { panel.directoryURL = drive }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if FileManager.default.fileExists(atPath: drive.path) {
+            panel.directoryURL = drive
+        }
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return
+        }
         turnOn(url)
     }
 
@@ -222,7 +269,9 @@ final class Sync: ObservableObject {
         stop()
         // Always as a Mac joining: what it agreed with another folder, or
         // with this one long ago, says nothing about what is there now.
-        for scope in scopes { try? FileManager.default.removeItem(at: Sync.stateFile(scope)) }
+        for scope in scopes {
+            try? FileManager.default.removeItem(at: Sync.stateFile(scope))
+        }
         Store.settings.set(url.path, forKey: Sync.folderKey)
         folder = url
         begin()
@@ -234,10 +283,13 @@ final class Sync: ObservableObject {
     func turnOff() {
         if let root {
             for scope in scopes {
-                try? FileManager.default.removeItem(at: root.appendingPathComponent(scope).appendingPathComponent(device + ".json"))
+                try? FileManager.default
+                    .removeItem(at: root.appendingPathComponent(scope).appendingPathComponent(device + ".json"))
             }
         }
-        for scope in scopes { try? FileManager.default.removeItem(at: Sync.stateFile(scope)) }
+        for scope in scopes {
+            try? FileManager.default.removeItem(at: Sync.stateFile(scope))
+        }
         stop()
         Store.settings.removeObject(forKey: Sync.folderKey)
         folder = nil
@@ -266,13 +318,17 @@ final class Sync: ObservableObject {
         timer = nil
         pending?.cancel()
         pending = nil
-        for watcher in watchers.values { watcher.cancel() }
+        for watcher in watchers.values {
+            watcher.cancel()
+        }
         watchers = [:]
     }
 
     /// A pass a moment from now; anything else that changes meanwhile joins it.
     private func schedule(after delay: TimeInterval = 2) {
-        guard on, !running else { return }
+        guard on, !running else {
+            return
+        }
         pending?.cancel()
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.pass() } }
         pending = work
@@ -281,15 +337,23 @@ final class Sync: ObservableObject {
 
     // MARK: - where
 
-    private var root: URL? { folder?.appendingPathComponent(Sync.inside, isDirectory: true) }
+    private var root: URL? {
+        folder?.appendingPathComponent(Sync.inside, isDirectory: true)
+    }
 
-    private var scopes: [String] { ["app"] + Profiles.shared.list.map { Sync.scope($0.id) } }
+    private var scopes: [String] {
+        ["app"] + Profiles.shared.list.map { Sync.scope($0.id) }
+    }
 
-    nonisolated static func scope(_ profile: UUID) -> String { "profile-" + profile.uuidString }
+    nonisolated static func scope(_ profile: UUID) -> String {
+        "profile-" + profile.uuidString
+    }
 
     /// What this Mac last agreed with the folder, per scope: in Search's own
     /// folder, never in the shared one.
-    nonisolated static func stateFile(_ scope: String) -> URL { Store.file("sync-\(scope).json") }
+    nonisolated static func stateFile(_ scope: String) -> URL {
+        Store.file("sync-\(scope).json")
+    }
 
     // MARK: - a pass
 
@@ -299,7 +363,9 @@ final class Sync: ObservableObject {
     /// fifth of a second every time a pass followed a click (a space
     /// switched, a tab moved).
     func pass() {
-        guard let folder, let root, !running else { return }
+        guard let folder, let root, !running else {
+            return
+        }
         pending?.cancel()
         pending = nil
         // A folder not there — a disk not plugged in, Dropbox not running —
@@ -314,27 +380,50 @@ final class Sync: ObservableObject {
         let profiles = Profiles.shared.list.map(\.id)
         let started = generation
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self else {
+                return
+            }
             defer { self.running = false }
             var seen = Set<String>()
-            seen.formUnion(await self.run(scope: "app", in: root, current: { SyncSettings.items(prefs, agreed: $0) }, apply: { live in
-                SyncSettings.apply(live, to: prefs)
-            }, always: true, live: { [weak self] in
-                Sync.carriesOn(started: started, now: self?.generation, profile: nil, profiles: [])
-            }))
+            seen.formUnion(await self.run(
+                scope: "app",
+                in: root,
+                current: { SyncSettings.items(prefs, agreed: $0) },
+                apply: { live in
+                    SyncSettings.apply(live, to: prefs)
+                },
+                always: true,
+                live: { [weak self] in
+                    Sync.carriesOn(started: started, now: self?.generation, profile: nil, profiles: [])
+                }
+            ))
             for id in profiles where self.generation == started {
                 // A profile removed while the pass waited is left alone.
-                guard let profile = Profiles.shared.list.first(where: { $0.id == id }) else { continue }
-                seen.formUnion(await self.run(scope: Sync.scope(id), in: root,
-                                              current: { Sync.items(of: id, base: $0) },
-                                              apply: { Sync.apply($0, to: profile) },
-                                              live: { [weak self] in
-                    Sync.carriesOn(started: started, now: self?.generation, profile: id, profiles: Profiles.shared.list.map(\.id))
-                }))
+                guard let profile = Profiles.shared.list.first(where: { $0.id == id }) else {
+                    continue
+                }
+                seen.formUnion(await self.run(
+                    scope: Sync.scope(id),
+                    in: root,
+                    current: { Sync.items(of: id, base: $0) },
+                    apply: { Sync.apply($0, to: profile) },
+                    live: { [weak self] in
+                        Sync.carriesOn(
+                            started: started,
+                            now: self?.generation,
+                            profile: id,
+                            profiles: Profiles.shared.list.map(\.id)
+                        )
+                    }
+                ))
             }
-            guard self.generation == started else { return }
+            guard self.generation == started else {
+                return
+            }
             self.others = seen.sorted()
-            if self.problem == nil { self.lastSynced = Date() }
+            if self.problem == nil {
+                self.lastSynced = Date()
+            }
         }
     }
 
@@ -343,8 +432,12 @@ final class Sync: ObservableObject {
     /// `started`), nor for a profile deleted meanwhile, whose spaces, pins
     /// and bookmarks it would bring back.
     nonisolated static func carriesOn(started: Int, now: Int?, profile: UUID?, profiles: [UUID]) -> Bool {
-        guard now == started else { return false }
-        guard let profile else { return true }
+        guard now == started else {
+            return false
+        }
+        guard let profile else {
+            return true
+        }
         return profiles.contains(profile)
     }
 
@@ -357,7 +450,13 @@ final class Sync: ObservableObject {
         var written: SyncFile?
     }
 
-    nonisolated private static func read(folder: URL, state stateURL: URL, own: URL, scope: String, device: String) -> Read {
+    private nonisolated static func read(
+        folder: URL,
+        state stateURL: URL,
+        own: URL,
+        scope: String,
+        device: String
+    ) -> Read {
         let files = FileManager.default
         var out = Read()
         do {
@@ -366,7 +465,12 @@ final class Sync: ObservableObject {
             out.made = false
             return out
         }
-        out.state = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode([String: SyncEntry].self, from: $0) }
+        out.state = (try? Data(contentsOf: stateURL)).flatMap {
+            try? JSONDecoder().decode(
+                [String: SyncEntry].self,
+                from: $0
+            )
+        }
         for url in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
             let name = url.lastPathComponent
             // iCloud Drive keeps a file it has let go of as ".<name>.icloud",
@@ -376,15 +480,22 @@ final class Sync: ObservableObject {
                 try? files.startDownloadingUbiquitousItem(at: url)
                 continue
             }
-            guard name.hasSuffix(".json"), url != own else { continue }
-            if let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus,
+            guard name.hasSuffix(".json"), url != own else {
+                continue
+            }
+            if let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
+                .ubiquitousItemDownloadingStatus,
                status != .current {
                 try? files.startDownloadingUbiquitousItem(at: url)
                 continue
             }
-            guard let data = try? Data(contentsOf: url), data.count < 32 << 20,
-                  let file = SyncMerge.decode(data, scope: scope), file.device != device
-            else { continue }
+            guard let data = try? Data(contentsOf: url),
+                  data.count < 32 << 20,
+                  let file = SyncMerge.decode(data, scope: scope),
+                  file.device != device
+            else {
+                continue
+            }
             out.theirs.append(file.items)
             out.names.append(file.name ?? "Another Mac")
         }
@@ -397,9 +508,14 @@ final class Sync: ObservableObject {
     /// `always`: apply the merged items even when they match `current` —
     /// settings, whose `current` may stand in what was agreed for what this
     /// Mac shows (SyncSettings.defaultChanged); applying writes only what differs.
-    private func run(scope: String, in root: URL, current: ([String: String]) -> [String: String],
-                     apply: ([String: String]) -> Void, always: Bool = false,
-                     live: () -> Bool) async -> [String] {
+    private func run(
+        scope: String,
+        in root: URL,
+        current: ([String: String]) -> [String: String],
+        apply: ([String: String]) -> Void,
+        always: Bool = false,
+        live: () -> Bool
+    ) async -> [String] {
         let folder = root.appendingPathComponent(scope, isDirectory: true)
         let stateURL = Sync.stateFile(scope)
         let device = self.device
@@ -407,7 +523,9 @@ final class Sync: ObservableObject {
         let got = await Task.detached(priority: .utility) {
             Sync.read(folder: folder, state: stateURL, own: own, scope: scope, device: device)
         }.value
-        guard live() else { return [] }
+        guard live() else {
+            return []
+        }
         guard got.made else {
             problem = "Search can\u{2019}t write in that folder"
             return []
@@ -420,31 +538,57 @@ final class Sync: ObservableObject {
         // A Mac joining a folder other Macs already use takes what they
         // agreed where both have something; the first Mac there sets it.
         let here = current(SyncMerge.live(base))
-        let merged = SyncMerge.pass(current: here, base: got.state, theirs: got.theirs, device: device, now: now,
-                                    understood: SyncItems.understood)
+        let merged = SyncMerge.pass(
+            current: here,
+            base: got.state,
+            theirs: got.theirs,
+            device: device,
+            now: now,
+            understood: SyncItems.understood
+        )
         let live = SyncMerge.live(merged)
-        if live != here || always { apply(live) }
+        if live != here || always {
+            apply(live)
+        }
         // This Mac's file, only when it says something new.
         let name = Sync.macName
         let newFile = got.written?.items != merged || got.written?.name != name
         let changed = merged != base
-        guard changed || newFile else { return got.names }
+        guard changed || newFile else {
+            return got.names
+        }
         let started = generation
         await Task.detached(priority: .utility) {
             if changed, let data = try? JSONEncoder().encode(merged) {
-                try? FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? FileManager.default.createDirectory(
+                    at: stateURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 try? data.write(to: stateURL, options: .atomic)
             }
             if newFile {
-                let file = SyncFile(format: SyncMerge.format, device: device, name: name, scope: scope, written: now, items: merged)
-                if let data = SyncMerge.encode(file) { try? data.write(to: own, options: .atomic) }
+                let file = SyncFile(
+                    format: SyncMerge.format,
+                    device: device,
+                    name: name,
+                    scope: scope,
+                    written: now,
+                    items: merged
+                )
+                if let data = SyncMerge.encode(file) {
+                    try? data.write(to: own, options: .atomic)
+                }
             }
         }.value
         // Turned off or moved while writing: what was just written goes, as
         // Turn Off took it away (a new pass waits for `running`).
         if generation != started {
-            if changed { try? FileManager.default.removeItem(at: stateURL) }
-            if newFile { try? FileManager.default.removeItem(at: own) }
+            if changed {
+                try? FileManager.default.removeItem(at: stateURL)
+            }
+            if newFile {
+                try? FileManager.default.removeItem(at: own)
+            }
             return []
         }
         return got.names
@@ -452,10 +596,18 @@ final class Sync: ObservableObject {
 
     /// A file of another Mac arriving or changing: a pass soon.
     private func watch(_ folder: URL, scope: String) {
-        guard watchers[scope] == nil else { return }
+        guard watchers[scope] == nil else {
+            return
+        }
         let descriptor = open(folder.path, O_EVTONLY)
-        guard descriptor >= 0 else { return }
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename, .delete], queue: .main)
+        guard descriptor >= 0 else {
+            return
+        }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor,
+            eventMask: [.write, .rename, .delete],
+            queue: .main
+        )
         source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.schedule() } }
         source.setCancelHandler { close(descriptor) }
         source.resume()
@@ -475,9 +627,13 @@ final class Sync: ObservableObject {
         var folders: [UUID: [PinFolder]] = [:]
         for space in spaces {
             let defs = Pins.defs(space.id)
-            if !defs.isEmpty { bySpace[space.id] = defs }
+            if !defs.isEmpty {
+                bySpace[space.id] = defs
+            }
             let kept = PinFolders.folders(space.id)
-            if !kept.isEmpty { folders[space.id] = kept }
+            if !kept.isEmpty {
+                folders[space.id] = kept
+            }
         }
         var out = SyncItems.spaces(spaces, base: base)
         out.merge(SyncItems.pins(bySpace: bySpace, shared: Pins.shared(profile), base: base)) { a, _ in a }
@@ -505,11 +661,15 @@ final class Sync: ObservableObject {
         for space in spaces {
             let local = PinFolders.folders(space.id)
             let folders = PinTree.sanitized(SyncItems.applyPinFolders(live, space: space.id, local: local))
-            if folders != local { PinFolders.set(space.id, folders, from: nil) }
+            if folders != local {
+                PinFolders.set(space.id, folders, from: nil)
+            }
         }
 
         var localPins: [UUID: [PinDef]] = [:]
-        for space in spaces { localPins[space.id] = Pins.defs(space.id) }
+        for space in spaces {
+            localPins[space.id] = Pins.defs(space.id)
+        }
         let pins = SyncItems.applyPins(live, spaces: spaces.map(\.id), local: localPins, localShared: Pins.shared(id))
         Pins.adopt(pins.bySpace, in: spaces.map(\.id), shared: pins.shared, profile: id)
 
@@ -519,7 +679,8 @@ final class Sync: ObservableObject {
     /// A space deleted on another Mac: as Delete Space does here — its tabs,
     /// its pins, and, for one with sign-ins of its own, those too.
     private static func removeSpace(_ space: Space, profile: UUID) {
-        if let window = Browsers.all.first(where: { $0.profileID == profile && !$0.isPopup && $0.spaces.contains { $0.id == space.id } }) {
+        if let window = Browsers.all
+            .first(where: { $0.profileID == profile && !$0.isPopup && $0.spaces.contains { $0.id == space.id } }) {
             window.deleteSpace(space.id, bySync: true)
             return
         }
@@ -527,20 +688,30 @@ final class Sync: ObservableObject {
         Session.erase(space: space.id, .bySync)
         Pins.forget(space.id)
         Twins.forget(space.id)
-        if space.sharesSignIns != true { Spaces.erase(space.id) }
+        if space.sharesSignIns != true {
+            Spaces.erase(space.id)
+        }
     }
 
     // MARK: - for Settings
 
     /// Where, and when last, in a line.
     var summary: String {
-        guard let folder else { return "" }
+        guard let folder else {
+            return ""
+        }
         var place = folder.path
         let drive = NSHomeDirectory() + "/Library/Mobile Documents/com~apple~CloudDocs"
-        if place.hasPrefix(drive) { place = "iCloud Drive" + place.dropFirst(drive.count) }
+        if place.hasPrefix(drive) {
+            place = "iCloud Drive" + place.dropFirst(drive.count)
+        }
         place = place.replacingOccurrences(of: NSHomeDirectory(), with: "~")
-        if let problem { return "\(place): \(problem.lowercased())" }
-        guard let lastSynced else { return place }
+        if let problem {
+            return "\(place): \(problem.lowercased())"
+        }
+        guard let lastSynced else {
+            return place
+        }
         let when = RelativeDateTimeFormatter().localizedString(for: lastSynced, relativeTo: Date())
         let with = others.isEmpty ? "no other Mac yet" : others.joined(separator: ", ")
         return "\(place) · \(with) · \(when)"

@@ -23,18 +23,29 @@ enum SyncDefault {
     /// through, a choice of what tabs wear, the passkey lines every launch
     /// has written since 1.0.1, the window's frame AppKit keeps, and either
     /// switch already set.
-    static let traces = ["welcomed", "glyph", "passkeys.for", "passkeys.entitled",
-                         "NSWindow Frame search", ICloudSync.onKey, "handoff"]
+    static let traces = [
+        "welcomed",
+        "glyph",
+        "passkeys.for",
+        "passkeys.entitled",
+        "NSWindow Frame search",
+        ICloudSync.onKey,
+        "handoff",
+    ]
 
     /// One time only, before Preferences reads or writes a line: a Search
     /// folder (`ranBefore`) or any trace means an install from before.
     static func settle(_ store: UserDefaults, ranBefore: Bool) {
-        guard store.string(forKey: key) == nil else { return }
+        guard store.string(forKey: key) == nil else {
+            return
+        }
         let before = ranBefore || traces.contains { store.object(forKey: $0) != nil }
         store.set(before ? existing : new, forKey: key)
     }
 
-    static func isNew(_ store: UserDefaults) -> Bool { store.string(forKey: key) == new }
+    static func isNew(_ store: UserDefaults) -> Bool {
+        store.string(forKey: key) == new
+    }
 
     /// Where the welcome's two switches start: on for a new install that
     /// hasn't been through the welcome yet; otherwise as they are, so the
@@ -45,16 +56,26 @@ enum SyncDefault {
 
     /// The same, for this Mac as it stands.
     @MainActor static func startsNow() -> (sync: Bool, handoff: Bool) {
-        starts(new: isNew(Store.settings), welcomed: Shared.prefs.welcomed,
-               syncOn: ICloudSync.shared.on, handoffOn: Shared.prefs.handoff)
+        starts(
+            new: isNew(Store.settings),
+            welcomed: Shared.prefs.welcomed,
+            syncOn: ICloudSync.shared.on,
+            handoffOn: Shared.prefs.handoff
+        )
     }
 
     /// The welcome left: the two switches as they stand there take effect,
     /// and only now. Sync where this build can't reach iCloud keeps the
     /// choice and waits (ICloudSync.turnOnOrWait).
     @MainActor static func welcomeLeft(sync: Bool, handoff: Bool, prefs: Preferences, icloud: ICloudSync) {
-        if prefs.handoff != handoff { prefs.handoff = handoff }
-        if sync, !icloud.on { icloud.turnOnOrWait() }
-        if !sync, icloud.on { icloud.turnOff() }
+        if prefs.handoff != handoff {
+            prefs.handoff = handoff
+        }
+        if sync, !icloud.on {
+            icloud.turnOnOrWait()
+        }
+        if !sync, icloud.on {
+            icloud.turnOff()
+        }
     }
 }

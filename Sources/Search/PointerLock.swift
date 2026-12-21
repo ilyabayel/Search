@@ -43,9 +43,15 @@ final class PointerLock {
     /// in a coding agent's tab, only in the tab in front, and only right
     /// after a real click or key in the page.
     nonisolated static func refusal(agent: Bool, front: Bool, input: Bool) -> String? {
-        if agent { return "agent" }
-        if !front { return "not in front" }
-        if !input { return "no gesture" }
+        if agent {
+            return "agent"
+        }
+        if !front {
+            return "not in front"
+        }
+        if !input {
+            return "no gesture"
+        }
         return nil
     }
 
@@ -57,8 +63,14 @@ final class PointerLock {
             answer(false)
         }
         asked += 1
-        guard let page = webView as? PageView, let tab = browser.tab(for: webView) else { return refuse("not a tab") }
-        if let why = Self.refusal(agent: tab.agent, front: tab.id == browser.activeID, input: tab.popupGesture.recent()) {
+        guard let page = webView as? PageView, let tab = browser.tab(for: webView) else {
+            return refuse("not a tab")
+        }
+        if let why = Self.refusal(
+            agent: tab.agent,
+            front: tab.id == browser.activeID,
+            input: tab.popupGesture.recent()
+        ) {
             return refuse(why)
         }
         answered = "granted"
@@ -70,7 +82,9 @@ final class PointerLock {
     /// WebKit's word that the page no longer has the pointer: Escape, the
     /// page letting go, the tab or window losing focus.
     func lost(_ webView: WKWebView) {
-        guard page === webView else { return }
+        guard page === webView else {
+            return
+        }
         release()
     }
 
@@ -79,10 +93,18 @@ final class PointerLock {
     /// lets the pointer go on it — and none of Search's own Escape jobs.
     /// True when it goes on to the page.
     func escape(_ event: NSEvent) -> Bool {
-        guard event.keyCode == 53, let page, let window = page.window, event.window === window else { return false }
-        if window.firstResponder !== page { window.makeFirstResponder(page) }
+        guard event.keyCode == 53, let page, let window = page.window, event.window === window else {
+            return false
+        }
+        if window.firstResponder !== page {
+            window.makeFirstResponder(page)
+        }
         // A test run held it only here: Escape lets it go here.
-        if Store.testing { release() } else { hide() }
+        if Store.testing {
+            release()
+        } else {
+            hide()
+        }
         return true
     }
 
@@ -100,7 +122,9 @@ final class PointerLock {
         self.expiry = expiry
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.shown, execute: expiry)
         // A test run never puts a window up: `showing` is what it reads.
-        guard !Store.testing, let window = page.window else { return }
+        guard !Store.testing, let window = page.window else {
+            return
+        }
         let panel = self.panel ?? PointerLockPanel()
         self.panel = panel
         if panel.parent !== window {
@@ -122,13 +146,17 @@ final class PointerLock {
         expiry?.cancel()
         expiry = nil
         showing = false
-        guard let panel, panel.parent != nil else { return }
+        guard let panel, panel.parent != nil else {
+            return
+        }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = Motion.reduced ? 0 : 0.2
             panel.animator().alphaValue = 0
         }, completionHandler: {
             MainActor.assumeIsolated {
-                guard !self.showing else { return }
+                guard !self.showing else {
+                    return
+                }
                 panel.parent?.removeChildWindow(panel)
                 panel.orderOut(nil)
             }
@@ -142,8 +170,12 @@ private final class PointerLockPanel: NSPanel {
     private let content = NSHostingView(rootView: PointerLockHint())
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 300, height: 36),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 36),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
         hidesOnDeactivate = false
         ignoresMouseEvents = true
         isOpaque = false
@@ -156,8 +188,12 @@ private final class PointerLockPanel: NSPanel {
         contentView = content
     }
 
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
+    override var canBecomeKey: Bool {
+        false
+    }
+    override var canBecomeMain: Bool {
+        false
+    }
 
     /// Centred across the page, a little below its top; `area` is the
     /// page's frame in the window.
@@ -166,8 +202,12 @@ private final class PointerLockPanel: NSPanel {
         let size = content.fittingSize
         let page = window.convertToScreen(area)
         content.frame = NSRect(origin: .zero, size: size)
-        setFrame(NSRect(x: (page.midX - size.width / 2).rounded(), y: page.maxY - 24 - size.height,
-                        width: size.width, height: size.height), display: false)
+        setFrame(NSRect(
+            x: (page.midX - size.width / 2).rounded(),
+            y: page.maxY - 24 - size.height,
+            width: size.width,
+            height: size.height
+        ), display: false)
     }
 }
 
@@ -183,8 +223,10 @@ private struct PointerLockHint: View {
                 .font(.system(size: 12, weight: .semibold))
                 .padding(.horizontal, 6)
                 .frame(height: 20)
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.6), lineWidth: 1)
+                )
             Text("to show your pointer")
         }
         .font(.system(size: 14, weight: .medium))

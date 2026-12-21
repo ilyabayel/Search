@@ -20,11 +20,16 @@ final class PinSpeakerTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        for window in windows { window.contentView = nil; window.close() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
         // Its pins unpinned: left in the space, the next test's window
         // (PinStuckTests) opened with them.
         for browser in browsers {
-            for tab in browser.tabs where tab.pin != nil { browser.unpin(tab) }
+            for tab in browser.tabs where tab.pin != nil {
+                browser.unpin(tab)
+            }
             browser.closeAll()
         }
         restore?()
@@ -126,8 +131,12 @@ final class PinSpeakerTests: XCTestCase {
 
     private func show<V: View>(_ view: V, width: CGFloat, height: CGFloat, dark: Bool) throws -> NSHostingView<V> {
         let host = NSHostingView(rootView: view)
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host
@@ -136,7 +145,9 @@ final class PinSpeakerTests: XCTestCase {
     }
 
     private func close(_ host: NSView) {
-        guard let window = host.window else { return }
+        guard let window = host.window else {
+            return
+        }
         window.contentView = nil
         window.close()
         windows.removeAll { $0 === window }
@@ -155,14 +166,20 @@ final class PinSpeakerTests: XCTestCase {
     }
 
     private func differs(_ a: Picture, _ b: Picture) -> Int {
-        guard a.rep.pixelsWide == b.rep.pixelsWide, a.rep.pixelsHigh == b.rep.pixelsHigh else { return Int.max }
+        guard a.rep.pixelsWide == b.rep.pixelsWide, a.rep.pixelsHigh == b.rep.pixelsHigh else {
+            return Int.max
+        }
         var count = 0
         for y in 0..<a.rep.pixelsHigh {
             for x in 0..<a.rep.pixelsWide {
                 guard let p = a.rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-                      let q = b.rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                      let q = b.rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else {
+                    continue
+                }
                 if abs(p.redComponent - q.redComponent) + abs(p.greenComponent - q.greenComponent)
-                    + abs(p.blueComponent - q.blueComponent) > 0.06 { count += 1 }
+                    + abs(p.blueComponent - q.blueComponent) > 0.06 {
+                    count += 1
+                }
             }
         }
         return count

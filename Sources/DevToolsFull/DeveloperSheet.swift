@@ -31,7 +31,9 @@ final class DeveloperSheets: ObservableObject {
 
     /// Takes down the sheet `id` asked for, if it is still the one up.
     func withdraw(_ id: UUID) {
-        if front?.id == id { front = nil }
+        if front?.id == id {
+            front = nil
+        }
     }
 
     /// Esc, a click on the dimmed ground, the card's own cross.
@@ -43,7 +45,9 @@ final class DeveloperSheets: ObservableObject {
 /// What a DevTools sheet's content calls to close itself.
 struct DeveloperDismissAction {
     var close: () -> Void = {}
-    func callAsFunction() { close() }
+    func callAsFunction() {
+        close()
+    }
 }
 
 private struct DeveloperDismissKey: EnvironmentKey {
@@ -58,13 +62,18 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func developerSheet<Sheet: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil,
-                                     @ViewBuilder content: @escaping () -> Sheet) -> some View {
+    func developerSheet<Sheet: View>(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Sheet
+    ) -> some View {
         modifier(DeveloperSheetModifier(isPresented: isPresented, onDismiss: onDismiss, sheet: content))
     }
 
-    func developerSheet<Item: Identifiable, Sheet: View>(item: Binding<Item?>,
-                                                         @ViewBuilder content: @escaping (Item) -> Sheet) -> some View {
+    func developerSheet<Item: Identifiable, Sheet: View>(
+        item: Binding<Item?>,
+        @ViewBuilder content: @escaping (Item) -> Sheet
+    ) -> some View {
         modifier(DeveloperItemSheetModifier(item: item, sheet: content))
     }
 }
@@ -83,7 +92,9 @@ private struct DeveloperSheetModifier<Sheet: View>: ViewModifier {
                     sheets.present(id: id, content: AnyView(sheet())) { isPresented = false }
                 } else {
                     sheets.withdraw(id)
-                    if was { onDismiss?() }
+                    if was {
+                        onDismiss?()
+                    }
                 }
             }
             .onDisappear { DeveloperSheets.shared.withdraw(id) }
@@ -118,7 +129,9 @@ struct DeveloperSheetLayer: View {
     @ObservedObject private var sheets = DeveloperSheets.shared
     @ObservedObject private var tools = DeveloperTools.shared
 
-    private var here: Bool { tools.session != nil }
+    private var here: Bool {
+        tools.session != nil
+    }
 
     var body: some View {
         GeometryReader { room in
@@ -135,8 +148,10 @@ struct DeveloperSheetLayer: View {
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { [sheets] in
                                 sheets.drawn = ($0, room.size)
                             }
-                            .frame(maxWidth: max(0, room.size.width - 2 * margin),
-                                   maxHeight: max(0, room.size.height - 2 * margin))
+                            .frame(
+                                maxWidth: max(0, room.size.width - 2 * margin),
+                                maxHeight: max(0, room.size.height - 2 * margin)
+                            )
                             .padding(margin)
                     }
                     .id(front.id)

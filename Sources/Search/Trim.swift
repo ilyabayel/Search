@@ -23,13 +23,15 @@ enum Trim {
     /// Growth worth a walk. Below this, what comes back isn't worth noticing.
     private static let margin: UInt64 = 64 << 20
     /// Read and written on `queue` only.
-    nonisolated(unsafe) private static var after: UInt64 = 0
+    private nonisolated(unsafe) static var after: UInt64 = 0
     private static let queue = DispatchQueue(label: "com.officecommun.search.trim", qos: .utility)
 
     /// Started once, at launch: the background is one moment to look.
     static func start() {
         NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification, object: nil, queue: nil
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: nil
         ) { _ in look() }
     }
 
@@ -39,10 +41,14 @@ enum Trim {
         queue.asyncAfter(deadline: .now() + 2) { lookNow() }
     }
 
-    private static func look() { queue.async { lookNow() } }
+    private static func look() {
+        queue.async { lookNow() }
+    }
 
     private static func lookNow() {
-        guard footprint() > after + margin else { return }
+        guard footprint() > after + margin else {
+            return
+        }
         malloc_zone_pressure_relief(nil, 0)
         after = footprint()
     }

@@ -30,15 +30,21 @@ struct DeveloperStorageItemEditor: View {
                     .font(DeveloperToolsStyle.code)
                     .frame(height: 120)
                     .scrollContentBackground(.hidden)
-                    .background(Color.primary.opacity(0.045),
-                                in: RoundedRectangle(cornerRadius: DeveloperToolsStyle.controlRadius))
+                    .background(
+                        Color.primary.opacity(0.045),
+                        in: RoundedRectangle(cornerRadius: DeveloperToolsStyle.controlRadius)
+                    )
                     .accessibilityLabel("Value")
             } else if problem == nil {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 50)
             }
-            if let problem { Text(problem).foregroundStyle(.secondary).textSelection(.enabled) }
+            if let problem {
+                Text(problem).foregroundStyle(.secondary).textSelection(.enabled)
+            }
             HStack {
-                if saving { ProgressView().controlSize(.small) }
+                if saving {
+                    ProgressView().controlSize(.small)
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { save() }
@@ -54,7 +60,10 @@ struct DeveloperStorageItemEditor: View {
 
     private func load() async {
         draftKey = key
-        guard let previous else { loaded = true; return }
+        guard let previous else {
+            loaded = true
+            return
+        }
         do {
             let value = try await DeveloperApplication.storageValue(of: previous, in: session)
             original = value
@@ -66,9 +75,14 @@ struct DeveloperStorageItemEditor: View {
     }
 
     private func save() {
-        guard let page, !saving else { return }
+        guard let page, !saving else {
+            return
+        }
         let changedValue = original != draftValue
-        if previous != nil, draftKey == key, !changedValue { dismiss(); return }
+        if previous != nil, draftKey == key, !changedValue {
+            dismiss()
+            return
+        }
         saving = true
         problem = nil
         let value = previous == nil || changedValue ? draftValue : nil
@@ -76,9 +90,15 @@ struct DeveloperStorageItemEditor: View {
         Task {
             defer { saving = false }
             do {
-                try await DeveloperApplication.setStorageItem(key: key, value: value, replacing: previous,
-                                                              persistent: persistent, in: session, address: page,
-                                                              origin: origin)
+                try await DeveloperApplication.setStorageItem(
+                    key: key,
+                    value: value,
+                    replacing: previous,
+                    persistent: persistent,
+                    in: session,
+                    address: page,
+                    origin: origin
+                )
                 didSave()
             } catch {
                 problem = (error as? DeveloperApplication.Issue)?.errorDescription ?? error.localizedDescription
@@ -108,14 +128,23 @@ struct DeveloperCookieEditor: View {
             Text(previous == nil ? "Add Cookie" : "Edit Cookie").font(.headline).accessibilityAddTraits(.isHeader)
             if loaded {
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-                    GridRow { Text("Name"); TextField("Name", text: $draft.name).labelsHidden() }
-                    GridRow { Text("Value"); TextField("Value", text: $draft.value).labelsHidden() }
+                    GridRow {
+                        Text("Name")
+                        TextField("Name", text: $draft.name).labelsHidden()
+                    }
+                    GridRow {
+                        Text("Value")
+                        TextField("Value", text: $draft.value).labelsHidden()
+                    }
                     GridRow {
                         Text("Domain")
                         TextField(page?.host() ?? "Host only", text: $draft.domain).labelsHidden()
                             .help("Leave empty for a host-only cookie")
                     }
-                    GridRow { Text("Path"); TextField("Path", text: $draft.path).labelsHidden() }
+                    GridRow {
+                        Text("Path")
+                        TextField("Path", text: $draft.path).labelsHidden()
+                    }
                     GridRow {
                         Text("Expires")
                         HStack {
@@ -148,9 +177,13 @@ struct DeveloperCookieEditor: View {
             } else if problem == nil {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 50)
             }
-            if let problem { Text(problem).foregroundStyle(.secondary).textSelection(.enabled) }
+            if let problem {
+                Text(problem).foregroundStyle(.secondary).textSelection(.enabled)
+            }
             HStack {
-                if saving { ProgressView().controlSize(.small) }
+                if saving {
+                    ProgressView().controlSize(.small)
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { save() }
@@ -165,10 +198,16 @@ struct DeveloperCookieEditor: View {
     }
 
     private func load() async {
-        guard let previous else { loaded = true; return }
+        guard let previous else {
+            loaded = true
+            return
+        }
         do {
             draft = try await DeveloperApplication.cookieDraft(for: previous, in: session)
-            if let date = draft.expires { expires = date; sessionOnly = false }
+            if let date = draft.expires {
+                expires = date
+                sessionOnly = false
+            }
             loaded = true
         } catch {
             problem = (error as? DeveloperApplication.Issue)?.errorDescription ?? error.localizedDescription
@@ -176,7 +215,9 @@ struct DeveloperCookieEditor: View {
     }
 
     private func save() {
-        guard let page, !saving else { return }
+        guard let page, !saving else {
+            return
+        }
         var cookie = draft
         cookie.expires = sessionOnly ? nil : expires
         saving = true
@@ -184,8 +225,13 @@ struct DeveloperCookieEditor: View {
         Task {
             defer { saving = false }
             do {
-                try await DeveloperApplication.saveCookie(cookie, replacing: previous, in: session, address: page,
-                                                          origin: origin)
+                try await DeveloperApplication.saveCookie(
+                    cookie,
+                    replacing: previous,
+                    in: session,
+                    address: page,
+                    origin: origin
+                )
                 didSave()
             } catch {
                 problem = (error as? DeveloperApplication.Issue)?.errorDescription ?? error.localizedDescription
@@ -214,7 +260,9 @@ struct DeveloperStorageOverviewView: View {
                 Text("Usage").fontWeight(.semibold)
                 if let overview {
                     Text(usageText(overview)).textSelection(.enabled)
-                    if overview.persisted == true { Text("Storage is persistent.").foregroundStyle(.secondary) }
+                    if overview.persisted == true {
+                        Text("Storage is persistent.").foregroundStyle(.secondary)
+                    }
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 3) {
                         ForEach(overview.counts, id: \.0) { name, count in
                             GridRow {
@@ -226,8 +274,10 @@ struct DeveloperStorageOverviewView: View {
                     if let breakdown = overview.breakdown {
                         Text("Usage by type").fontWeight(.semibold)
                         DeveloperStorageBreakdownBar(breakdown: breakdown, sizes: overview.sizes)
-                        Text("WebKit reports a total only. Each type’s size is measured here from what the page stores (≈ marks an estimate); Other is what WebKit counts beyond them.")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(
+                            "WebKit reports a total only. Each type’s size is measured here from what the page stores (≈ marks an estimate); Other is what WebKit counts beyond them."
+                        )
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Toggle("Simulate custom storage quota", isOn: .constant(false))
                         .toggleStyle(.developerCheckbox)
@@ -244,7 +294,9 @@ struct DeveloperStorageOverviewView: View {
                 Text("Clear site data").fontWeight(.semibold)
                 Button("Clear site data") { clear() }
                     .disabled(chosen.isEmpty || clearing)
-                if let cleared { Text(cleared).foregroundStyle(.secondary) }
+                if let cleared {
+                    Text(cleared).foregroundStyle(.secondary)
+                }
                 Text("Application").foregroundStyle(.secondary)
                 toggle(.workers)
                 Text("Storage").foregroundStyle(.secondary)
@@ -259,16 +311,24 @@ struct DeveloperStorageOverviewView: View {
 
     private func toggle(_ kind: DeveloperSiteData) -> some View {
         Toggle(kind.rawValue, isOn: Binding(get: { chosen.contains(kind) }, set: { on in
-            if on { chosen.insert(kind) } else { chosen.remove(kind) }
+            if on {
+                chosen.insert(kind)
+            } else {
+                chosen.remove(kind)
+            }
         }))
         .toggleStyle(.developerCheckbox)
     }
 
     private func usageText(_ overview: DeveloperStorageOverview) -> String {
         let format = ByteCountFormatStyle(style: .file)
-        guard let usage = overview.usage else { return "WebKit did not report storage usage for this origin." }
+        guard let usage = overview.usage else {
+            return "WebKit did not report storage usage for this origin."
+        }
         let used = Int64(usage).formatted(format)
-        guard let quota = overview.quota else { return used + " used" }
+        guard let quota = overview.quota else {
+            return used + " used"
+        }
         return used + " used out of " + Int64(quota).formatted(format) + " storage quota"
     }
 
@@ -282,7 +342,9 @@ struct DeveloperStorageOverviewView: View {
     }
 
     private func clear() {
-        guard !clearing else { return }
+        guard !clearing else {
+            return
+        }
         clearing = true
         cleared = nil
         let kinds = chosen
@@ -290,7 +352,8 @@ struct DeveloperStorageOverviewView: View {
             defer { clearing = false }
             do {
                 let failed = try await DeveloperApplication.clearSiteData(kinds, in: session, address: page)
-                cleared = failed.isEmpty ? "Site data cleared." : "Could not clear: " + failed.joined(separator: ", ") + "."
+                cleared = failed.isEmpty ? "Site data cleared." : "Could not clear: " + failed
+                    .joined(separator: ", ") + "."
                 didClear()
             } catch {
                 cleared = (error as? DeveloperApplication.Issue)?.errorDescription ?? error.localizedDescription

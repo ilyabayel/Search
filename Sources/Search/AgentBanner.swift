@@ -72,7 +72,9 @@ struct AgentStatus: View {
 
     /// The card's height in the column: a row's, and a line more for
     /// "Always allowed".
-    static func cardHeight(row: CGFloat, auto: Bool) -> CGFloat { row + (auto ? 12 : 0) }
+    static func cardHeight(row: CGFloat, auto: Bool) -> CGFloat {
+        row + (auto ? 12 : 0)
+    }
 }
 
 private struct AgentStatusFace: View {
@@ -96,8 +98,10 @@ private struct AgentStatusFace: View {
                 }
                 .buttonStyle(.plain)
                 .shortcutHelp("\(AgentWords.short(session)). Click to stop it.", "file.stopAgent")
-            case .row: card
-            case .door: pill
+            case .row:
+                card
+            case .door:
+                pill
             }
         }
     }
@@ -166,7 +170,9 @@ private struct AgentStatusFace: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : Palette.muted)
-            if session.auto { always }
+            if session.auto {
+                always
+            }
         }
     }
 
@@ -288,12 +294,13 @@ struct AgentQuestion: View {
             // Ticked only by a fresh click on it, as Allow is pressed.
             Toggle("Let it see my open tabs", isOn: Binding(
                 get: { session.wantsTabs },
-                set: { _ in AgentControl.shared.toggleTabs(event: NSApp.currentEvent) }))
-                .toggleStyle(.checkbox)
-                .background(ClickSpot { AgentControl.shared.tabsBox = $0 })
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.ink)
-                .padding(.leading, 23)
+                set: { _ in AgentControl.shared.toggleTabs(event: NSApp.currentEvent) }
+            ))
+            .toggleStyle(.checkbox)
+            .background(ClickSpot { AgentControl.shared.tabsBox = $0 })
+            .font(.system(size: 12))
+            .foregroundStyle(Palette.ink)
+            .padding(.leading, 23)
             // Offered only for a program its signature names (AgentTrust);
             // otherwise, why not.
             if let why = session.noAlways {
@@ -305,20 +312,23 @@ struct AgentQuestion: View {
             } else {
                 Toggle("Always allow \(session.client)", isOn: Binding(
                     get: { session.wantsAlways },
-                    set: { _ in AgentControl.shared.toggleAlways(event: NSApp.currentEvent) }))
-                    .toggleStyle(.checkbox)
-                    .background(ClickSpot { AgentControl.shared.alwaysBox = $0 })
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.leading, 23)
-                    .help(alwaysHelp)
+                    set: { _ in AgentControl.shared.toggleAlways(event: NSApp.currentEvent) }
+                ))
+                .toggleStyle(.checkbox)
+                .background(ClickSpot { AgentControl.shared.alwaysBox = $0 })
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.ink)
+                .padding(.leading, 23)
+                .help(alwaysHelp)
             }
             HStack(spacing: 12) {
                 Spacer(minLength: 8)
                 // This one and every agent waiting its turn, and nobody new
                 // for a few seconds: always there, for a client that asks
                 // again each time it is told no.
-                Button { AgentControl.shared.answer(session, allow: false, all: true, event: NSApp.currentEvent) } label: {
+                Button {
+                    AgentControl.shared.answer(session, allow: false, all: true, event: NSApp.currentEvent)
+                } label: {
                     Text("Don't Allow All")
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
@@ -355,14 +365,18 @@ struct AgentQuestion: View {
     }
 
     private var alwaysHelp: String {
-        guard let launcher = session.launcher else { return "" }
+        guard let launcher = session.launcher else {
+            return ""
+        }
         return "Next time, if it is started by \(launcher.name), signed by \(launcher.who), and calls itself “\(session.client)”, "
             + "it is let in without asking, for 30 days at most and 7 after it was last used, seeing only its own tabs. "
             + "Stop shows as ever, and stopping it asks again next time. Forget it in Settings › About › Developer."
     }
 
     /// The name is the program's own word for itself; this is macOS's.
-    private var detail: String { AgentQuestion.detail(program: session.program, askedFor: session.askedFor) }
+    private var detail: String {
+        AgentQuestion.detail(program: session.program, askedFor: session.askedFor)
+    }
 
     /// Where it will work, said either way: an agent that named no space or
     /// profile works in the window in front, and the question says so
@@ -383,7 +397,9 @@ private struct ClickSpot: NSViewRepresentable {
     let made: (NSView) -> Void
 
     final class Spot: NSView {
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
     }
 
     func makeNSView(context: Context) -> NSView {

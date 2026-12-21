@@ -30,10 +30,17 @@ final class TabGroupDragOutTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        for window in windows { window.contentView = nil; window.close() }
-        for browser in browsers { browser.closeAll() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
+        for browser in browsers {
+            browser.closeAll()
+        }
         restorePreferences?()
-        if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
+        if let activationPolicy {
+            NSApp.setActivationPolicy(activationPolicy)
+        }
         TabDrag.testPointer = nil
         windows.removeAll()
         browsers.removeAll()
@@ -65,8 +72,14 @@ final class TabGroupDragOutTests: XCTestCase {
             ]
             let loose = [looseA: rect(160, 30), looseB: rect(200, 30)]
             let leaving: (CGPoint, UUID) -> LooseDrop? = { point, tab in
-                GroupDropFrames.leaving(point, frames: frames, loose: loose, groups: [group, other],
-                                        source: tab, vertical: vertical)
+                GroupDropFrames.leaving(
+                    point,
+                    frames: frames,
+                    loose: loose,
+                    groups: [group, other],
+                    source: tab,
+                    vertical: vertical
+                )
             }
             XCTAssertNil(leaving(point(75), source), "on its own place: it stays")
             XCTAssertNil(leaving(point(5), source), "along its own group's run: it stays")
@@ -74,13 +87,26 @@ final class TabGroupDragOutTests: XCTestCase {
             XCTAssertEqual(leaving(point(170), source), LooseDrop(before: looseA), "before the first in no group")
             XCTAssertEqual(leaving(point(195), source), LooseDrop(before: looseB), "between the two")
             XCTAssertEqual(leaving(point(260), source), LooseDrop(before: nil), "past them all: after the last")
-            XCTAssertEqual(leaving(point(95), source), LooseDrop(before: looseA), "between the groups: the first in no group")
+            XCTAssertEqual(
+                leaving(point(95), source),
+                LooseDrop(before: looseA),
+                "between the groups: the first in no group"
+            )
             XCTAssertNil(leaving(point(170), looseA), "a tab in no group leaves nothing")
             let aside = vertical ? CGPoint(x: 400, y: 170) : CGPoint(x: 170, y: 400)
             XCTAssertNil(leaving(aside, source), "off to the side of the row: not a place in it")
-            XCTAssertEqual(GroupDropFrames.leaving(point(260), frames: frames, loose: [:], groups: [group, other],
-                                                   source: source, vertical: vertical),
-                           LooseDrop(before: nil), "no tab in no group: at the end")
+            XCTAssertEqual(
+                GroupDropFrames.leaving(
+                    point(260),
+                    frames: frames,
+                    loose: [:],
+                    groups: [group, other],
+                    source: source,
+                    vertical: vertical
+                ),
+                LooseDrop(before: nil),
+                "no tab in no group: at the end"
+            )
         }
     }
 
@@ -117,7 +143,9 @@ final class TabGroupDragOutTests: XCTestCase {
         let browser = makeBrowser()
         let t = browser.tabs
         let group = browser.addTabGroup(containing: t[0])
-        for tab in t[1...3] { browser.move(tab, toGroup: group) }
+        for tab in t[1...3] {
+            browser.move(tab, toGroup: group)
+        }
         // A pair leaves whole and stays a pair.
         browser.pair(t[2], with: t[1], onLeft: false)
         XCTAssertNotNil(browser.split(for: t[1]))
@@ -288,8 +316,12 @@ final class TabGroupDragOutTests: XCTestCase {
         let gutter = NSPoint(x: 14, y: point(y: 73, in: window).y)
         for n in 1...8 {
             let f = CGFloat(n) / 8
-            try await send(.leftMouseDragged, at: NSPoint(x: 70 - 56 * f, y: point(y: 44 + 29 * f, in: window).y),
-                           in: window, keys: [])
+            try await send(
+                .leftMouseDragged,
+                at: NSPoint(x: 70 - 56 * f, y: point(y: 44 + 29 * f, in: window).y),
+                in: window,
+                keys: []
+            )
         }
         try await settle()
         // Sample well to the right of the text and the moving label. The
@@ -300,12 +332,17 @@ final class TabGroupDragOutTests: XCTestCase {
         let scale = CGFloat(rep.pixelsHigh) / view.bounds.height
         let x = Int(Double(rep.pixelsWide) * 0.8)
         let y = try XCTUnwrap((0..<rep.pixelsHigh).first {
-            guard let c = rep.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB) else { return false }
+            guard let c = rep.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB) else {
+                return false
+            }
             return c.redComponent - max(c.greenComponent, c.blueComponent) > 0.5
         })
         let below = CGFloat(y) / scale - Metrics.strip
         let contentHeight = GroupHeading.height + 2 * browser.prefs.sideRow
-        XCTAssertTrue((contentHeight...contentHeight + 24).contains(below), "guide at \(below) pt from the column’s top")
+        XCTAssertTrue(
+            (contentHeight...contentHeight + 24).contains(below),
+            "guide at \(below) pt from the column’s top"
+        )
         try await send(.leftMouseUp, at: gutter, in: window, keys: [])
         try await settle()
         XCTAssertNil(browser.group(of: tabs[0]))
@@ -344,9 +381,23 @@ final class TabGroupDragOutTests: XCTestCase {
         activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
         let prefs = Shared.prefs
-        let previous = (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs, prefs.sideIcons)
+        let previous = (
+            prefs.sidebar,
+            prefs.usesTabGroups,
+            prefs.splitView,
+            prefs.listsPins,
+            prefs.roomyTabs,
+            prefs.sideIcons
+        )
         restorePreferences = {
-            (prefs.sidebar, prefs.usesTabGroups, prefs.splitView, prefs.listsPins, prefs.roomyTabs, prefs.sideIcons) = previous
+            (
+                prefs.sidebar,
+                prefs.usesTabGroups,
+                prefs.splitView,
+                prefs.listsPins,
+                prefs.roomyTabs,
+                prefs.sideIcons
+            ) = previous
         }
         Session.write(now: true, space: Space.firstID, Session.Shape(tabs: [], active: 0))
         let browser = Browser(record: WindowRecord())
@@ -358,17 +409,24 @@ final class TabGroupDragOutTests: XCTestCase {
         browser.prefs.roomyTabs = false
         browser.prefs.sideIcons = false
         for word in ["one", "two", "three", "four", "five"] {
-            if browser.tabs.last?.isBlank == false { browser.newTab() }
+            if browser.tabs.last?.isBlank == false {
+                browser.newTab()
+            }
             browser.tabs.last?.restore(url: URL(string: "about:blank#\(word)")!, title: word)
         }
         return browser
     }
 
     private func makeWindow(_ browser: Browser, accent: Color? = nil) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.columnWidth, height: 400),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: browser.prefs.columnWidth, height: 400),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs).accentColor(accent))
+        window
+            .contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs).accentColor(accent))
         window.orderFrontRegardless()
         XCTAssertFalse(NSScreen.screens.contains { $0.frame.intersects(window.frame) }, "never on a screen")
         windows.append(window)
@@ -377,8 +435,12 @@ final class TabGroupDragOutTests: XCTestCase {
 
     private func makeTopRow(_ browser: Browser) throws -> NSWindow {
         browser.prefs.sidebar = false
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 1100, height: Metrics.strip),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 1100, height: Metrics.strip),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: TabBar(browser: browser).environment(\.recordsBands, true))
         window.orderFrontRegardless()
@@ -403,14 +465,28 @@ final class TabGroupDragOutTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(250))
     }
 
-    private func send(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow,
-                      keys: NSEvent.ModifierFlags? = nil) async throws {
+    private func send(
+        _ type: NSEvent.EventType,
+        at point: NSPoint,
+        in window: NSWindow,
+        keys: NSEvent.ModifierFlags? = nil
+    ) async throws {
         let event = try XCTUnwrap(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: keys ?? [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+            with: type,
+            location: point,
+            modifierFlags: keys ?? [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
             pressure: type == .leftMouseUp ? 0 : 1
         ))
-        if keys != nil { NSApp.sendEvent(event) } else { window.sendEvent(event) }
+        if keys != nil {
+            NSApp.sendEvent(event)
+        } else {
+            window.sendEvent(event)
+        }
         try await Task.sleep(for: .milliseconds(30))
     }
 }

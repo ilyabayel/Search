@@ -1,5 +1,5 @@
-import XCTest
 import SwiftUI
+import XCTest
 @testable import Search
 
 /// The calm card after an update and Settings › What's New: each release's
@@ -29,8 +29,12 @@ final class WhatsNewTests: XCTestCase {
                 heading = String(line.dropFirst(4)).trimmingCharacters(in: .whitespaces)
             } else if line.hasPrefix("- "), let version {
                 var count = counts[version] ?? (0, 0)
-                if heading == "Added" || heading == "Changed" { count.changes += 1 }
-                if heading == "Fixed" { count.fixes += 1 }
+                if heading == "Added" || heading == "Changed" {
+                    count.changes += 1
+                }
+                if heading == "Fixed" {
+                    count.fixes += 1
+                }
                 counts[version] = count
             }
         }
@@ -62,8 +66,10 @@ final class WhatsNewTests: XCTestCase {
             }
             XCTAssertEqual(WhatsNew.items(release).map(\.id), release.settings, release.version)
         }
-        XCTAssertTrue(WhatsNew.releases.first { $0.version == "1.0.23" }?.settings.contains("sidebar.roomy") == true,
-                      "Roomier tabs now enlarges pinned squares")
+        XCTAssertTrue(
+            WhatsNew.releases.first { $0.version == "1.0.23" }?.settings.contains("sidebar.roomy") == true,
+            "Roomier tabs now enlarges pinned squares"
+        )
         XCTAssertEqual(WhatsNew.releases.first { $0.version == "1.0.22" }?.settings.first, "meet.pip")
     }
 
@@ -92,21 +98,33 @@ final class WhatsNewTests: XCTestCase {
     /// has been given (the source file holds it; a picture shows it).
     func testCardShowsTheEmailForm() throws {
         _ = NSApplication.shared
-        let host = NSHostingView(rootView: WhatsNewCard(release: WhatsNew.releases[0], close: {}, settings: {}, optInForced: true))
+        let host = NSHostingView(rootView: WhatsNewCard(
+            release: WhatsNew.releases[0],
+            close: {},
+            settings: {},
+            optInForced: true
+        ))
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         host.layoutSubtreeIfNeeded()
         func texts(_ view: NSView) -> [String] {
             var out: [String] = []
-            if let label = view.accessibilityLabel() { out.append(label) }
-            for sub in view.subviews { out += texts(sub) }
+            if let label = view.accessibilityLabel() {
+                out.append(label)
+            }
+            for sub in view.subviews {
+                out += texts(sub)
+            }
             return out
         }
         // Tall enough for the title, two lines and the whole email block.
         XCTAssertGreaterThan(host.fittingSize.height, 330)
         XCTAssertEqual(host.fittingSize.width, 420, accuracy: 1)
-        let source = try String(contentsOf: URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/Search/WhatsNew.swift"), encoding: .utf8)
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/Search/WhatsNew.swift"),
+            encoding: .utf8
+        )
         XCTAssertTrue(source.contains("OptInBlock(source: .whatsNew"))
         XCTAssertFalse(source.contains("Join\") { joining"), "no link in front of the form")
     }
@@ -125,7 +143,10 @@ final class WhatsNewTests: XCTestCase {
         // Default: on, with nothing stored.
         prefs.updateNote = true
         XCTAssertTrue(WhatsNew.due(prefs: prefs, welcoming: false, store: store, release: release, testing: false))
-        XCTAssertFalse(WhatsNew.due(prefs: prefs, welcoming: false, store: store, release: release, testing: false), "once per version")
+        XCTAssertFalse(
+            WhatsNew.due(prefs: prefs, welcoming: false, store: store, release: release, testing: false),
+            "once per version"
+        )
         // Off: a newer version still shows nothing, and the dot is there.
         prefs.updateNote = false
         let newer = WhatsNew.Release(version: "9.9.10")
@@ -133,7 +154,13 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(store.string(forKey: WhatsNew.dotKey), "9.9.10")
         // Back on: the next version shows again.
         prefs.updateNote = true
-        XCTAssertTrue(WhatsNew.due(prefs: prefs, welcoming: false, store: store, release: .init(version: "9.9.11"), testing: false))
+        XCTAssertTrue(WhatsNew.due(
+            prefs: prefs,
+            welcoming: false,
+            store: store,
+            release: .init(version: "9.9.11"),
+            testing: false
+        ))
     }
 
     func testNoteDefaultIsOn() throws {
@@ -158,10 +185,14 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testSummary() {
-        XCTAssertEqual(WhatsNew.summary(.init(version: "1.0.22", changes: 26, fixes: 63)),
-                       "26 new features and changes, 63 fixes in 1.0.22")
-        XCTAssertEqual(WhatsNew.summary(.init(version: "1.0.9", changes: 1, fixes: 1)),
-                       "1 new feature or change, 1 fix in 1.0.9")
+        XCTAssertEqual(
+            WhatsNew.summary(.init(version: "1.0.22", changes: 26, fixes: 63)),
+            "26 new features and changes, 63 fixes in 1.0.22"
+        )
+        XCTAssertEqual(
+            WhatsNew.summary(.init(version: "1.0.9", changes: 1, fixes: 1)),
+            "1 new feature or change, 1 fix in 1.0.9"
+        )
         XCTAssertEqual(WhatsNew.summary(.init(version: "1.0.23")), "What's new in 1.0.23")
     }
 
@@ -176,7 +207,9 @@ final class WhatsNewTests: XCTestCase {
     func testDotUntilOpened() throws {
         let store = try XCTUnwrap(UserDefaults(suiteName: "whatsnew-dot-\(UUID().uuidString)"))
         XCTAssertFalse(WhatsNew.unopened(store), "no dot on a fresh install")
-        guard let latest = WhatsNew.latest else { return XCTFail("no release") }
+        guard let latest = WhatsNew.latest else {
+            return XCTFail("no release")
+        }
         store.set(latest.version, forKey: WhatsNew.dotKey)
         XCTAssertTrue(WhatsNew.unopened(store))
         WhatsNew.opened(store)
@@ -196,7 +229,9 @@ final class WhatsNewTests: XCTestCase {
         let first = WhatsNew.worthALook(prefs, store)
         XCTAssertTrue(first.contains("handoff"))
         XCTAssertEqual(first.contains("icloud"), !ICloudSync.shared.on && !Sync.shared.on)
-        for id in first { XCTAssertNotNil(SettingsIndex.item(id), id) }
+        for id in first {
+            XCTAssertNotNil(SettingsIndex.item(id), id)
+        }
         XCTAssertEqual(WhatsNew.toggles.filter(\.lead).compactMap(\.settingsID), ["icloud", "handoff"])
         // Turned on: not offered.
         prefs.handoff = true

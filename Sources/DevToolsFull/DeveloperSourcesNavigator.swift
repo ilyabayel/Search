@@ -21,11 +21,20 @@ struct SourceTreeNode: Identifiable, Equatable {
     var kind: Kind
     var children: [SourceTreeNode] = []
 
-    var isFile: Bool { if case .file = kind { return true } else { return false } }
+    var isFile: Bool {
+        if case .file = kind {
+            return true
+        } else {
+            return false
+        }
+    }
 }
 
 enum SourceTree {
-    static func build(_ resources: [SourceResource], frames: [DeveloperToolsSession.ResourceFrame]) -> [SourceTreeNode] {
+    static func build(
+        _ resources: [SourceResource],
+        frames: [DeveloperToolsSession.ResourceFrame]
+    ) -> [SourceTreeNode] {
         var frames = frames
         // Without the frame tree (not read yet), each frame id the
         // resources name stands on its own, the first as top.
@@ -46,7 +55,11 @@ enum SourceTree {
                 name = frame.name
             } else {
                 let address = URL(string: frame.url)
-                name = address.map { $0.lastPathComponent.isEmpty || $0.lastPathComponent == "/" ? ($0.host() ?? frame.url) : $0.lastPathComponent } ?? frame.url
+                name = address
+                    .map {
+                        $0.lastPathComponent.isEmpty || $0.lastPathComponent == "/" ? ($0.host() ?? frame.url) : $0
+                            .lastPathComponent
+                    } ?? frame.url
             }
             var children = origins(byFrame[frame.id] ?? [], under: "f:" + frame.id)
             children += frames.filter { $0.parent == frame.id }.map(frameNode)
@@ -58,7 +71,9 @@ enum SourceTree {
     /// Chrome's name for where a URL is from: its host (and port), or
     /// "(no domain)" for data:, blob: and the like.
     static func origin(of url: String) -> String {
-        guard let address = URL(string: url), let host = address.host(), !host.isEmpty else { return "(no domain)" }
+        guard let address = URL(string: url), let host = address.host(), !host.isEmpty else {
+            return "(no domain)"
+        }
         return address.port.map { "\(host):\($0)" } ?? host
     }
 
@@ -74,7 +89,9 @@ enum SourceTree {
             for resource in grouped[name]! {
                 var folder = root
                 for component in folders(of: resource.url) {
-                    if let next = folder.folders[component] { folder = next } else {
+                    if let next = folder.folders[component] {
+                        folder = next
+                    } else {
                         let next = Folder()
                         folder.folders[component] = next
                         folder = next
@@ -97,7 +114,9 @@ enum SourceTree {
             for resource in grouped[name]! {
                 var folder = root
                 for component in DeveloperSourceMapURL.folders(of: resource.url) {
-                    if let next = folder.folders[component] { folder = next } else {
+                    if let next = folder.folders[component] {
+                        folder = next
+                    } else {
                         let next = Folder()
                         folder.folders[component] = next
                         folder = next
@@ -115,7 +134,9 @@ enum SourceTree {
     static func workers(_ workers: [DeveloperWorker], scripts: [SourceResource]) -> [SourceTreeNode] {
         workers.compactMap { worker in
             let own = scripts.filter { DeveloperWorker.parse(resourceFrame: $0.frame)?.target == worker.id }
-            guard !own.isEmpty else { return nil }
+            guard !own.isEmpty else {
+                return nil
+            }
             let id = workerPrefix + worker.id
             return SourceTreeNode(id: id, name: worker.title, kind: .frame, children: origins(own, under: id))
         }
@@ -125,12 +146,19 @@ enum SourceTree {
     static let workerPrefix = "w:"
 
     /// The page's tree with the authored files in its top frame, first.
-    static func build(_ resources: [SourceResource], frames: [DeveloperToolsSession.ResourceFrame],
-                      authored: [SourceResource]) -> [SourceTreeNode] {
+    static func build(
+        _ resources: [SourceResource],
+        frames: [DeveloperToolsSession.ResourceFrame],
+        authored: [SourceResource]
+    ) -> [SourceTreeNode] {
         var nodes = build(resources, frames: frames)
         let groups = self.authored(authored)
-        guard !groups.isEmpty else { return nodes }
-        if nodes.isEmpty { return groups }
+        guard !groups.isEmpty else {
+            return nodes
+        }
+        if nodes.isEmpty {
+            return groups
+        }
         // An authored file from the page's own host (src/app.js beside
         // app.min.js) goes under that host's node, as in Chrome, not a
         // second node of the same name.
@@ -160,13 +188,18 @@ enum SourceTree {
                 files.append(node)
             }
         }
-        let byName = { (a: SourceTreeNode, b: SourceTreeNode) in a.name.localizedStandardCompare(b.name) == .orderedAscending }
+        let byName = { (a: SourceTreeNode, b: SourceTreeNode) in
+            a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
         return folders.sorted(by: byName) + files.sorted(by: byName)
     }
 
     private static func folders(of url: String) -> [String] {
-        guard let address = URL(string: url), address.host() != nil else { return [] }
-        return address.path.split(separator: "/", omittingEmptySubsequences: true).dropLast(address.path.hasSuffix("/") ? 0 : 1).map(String.init)
+        guard let address = URL(string: url), address.host() != nil else {
+            return []
+        }
+        return address.path.split(separator: "/", omittingEmptySubsequences: true)
+            .dropLast(address.path.hasSuffix("/") ? 0 : 1).map(String.init)
     }
 
     /// A file's name as the tree shows it: its last part with its query, or
@@ -174,7 +207,8 @@ enum SourceTree {
     static func fileName(_ url: String) -> String {
         guard let address = URL(string: url), address.host() != nil else {
             // An authored file with no host (webpack:///src/App.tsx): its last part.
-            if url.contains(":///"), !url.lowercased().hasPrefix("file:"),
+            if url.contains(":///"),
+               !url.lowercased().hasPrefix("file:"),
                let last = url.prefix(while: { $0 != "?" && $0 != "#" }).split(separator: "/").last {
                 return String(last)
             }
@@ -208,8 +242,12 @@ enum SourceTree {
     /// when the node isn't in the tree.
     static func ancestors(of id: String, in nodes: [SourceTreeNode]) -> [String]? {
         for node in nodes {
-            if node.id == id { return [] }
-            if !node.isFile, let below = ancestors(of: id, in: node.children) { return [node.id] + below }
+            if node.id == id {
+                return []
+            }
+            if !node.isFile, let below = ancestors(of: id, in: node.children) {
+                return [node.id] + below
+            }
         }
         return nil
     }
@@ -218,24 +256,36 @@ enum SourceTree {
 
     /// Chrome's tree keys: ↑ and ↓ move; → opens a folder, or goes to its
     /// first child once open; ← closes it, or goes to the parent.
-    static func move(_ key: Key, from selected: String?, rows: [(node: SourceTreeNode, depth: Int)],
-                     collapsed: Set<String>) -> (selection: String?, collapsed: Set<String>) {
-        guard !rows.isEmpty else { return (nil, collapsed) }
+    static func move(
+        _ key: Key,
+        from selected: String?,
+        rows: [(node: SourceTreeNode, depth: Int)],
+        collapsed: Set<String>
+    ) -> (selection: String?, collapsed: Set<String>) {
+        guard !rows.isEmpty else {
+            return (nil, collapsed)
+        }
         guard let index = rows.firstIndex(where: { $0.node.id == selected }) else {
             return (key == .up ? rows[rows.count - 1].node.id : rows[0].node.id, collapsed)
         }
         let row = rows[index]
         var collapsed = collapsed
         switch key {
-        case .down: return (rows[min(index + 1, rows.count - 1)].node.id, collapsed)
-        case .up: return (rows[max(index - 1, 0)].node.id, collapsed)
+        case .down:
+            return (rows[min(index + 1, rows.count - 1)].node.id, collapsed)
+        case .up:
+            return (rows[max(index - 1, 0)].node.id, collapsed)
         case .right:
-            guard !row.node.isFile else { return (row.node.id, collapsed) }
+            guard !row.node.isFile else {
+                return (row.node.id, collapsed)
+            }
             if collapsed.contains(row.node.id) {
                 collapsed.remove(row.node.id)
                 return (row.node.id, collapsed)
             }
-            if index + 1 < rows.count, rows[index + 1].depth > row.depth { return (rows[index + 1].node.id, collapsed) }
+            if index + 1 < rows.count, rows[index + 1].depth > row.depth {
+                return (rows[index + 1].node.id, collapsed)
+            }
             return (row.node.id, collapsed)
         case .left:
             if !row.node.isFile, !collapsed.contains(row.node.id), !row.node.children.isEmpty {
@@ -248,11 +298,20 @@ enum SourceTree {
     }
 
     /// The rows on screen: every node, with its depth, under open parents.
-    static func rows(_ nodes: [SourceTreeNode], collapsed: Set<String>, depth: Int = 0) -> [(node: SourceTreeNode, depth: Int)] {
+    static func rows(_ nodes: [SourceTreeNode], collapsed: Set<String>, depth: Int = 0) -> [(
+        node: SourceTreeNode,
+        depth: Int
+    )] {
         var rows: [(SourceTreeNode, Int)] = []
         for node in nodes {
             rows.append((node, depth))
-            if !node.isFile, !collapsed.contains(node.id) { rows += self.rows(node.children, collapsed: collapsed, depth: depth + 1) }
+            if !node.isFile, !collapsed.contains(node.id) {
+                rows += self.rows(
+                    node.children,
+                    collapsed: collapsed,
+                    depth: depth + 1
+                )
+            }
         }
         return rows
     }
@@ -266,7 +325,9 @@ final class DeveloperSnippets: ObservableObject {
     struct Snippet: Codable, Identifiable, Equatable {
         var name: String
         var text: String
-        var id: String { name }
+        var id: String {
+            name
+        }
     }
 
     static let shared = DeveloperSnippets()
@@ -277,20 +338,27 @@ final class DeveloperSnippets: ObservableObject {
 
     init(defaults: UserDefaults = DevDefaults.store) {
         self.defaults = defaults
-        snippets = (defaults.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([Snippet].self, from: $0) } ?? []
+        snippets = (defaults.data(forKey: Self.key))
+            .flatMap { try? JSONDecoder().decode([Snippet].self, from: $0) } ?? []
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(snippets) { defaults.set(data, forKey: Self.key) }
+        if let data = try? JSONEncoder().encode(snippets) {
+            defaults.set(data, forKey: Self.key)
+        }
     }
 
-    func snippet(named name: String) -> Snippet? { snippets.first { $0.name == name } }
+    func snippet(named name: String) -> Snippet? {
+        snippets.first { $0.name == name }
+    }
 
     /// A new, empty snippet, named as Chrome names them: "Script snippet #1".
     @discardableResult
     func create() -> Snippet {
         var number = 1
-        while snippet(named: "Script snippet #\(number)") != nil { number += 1 }
+        while snippet(named: "Script snippet #\(number)") != nil {
+            number += 1
+        }
         let snippet = Snippet(name: "Script snippet #\(number)", text: "")
         snippets.append(snippet)
         save()
@@ -301,14 +369,20 @@ final class DeveloperSnippets: ObservableObject {
     @discardableResult
     func rename(_ name: String, to new: String) -> Bool {
         let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !new.isEmpty, new == name || snippet(named: new) == nil, let index = snippets.firstIndex(where: { $0.name == name }) else { return false }
+        guard !new.isEmpty,
+              new == name || snippet(named: new) == nil,
+              let index = snippets.firstIndex(where: { $0.name == name }) else {
+            return false
+        }
         snippets[index].name = new
         save()
         return true
     }
 
     func update(_ name: String, text: String) {
-        guard let index = snippets.firstIndex(where: { $0.name == name }), snippets[index].text != text else { return }
+        guard let index = snippets.firstIndex(where: { $0.name == name }), snippets[index].text != text else {
+            return
+        }
         snippets[index].text = text
         save()
     }
@@ -345,7 +419,9 @@ enum SourcesNavigatorTab: String, CaseIterable, Identifiable {
     case contentScripts = "Content scripts"
     case snippets = "Snippets"
     case overrides = "Overrides"
-    var id: Self { self }
+    var id: Self {
+        self
+    }
 }
 
 struct DeveloperSourcesNavigator: View {
@@ -371,19 +447,35 @@ struct DeveloperSourcesNavigator: View {
         VStack(alignment: .leading, spacing: 0) {
             tabs
             switch tab {
-            case .page: page
-            case .contentScripts: contentScripts
-            case .snippets: snippetList
-            case .workspace: DeveloperWorkspaceNavigator(session: session, filter: filter)
-            case .overrides: DeveloperOverridesNavigator(session: session, filter: filter)
+            case .page:
+                page
+            case .contentScripts:
+                contentScripts
+            case .snippets:
+                snippetList
+            case .workspace:
+                DeveloperWorkspaceNavigator(session: session, filter: filter)
+            case .overrides:
+                DeveloperOverridesNavigator(session: session, filter: filter)
             }
         }
         // Settings › Preferences › Sources › Automatically reveal files in sidebar.
-        .onChange(of: session.sourceResource) { _, resource in if autoReveal { reveal(resource) } }
-        .onAppear { if autoReveal { reveal(session.sourceResource) } }
+        .onChange(of: session.sourceResource) {
+            _, resource in
+            if autoReveal {
+                reveal(resource)
+            }
+        }
+        .onAppear {
+            if autoReveal {
+                reveal(session.sourceResource)
+            }
+        }
         // The editor's Reveal in sidebar.
         .onReceive(NotificationCenter.default.publisher(for: Self.revealRequest)) { note in
-            if (note.object as? DeveloperToolsSession) === session { reveal(session.sourceResource) }
+            if (note.object as? DeveloperToolsSession) === session {
+                reveal(session.sourceResource)
+            }
         }
         .onChange(of: javaScriptSourceMaps) { _, _ in session.sourceMaps.settingsChanged() }
         .onChange(of: cssSourceMaps) { _, _ in session.sourceMaps.settingsChanged() }
@@ -392,7 +484,9 @@ struct DeveloperSourcesNavigator: View {
     /// Chrome reveals the open file in the navigator: its tab in front,
     /// the folders above it open, the row selected and scrolled to.
     private func reveal(_ resource: SourceResource?) {
-        guard let resource else { return }
+        guard let resource else {
+            return
+        }
         let nodes: [SourceTreeNode]
         switch resource.type {
         case "Snippet":
@@ -408,11 +502,15 @@ struct DeveloperSourcesNavigator: View {
             tab = .page
             nodes = pageNodes
         default:
-            guard session.resources.contains(resource) else { return }
+            guard session.resources.contains(resource) else {
+                return
+            }
             tab = .page
             nodes = pageNodes
         }
-        guard let above = SourceTree.ancestors(of: resource.id, in: nodes) else { return }
+        guard let above = SourceTree.ancestors(of: resource.id, in: nodes) else {
+            return
+        }
         collapsed.subtract(above)
         selection = resource.id
         revealSerial += 1
@@ -422,7 +520,9 @@ struct DeveloperSourcesNavigator: View {
         let resources = session.resources.filter { matches($0.url) }
         let authored = sourceMapsOn ? session.sourceMaps.authoredResources.filter { matches($0.url) } : []
         let workers = SourceTree.workers(session.workers, scripts: session.workerScripts.filter { matches($0.url) })
-        if groupByAuthored { return SourceTree.grouped(resources, frames: session.resourceFrames, authored: authored) + workers }
+        if groupByAuthored {
+            return SourceTree.grouped(resources, frames: session.resourceFrames, authored: authored) + workers
+        }
         return SourceTree.build(resources, frames: session.resourceFrames, authored: authored) + workers
     }
 
@@ -432,7 +532,9 @@ struct DeveloperSourcesNavigator: View {
     /// Settings › Sources › source maps; the navigator redraws as they change.
     @AppStorage(DeveloperSourceMaps.javaScriptKey, store: DevDefaults.store) private var javaScriptSourceMaps = true
     @AppStorage(DeveloperSourceMaps.cssKey, store: DevDefaults.store) private var cssSourceMaps = true
-    private var sourceMapsOn: Bool { javaScriptSourceMaps || cssSourceMaps }
+    private var sourceMapsOn: Bool {
+        javaScriptSourceMaps || cssSourceMaps
+    }
 
     private var contentScriptNodes: [SourceTreeNode] {
         // No frame for an extension's scripts.
@@ -455,7 +557,9 @@ struct DeveloperSourcesNavigator: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    private func matches(_ text: String) -> Bool { filter.isEmpty || text.localizedCaseInsensitiveContains(filter) }
+    private func matches(_ text: String) -> Bool {
+        filter.isEmpty || text.localizedCaseInsensitiveContains(filter)
+    }
 
     private var page: some View {
         tree(SourceTree.rows(pageNodes, collapsed: filter.isEmpty ? collapsed : []))
@@ -477,15 +581,21 @@ struct DeveloperSourcesNavigator: View {
                 return .handled
             }
             .onChange(of: selection) { _, selected in
-                if let selected, treeFocused { proxy.scrollTo(selected) }
+                if let selected, treeFocused {
+                    proxy.scrollTo(selected)
+                }
             }
             .onChange(of: revealSerial) { _, _ in
-                guard let selection else { return }
+                guard let selection else {
+                    return
+                }
                 DispatchQueue.main.async { proxy.scrollTo(selection, anchor: .center) }
             }
             .onAppear {
                 // A tab just brought forward by a reveal.
-                guard let selection else { return }
+                guard let selection else {
+                    return
+                }
                 DispatchQueue.main.async { proxy.scrollTo(selection, anchor: .center) }
             }
         }
@@ -494,13 +604,19 @@ struct DeveloperSourcesNavigator: View {
     private func key(_ key: KeyEquivalent, rows: [(node: SourceTreeNode, depth: Int)]) {
         let move: SourceTree.Key
         switch key {
-        case .upArrow: move = .up
-        case .downArrow: move = .down
-        case .leftArrow: move = .left
-        case .rightArrow: move = .right
+        case .upArrow:
+            move = .up
+        case .downArrow:
+            move = .down
+        case .leftArrow:
+            move = .left
+        case .rightArrow:
+            move = .right
         default:
             // Return opens a file, or opens and closes a folder.
-            guard let node = rows.first(where: { $0.node.id == selection })?.node else { return }
+            guard let node = rows.first(where: { $0.node.id == selection })?.node else {
+                return
+            }
             activate(node)
             return
         }
@@ -511,44 +627,71 @@ struct DeveloperSourcesNavigator: View {
 
     private func activate(_ node: SourceTreeNode) {
         switch node.kind {
-        case let .file(resource): session.openSource(resource)
+        case let .file(resource):
+            session.openSource(resource)
         default:
-            if collapsed.contains(node.id) { collapsed.remove(node.id) } else { collapsed.insert(node.id) }
+            if collapsed.contains(node.id) {
+                collapsed.remove(node.id)
+            } else {
+                collapsed.insert(node.id)
+            }
         }
     }
 
     private func icon(for node: SourceTreeNode) -> String {
         switch node.kind {
-        case .frame: return node.id.hasPrefix(SourceTree.workerPrefix) ? "gearshape" : "macwindow"
-        case .origin: return "cloud"
-        case .folder: return "folder"
+        case .frame:
+            return node.id.hasPrefix(SourceTree.workerPrefix) ? "gearshape" : "macwindow"
+        case .origin:
+            return "cloud"
+        case .folder:
+            return "folder"
         case let .file(resource):
             switch resource.type {
-            case "Script", "ContentScript", DeveloperWorker.scriptType: return "curlybraces"
-            case "Stylesheet": return "paintbrush"
-            case "Document": return "doc.richtext"
-            case DeveloperSourceMaps.authoredType: return DeveloperSourceMaps.icon(for: resource.url)
-            default: return "doc"
+            case "Script", "ContentScript", DeveloperWorker.scriptType:
+                return "curlybraces"
+            case "Stylesheet":
+                return "paintbrush"
+            case "Document":
+                return "doc.richtext"
+            case DeveloperSourceMaps.authoredType:
+                return DeveloperSourceMaps.icon(for: resource.url)
+            default:
+                return "doc"
             }
         }
     }
 
     private func mapped(_ node: SourceTreeNode) -> Bool {
-        guard case let .file(resource) = node.kind, resource.type != "ContentScript" else { return false }
+        guard case let .file(resource) = node.kind, resource.type != "ContentScript" else {
+            return false
+        }
         return workspace.isMapped(resource.url, page: session.address?.absoluteString)
     }
 
     private func treeRow(_ node: SourceTreeNode, depth: Int) -> some View {
-        let open: Bool = { if case let .file(resource) = node.kind { return session.sourceResource == resource } else { return false } }()
+        let open: Bool = {
+            if case let .file(resource) = node.kind {
+                return session.sourceResource == resource
+            } else {
+                return false
+            }
+        }()
         let selected = selection == nil ? open : selection == node.id
         return HStack(spacing: 4) {
-            Image(systemName: node.isFile ? "chevron.right" : collapsed.contains(node.id) ? "chevron.right" : "chevron.down")
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .opacity(node.isFile ? 0 : 1)
-                .frame(width: 10)
+            Image(
+                systemName: node.isFile ? "chevron.right" : collapsed
+                    .contains(node.id) ? "chevron.right" : "chevron.down"
+            )
+            .font(.system(size: 8, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .opacity(node.isFile ? 0 : 1)
+            .frame(width: 10)
             Image(systemName: icon(for: node))
-                .foregroundStyle(node.kind == .origin || node.kind == .frame ? Color.secondary : node.isFile ? Color.secondary : DeveloperToolsStyle.tint)
+                .foregroundStyle(
+                    node.kind == .origin || node.kind == .frame ? Color.secondary : node.isFile ? Color
+                        .secondary : DeveloperToolsStyle.tint
+                )
                 .frame(width: 15)
                 .overlay(alignment: .bottomTrailing) {
                     // Chrome's green dot: served from a workspace folder.
@@ -566,7 +709,10 @@ struct DeveloperSourcesNavigator: View {
         .padding(.trailing, DeveloperToolsStyle.gutter)
         .frame(height: DeveloperToolsStyle.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? (treeFocused ? DeveloperToolsStyle.tint.opacity(0.22) : DeveloperToolsStyle.selected) : .clear)
+        .background(
+            selected ? (treeFocused ? DeveloperToolsStyle.tint.opacity(0.22) : DeveloperToolsStyle.selected) :
+                .clear
+        )
         .contentShape(Rectangle())
         .onTapGesture {
             selection = node.id
@@ -575,27 +721,47 @@ struct DeveloperSourcesNavigator: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .help({ if case let .file(resource) = node.kind { return resource.url } else { return node.name } }())
+        .help(
+            {
+                if case let .file(resource) = node.kind {
+                    return resource.url
+                } else {
+                    return node.name
+                }
+            }()
+        )
         .contextMenu {
             if case let .file(resource) = node.kind {
-                Button("Open in new tab") { if let url = URL(string: resource.url) { DevHost.open(url) } }
+                Button("Open in new tab") {
+                    if let url = URL(string: resource.url) {
+                        DevHost.open(url)
+                    }
+                }
                 Button("Copy link address") { copy(resource.url) }
                 Button("Copy file name") { copy(SourceTree.fileName(resource.url)) }
-                if resource.type != DeveloperSourceMaps.authoredType, resource.type != DeveloperWorker.scriptType,
+                if resource.type != DeveloperSourceMaps.authoredType,
+                   resource.type != DeveloperWorker.scriptType,
                    DeveloperLocalOverrides.relativePath(for: resource.url) != nil {
                     Divider()
                     Button("Override content") {
                         DeveloperLocalOverrides.shared.overrideContent(of: resource, session: session)
                     }
                 }
-                if resource.type == "Script" || resource.type == "ContentScript" || resource.type == DeveloperWorker.scriptType
-                    || (resource.type == DeveloperSourceMaps.authoredType && session.sourceMaps.isAuthoredScript(resource.url)) {
+                if resource.type == "Script" || resource.type == "ContentScript" || resource.type == DeveloperWorker
+                    .scriptType
+                    ||
+                    (resource.type == DeveloperSourceMaps.authoredType && session.sourceMaps
+                        .isAuthoredScript(resource.url)) {
                     Divider()
                     DeveloperIgnoreListMenuItems(debugger: session.debugger, url: resource.url)
                 }
             } else {
                 Button(collapsed.contains(node.id) ? "Expand" : "Collapse") {
-                    if collapsed.contains(node.id) { collapsed.remove(node.id) } else { collapsed.insert(node.id) }
+                    if collapsed.contains(node.id) {
+                        collapsed.remove(node.id)
+                    } else {
+                        collapsed.insert(node.id)
+                    }
                 }
                 Button("Expand recursively") { collapsed.subtract(allIDs(node)) }
                 Button("Collapse all") { collapsed.formUnion(allIDs(node)) }
@@ -658,10 +824,14 @@ struct DeveloperSourcesNavigator: View {
     }
 
     private func finishRenaming() {
-        guard let old = renaming else { return }
+        guard let old = renaming else {
+            return
+        }
         renaming = nil
         let wasOpen = session.sourceResource?.url == "snippet:///" + old
-        if snippets.rename(old, to: newName), wasOpen, let snippet = snippets.snippet(named: newName.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        if snippets.rename(old, to: newName),
+           wasOpen,
+           let snippet = snippets.snippet(named: newName.trimmingCharacters(in: .whitespacesAndNewlines)) {
             session.openSnippet(snippet.name, text: snippet.text)
         }
     }
@@ -673,7 +843,12 @@ struct DeveloperSourcesNavigator: View {
                 .focused($nameFocused)
                 .onSubmit(finishRenaming)
                 .onExitCommand { renaming = nil }
-                .onChange(of: nameFocused) { _, focused in if !focused { finishRenaming() } }
+                .onChange(of: nameFocused) {
+                    _, focused in
+                    if !focused {
+                        finishRenaming()
+                    }
+                }
                 .padding(.leading, DeveloperToolsStyle.gutter + 19)
                 .frame(height: DeveloperToolsStyle.rowHeight)
         } else {
@@ -695,7 +870,9 @@ struct DeveloperSourcesNavigator: View {
                 Button("Run") { session.evaluate(snippets.snippet(named: snippet.name)?.text ?? snippet.text) }
                 Button("Rename…") { startRenaming(snippet.name) }
                 Button("Remove") {
-                    if isOpen(snippet) { session.closeSource() }
+                    if isOpen(snippet) {
+                        session.closeSource()
+                    }
                     snippets.remove(snippet.name)
                 }
             }

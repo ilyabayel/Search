@@ -42,8 +42,12 @@ enum MeetPiP {
     static let testHostKey = "meetPiP.testHost"
 
     @MainActor static func applies(_ url: URL?) -> Bool {
-        guard on, let url, let host = url.host()?.lowercased() else { return false }
-        if url.scheme == "https", hosts.contains(host) { return true }
+        guard on, let url, let host = url.host()?.lowercased() else {
+            return false
+        }
+        if url.scheme == "https", hosts.contains(host) {
+            return true
+        }
         return Store.testing && host == Store.settings.string(forKey: testHostKey)
     }
 
@@ -320,29 +324,53 @@ enum MeetPiP {
     /// it just now (requestWindow). `.pass`: an ordinary window.open, left to
     /// the usual paths. `.refuse`: an auto-opened Meet PiP blocked by Grounded.
     @MainActor static func take(
-        for opener: Tab, from webView: WKWebView, action: WKNavigationAction,
-        features: WKWindowFeatures, configuration: WKWebViewConfiguration, browser: Browser
+        for opener: Tab,
+        from webView: WKWebView,
+        action: WKNavigationAction,
+        features: WKWindowFeatures,
+        configuration: WKWebViewConfiguration,
+        browser: Browser
     ) -> Take {
         let now = ProcessInfo.processInfo.systemUptime
-        guard on, action.sourceFrame.isMainFrame, applies(webView.url),
-              let asked = opener.meetPiPAsk, now - asked.at < 2
-        else { return .pass }
+        guard on,
+              action.sourceFrame.isMainFrame,
+              applies(webView.url),
+              let asked = opener.meetPiPAsk,
+              now - asked.at < 2
+        else {
+            return .pass
+        }
         let target = action.request.url?.absoluteString ?? ""
-        guard target.isEmpty || target == "about:blank" else { return .pass }
+        guard target.isEmpty || target == "about:blank" else {
+            return .pass
+        }
         // A click on the page, as for any window; or Search's own tab
         // switch, which is good for this window only and only once — never
         // for a pop-up of another kind.
         let switched = opener.meetPiPAuto.map { now - $0 < 3 } ?? false
         opener.meetPiPAuto = nil
-        guard switched || opener.popupGesture.take(origin: PopupGesture.origin(action.sourceFrame), mainFrame: true) else { return .pass }
+        guard switched || opener.popupGesture.take(origin: PopupGesture.origin(action.sourceFrame), mainFrame: true)
+        else {
+            return .pass
+        }
         opener.meetPiPAsk = nil
-        if switched, webView.url?.host().map(Grounded.holds) == true { return .refuse }
+        if switched, webView.url?.host().map(Grounded.holds) == true {
+            return .refuse
+        }
         let auto = switched
         MeetPiPWindow.all.filter { $0.openerID == opener.id }.forEach { $0.close() }
-        let size = NSSize(width: features.width?.doubleValue ?? asked.width,
-                          height: features.height?.doubleValue ?? asked.height)
-        let window = MeetPiPWindow(opener: opener, browser: browser, configuration: configuration,
-                                   size: size, host: webView.url?.host() ?? "", auto: auto)
+        let size = NSSize(
+            width: features.width?.doubleValue ?? asked.width,
+            height: features.height?.doubleValue ?? asked.height
+        )
+        let window = MeetPiPWindow(
+            opener: opener,
+            browser: browser,
+            configuration: configuration,
+            size: size,
+            host: webView.url?.host() ?? "",
+            auto: auto
+        )
         return .open(window.web)
     }
 
@@ -352,11 +380,17 @@ enum MeetPiP {
         if let now {
             MeetPiPWindow.all.filter { $0.openerID == now.id && $0.auto }.forEach { $0.close() }
         }
-        guard on, let left, left.meetPiPArmed, let web = left.built, applies(web.url),
+        guard on,
+              let left,
+              left.meetPiPArmed,
+              let web = left.built,
+              applies(web.url),
               web.url?.host().map(Grounded.holds) != true,
               StageView.onCall(web),
               !MeetPiPWindow.all.contains(where: { $0.openerID == left.id })
-        else { return }
+        else {
+            return
+        }
         // Chrome's switch is the gesture its handler opens the window with:
         // here, a grant for Meet's window alone (see take).
         left.meetPiPAuto = ProcessInfo.processInfo.systemUptime
@@ -370,11 +404,16 @@ final class MeetPiPRelay: NSObject, WKScriptMessageHandler {
     weak var tab: Tab?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any],
-              let kind = body["kind"] as? String else { return }
+        guard message.frameInfo.isMainFrame,
+              let body = message.body as? [String: Any],
+              let kind = body["kind"] as? String else {
+            return
+        }
         let width = (body["width"] as? Double) ?? 0, height = (body["height"] as? Double) ?? 0
         MainActor.assumeIsolated {
-            guard let tab, let web = message.webView, web === tab.built else { return }
+            guard let tab, let web = message.webView, web === tab.built else {
+                return
+            }
             switch kind {
             case "fresh":
                 tab.meetPiPArmed = false
@@ -382,11 +421,14 @@ final class MeetPiPRelay: NSObject, WKScriptMessageHandler {
             case "armed", "disarmed":
                 tab.meetPiPArmed = kind == "armed" && MeetPiP.applies(web.url)
             case "ask":
-                guard MeetPiP.applies(web.url), width > 0, height > 0 else { return }
+                guard MeetPiP.applies(web.url), width > 0, height > 0 else {
+                    return
+                }
                 tab.meetPiPAsk = (ProcessInfo.processInfo.systemUptime, width, height)
             case "back":
                 MeetPiPWindow.all.first { $0.openerID == tab.id }?.back()
-            default: break
+            default:
+                break
             }
         }
     }
@@ -405,7 +447,9 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
     let web: MeetPiPWebView
     let container: MeetPiPContainerView
     let panel: NSPanel
-    var backButton: MeetPiPBackButton { container.backButton }
+    var backButton: MeetPiPBackButton {
+        container.backButton
+    }
     /// Opened by Search on a tab switch, so closed when you come back.
     let auto: Bool
     let host: String
@@ -413,7 +457,9 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
     private var closing = false
 
     /// Never on screen in a test run: made, filled and driven, not shown.
-    static var shows: Bool { !Store.testing }
+    static var shows: Bool {
+        !Store.testing
+    }
 
     init(opener: Tab, browser: Browser, configuration: WKWebViewConfiguration, size: NSSize, host: String, auto: Bool) {
         openerID = opener.id
@@ -424,9 +470,19 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
         // to draw into, nothing of Search's in it.
         configuration.userContentController = WKUserContentController()
         web = MeetPiPWebView(frame: .zero, configuration: configuration)
-        let screen = (browser.window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let screen = (browser.window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(
+            x: 0,
+            y: 0,
+            width: 1440,
+            height: 900
+        )
         let fitted = Self.fit(size, in: screen)
-        let place = NSRect(x: screen.maxX - fitted.width - 20, y: screen.minY + 20, width: fitted.width, height: fitted.height)
+        let place = NSRect(
+            x: screen.maxX - fitted.width - 20,
+            y: screen.minY + 20,
+            width: fitted.width,
+            height: fitted.height
+        )
         // Titled for the system's round corners, shadow and edges to size it
         // by; the bar itself see-through, empty and under the page.
         panel = NSPanel(contentRect: place, styleMask: Self.style, backing: .buffered, defer: true)
@@ -456,10 +512,14 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
         panel.contentView = container
         container.layoutSubtreeIfNeeded()
         Self.all.append(self)
-        if Self.shows { panel.orderFront(nil) }
+        if Self.shows {
+            panel.orderFront(nil)
+        }
     }
 
-    private static var smallestFrame: NSSize { MeetPiP.smallest }
+    private static var smallestFrame: NSSize {
+        MeetPiP.smallest
+    }
 
     static let style: NSWindow.StyleMask = [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel]
 
@@ -468,28 +528,39 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
     /// back-to-tab does. Only for a click on the panel just now: the page
     /// can say "back" whenever it likes, and gets nothing for it otherwise.
     func back() {
-        guard ProcessInfo.processInfo.systemUptime - web.clicked < 1 else { return }
+        guard ProcessInfo.processInfo.systemUptime - web.clicked < 1 else {
+            return
+        }
         returnToTab()
     }
 
     /// Search's own back-to-tab button on the panel: closes the panel and
     /// brings the call's tab forward directly.
     @objc func returnToTab() {
-        guard let browser else { return }
+        guard let browser else {
+            return
+        }
         let id = openerID
         close()
         browser.showCall(id)
     }
 
     static func fit(_ size: NSSize, in screen: NSRect) -> NSSize {
-        let most = NSSize(width: min(MeetPiP.largest.width, screen.width / 2), height: min(MeetPiP.largest.height, screen.height * 0.7))
-        return NSSize(width: min(max(size.width, MeetPiP.smallest.width), most.width),
-                      height: min(max(size.height, MeetPiP.smallest.height), most.height))
+        let most = NSSize(
+            width: min(MeetPiP.largest.width, screen.width / 2),
+            height: min(MeetPiP.largest.height, screen.height * 0.7)
+        )
+        return NSSize(
+            width: min(max(size.width, MeetPiP.smallest.width), most.width),
+            height: min(max(size.height, MeetPiP.smallest.height), most.height)
+        )
     }
 
     /// Closes its page — which tells the call's page by pagehide — and goes.
     func close() {
-        guard !closing else { return }
+        guard !closing else {
+            return
+        }
         closing = true
         Self.all.removeAll { $0 === self }
         backButton.target = nil
@@ -502,26 +573,48 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
         // As a tab's view is let go: its page closed now, its window.closed
         // true for the call's page, rather than whenever the view is freed.
         let close = NSSelectorFromString("_close")
-        if web.responds(to: close) { web.perform(close) }
+        if web.responds(to: close) {
+            web.perform(close)
+        }
     }
 
-    func windowWillClose(_ notification: Notification) { close() }
+    func windowWillClose(_ notification: Notification) {
+        close()
+    }
 
-    func webViewDidClose(_ webView: WKWebView) { close() }
+    func webViewDidClose(_ webView: WKWebView) {
+        close()
+    }
 
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor action: WKNavigationAction,
+        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+    ) {
         // Its own blank page only, and the frames the site puts in it.
-        guard action.targetFrame?.isMainFrame ?? true else { return decisionHandler(.allow) }
+        guard action.targetFrame?.isMainFrame ?? true else {
+            return decisionHandler(.allow)
+        }
         let target = action.request.url?.absoluteString ?? ""
         decisionHandler(target.isEmpty || target == "about:blank" ? .allow : .cancel)
     }
 
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        nil
+    }
 
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
-                 type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+    ) {
         decisionHandler(.deny)
     }
 
@@ -538,19 +631,36 @@ final class MeetPiPWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindo
         let screen = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? panel.frame
         let size = Self.fit(frame.size, in: screen)
         let old = panel.frame
-        panel.setFrame(NSRect(x: old.maxX - size.width, y: old.minY, width: size.width, height: size.height), display: Self.shows)
+        panel.setFrame(
+            NSRect(x: old.maxX - size.width, y: old.minY, width: size.width, height: size.height),
+            display: Self.shows
+        )
     }
 
     /// What the bench reports.
     var state: [String: Any] {
-        ["opener": openerID.uuidString, "auto": auto, "host": host, "shown": panel.isVisible,
-         "style": panel.styleMask.rawValue, "titleShown": panel.titleVisibility == .visible || !panel.titlebarAppearsTransparent,
-         "buttonsShown": [NSWindow.ButtonType.miniaturizeButton, .zoomButton].contains { panel.standardWindowButton($0)?.isHidden == false },
-         "closeShown": panel.standardWindowButton(.closeButton)?.isHidden == false,
-         "backShown": !backButton.isHidden,
-         "firstMouse": web.acceptsFirstMouse(for: nil), "keyOnClick": panel.canBecomeKey && !panel.becomesKeyOnlyIfNeeded,
-         "level": panel.level.rawValue, "frame": [panel.frame.minX, panel.frame.minY, panel.frame.width, panel.frame.height],
-         "url": web.url?.absoluteString ?? ""]
+        [
+            "opener": openerID.uuidString,
+            "auto": auto,
+            "host": host,
+            "shown": panel.isVisible,
+            "style": panel.styleMask.rawValue,
+            "titleShown": panel.titleVisibility == .visible || !panel.titlebarAppearsTransparent,
+            "buttonsShown": [NSWindow.ButtonType.miniaturizeButton, .zoomButton]
+                .contains { panel.standardWindowButton($0)?.isHidden == false },
+            "closeShown": panel.standardWindowButton(.closeButton)?.isHidden == false,
+            "backShown": !backButton.isHidden,
+            "firstMouse": web.acceptsFirstMouse(for: nil),
+            "keyOnClick": panel.canBecomeKey && !panel.becomesKeyOnlyIfNeeded,
+            "level": panel.level.rawValue,
+            "frame": [
+                panel.frame.minX,
+                panel.frame.minY,
+                panel.frame.width,
+                panel.frame.height,
+            ],
+            "url": web.url?.absoluteString ?? "",
+        ]
     }
 }
 
@@ -565,7 +675,9 @@ final class MeetPiPWebView: WKWebView {
     private var grab: (mouse: NSPoint, origin: NSPoint)?
     private var moving = false
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
 
     override func mouseDown(with event: NSEvent) {
         clicked = ProcessInfo.processInfo.systemUptime
@@ -575,22 +687,39 @@ final class MeetPiPWebView: WKWebView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let window, let grab else { return super.mouseDragged(with: event) }
+        guard let window, let grab else {
+            return super.mouseDragged(with: event)
+        }
         let mouse = NSEvent.mouseLocation
         let dx = mouse.x - grab.mouse.x, dy = mouse.y - grab.mouse.y
-        guard moving || hypot(dx, dy) >= 4 else { return super.mouseDragged(with: event) }
+        guard moving || hypot(dx, dy) >= 4 else {
+            return super.mouseDragged(with: event)
+        }
         moving = true
         window.setFrameOrigin(NSPoint(x: grab.origin.x + dx, y: grab.origin.y + dy))
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { grab = nil; moving = false }
-        guard moving, let window,
+        defer {
+            grab = nil
+            moving = false
+        }
+        guard moving,
+              let window,
               let away = NSEvent.mouseEvent(
-                  with: .leftMouseUp, location: NSPoint(x: -10_000, y: -10_000), modifierFlags: event.modifierFlags,
-                  timestamp: event.timestamp, windowNumber: window.windowNumber, context: nil,
-                  eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: 0)
-        else { return super.mouseUp(with: event) }
+                  with: .leftMouseUp,
+                  location: NSPoint(x: -10_000, y: -10_000),
+                  modifierFlags: event.modifierFlags,
+                  timestamp: event.timestamp,
+                  windowNumber: window.windowNumber,
+                  context: nil,
+                  eventNumber: event.eventNumber,
+                  clickCount: event.clickCount,
+                  pressure: 0
+              )
+        else {
+            return super.mouseUp(with: event)
+        }
         super.mouseUp(with: away)
     }
 }
@@ -634,13 +763,19 @@ final class MeetPiPContainerView: NSView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
+    required init?(coder: NSCoder) {
+        fatalError()
+    }
 
     private func positionControls() {
         web.frame = bounds
         let size = Self.buttonSize, inset = Self.buttonInset
-        backButton.frame = NSRect(x: bounds.width - size - inset, y: bounds.height - size - inset,
-                                  width: size, height: size)
+        backButton.frame = NSRect(
+            x: bounds.width - size - inset,
+            y: bounds.height - size - inset,
+            width: size,
+            height: size
+        )
     }
 
     override func layout() {
@@ -683,5 +818,7 @@ final class MeetPiPContainerView: NSView {
 /// First-click button so returning to the meeting tab works in one click even
 /// while another app is frontmost.
 final class MeetPiPBackButton: NSButton {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
 }

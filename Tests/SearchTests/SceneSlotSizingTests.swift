@@ -12,7 +12,11 @@ import XCTest
 @MainActor
 final class SceneSlotSizingTests: XCTestCase {
     private var windows: [NSWindow] = []
-    override func tearDown() { windows.forEach { $0.close() }; windows = []; super.tearDown() }
+    override func tearDown() {
+        windows.forEach { $0.close() }
+        windows = []
+        super.tearDown()
+    }
 
     /// The slot hosted as SceneRoot hosts it, in a window never shown, with
     /// a view held by constraints deep inside, as the browser's own are.
@@ -35,9 +39,16 @@ final class SceneSlotSizingTests: XCTestCase {
             inner.topAnchor.constraint(equalTo: parent.topAnchor),
             inner.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
         ])
-        let host = NSHostingView(rootView: SceneRoot.Slot(slot: slot).ignoresSafeArea().frame(minWidth: 640, minHeight: 420))
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 900, height: 600),
-                              styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+        let host = NSHostingView(rootView: SceneRoot.Slot(slot: slot).ignoresSafeArea().frame(
+            minWidth: 640,
+            minHeight: 420
+        ))
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 900, height: 600),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: true
+        )
         window.isReleasedWhenClosed = false
         window.contentView = host
         windows.append(window)
@@ -45,7 +56,9 @@ final class SceneSlotSizingTests: XCTestCase {
         return (host, inner)
     }
 
-    private func size(of inner: NSView, in host: NSView) -> NSSize { inner.convert(inner.bounds, to: host).size }
+    private func size(of inner: NSView, in host: NSView) -> NSSize {
+        inner.convert(inner.bounds, to: host).size
+    }
 
     func testTheBrowserFillsTheRoomAsTheWindowGrows() {
         let (host, inner) = host()

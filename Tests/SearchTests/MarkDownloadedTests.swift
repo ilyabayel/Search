@@ -4,7 +4,8 @@ import XCTest
 
 final class MarkDownloadedTests: XCTestCase {
     private func file(_ name: String) throws -> (URL, () -> Void) {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mark-downloaded-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mark-downloaded-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name)
         try Data("%PDF-1.4".utf8).write(to: file)
@@ -19,7 +20,9 @@ final class MarkDownloadedTests: XCTestCase {
     private func whereFrom(_ file: URL) -> [String]? {
         let name = "com.apple.metadata:kMDItemWhereFroms"
         let size = getxattr(file.path, name, nil, 0, 0, 0)
-        guard size > 0 else { return nil }
+        guard size > 0 else {
+            return nil
+        }
         var data = Data(count: size)
         _ = data.withUnsafeMutableBytes { getxattr(file.path, name, $0.baseAddress, size, 0, 0) }
         return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String]
@@ -55,8 +58,11 @@ final class MarkDownloadedTests: XCTestCase {
         let after = try properties(file)
         XCTAssertEqual(after[kLSQuarantineAgentNameKey as String] as? String, "Search")
         XCTAssertEqual(after[kLSQuarantineTypeKey as String] as? String, kLSQuarantineTypeWebDownload as String)
-        XCTAssertEqual(after[kLSQuarantineTimeStampKey as String] as? Date, before[kLSQuarantineTimeStampKey as String] as? Date,
-                       "still the time WebKit marked it")
+        XCTAssertEqual(
+            after[kLSQuarantineTimeStampKey as String] as? Date,
+            before[kLSQuarantineTimeStampKey as String] as? Date,
+            "still the time WebKit marked it"
+        )
         XCTAssertEqual(whereFrom(file), ["https://example.com/files/a.dmg?v=2"], "the address, without its password")
     }
 

@@ -29,12 +29,18 @@ enum When {
     }()
 
     /// The time of day. Once a list is grouped by day, that is all a row needs.
-    static func clock(_ date: Date) -> String { hour.string(from: date) }
+    static func clock(_ date: Date) -> String {
+        hour.string(from: date)
+    }
 
     static func day(_ date: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Today" }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDateInToday(date) {
+            return "Today"
+        }
+        if calendar.isDateInYesterday(date) {
+            return "Yesterday"
+        }
         return plain.string(from: date)
     }
 }
@@ -57,7 +63,9 @@ struct HistoryPanel: View {
     @State private var picking = false
     @State private var picked = Set<String>()
     @State private var pickAnchor: String?
-    private var clearing: Bool { browser.recallMode == .clearing }
+    private var clearing: Bool {
+        browser.recallMode == .clearing
+    }
 
     var body: some View {
         // The row reads the click's keys (TabClick); watched from here too,
@@ -83,7 +91,9 @@ struct HistoryPanel: View {
                                         .padding(.bottom, 6)
                                 case .trace(let trace, let first, let last):
                                     VStack(spacing: 0) {
-                                        if !first { Rule() }
+                                        if !first {
+                                            Rule()
+                                        }
                                         Row(
                                             trace: trace,
                                             picking: picking,
@@ -99,9 +109,12 @@ struct HistoryPanel: View {
                                                 // open for the page after it;
                                                 // with ⇧ too, in front, as a
                                                 // link's ⇧⌘-click is.
-                                                browser.open(trace.url, foreground: front,
-                                                            from: browser.pageTab(.history) ?? browser.active,
-                                                            mayWait: true)
+                                                browser.open(
+                                                    trace.url,
+                                                    foreground: front,
+                                                    from: browser.pageTab(.history) ?? browser.active,
+                                                    mayWait: true
+                                                )
                                             },
                                             forget: {
                                                 browser.history.forget(trace.key)
@@ -175,7 +188,9 @@ struct HistoryPanel: View {
         // Another space may keep a history of its own (Spaces.history).
         .onChange(of: browser.spaceID) { _, _ in refresh() }
         .onChange(of: clearing) { _, clearing in
-            if clearing { stopPicking() }
+            if clearing {
+                stopPicking()
+            }
         }
         .onChange(of: picking) { _, _ in syncPickKeys() }
         .onChange(of: picked) { _, _ in syncPickKeys() }
@@ -217,7 +232,9 @@ struct HistoryPanel: View {
 
     private func forgetPicked() {
         let keys = picked
-        guard !keys.isEmpty else { return }
+        guard !keys.isEmpty else {
+            return
+        }
         browser.history.forget(keys: keys)
         stopPicking()
         refresh()
@@ -251,15 +268,22 @@ struct HistoryPanel: View {
                             .fixedSize()
                         }
                         if clearsSpan == .custom {
-                            DatePicker("Start date and time", selection: $customStart, in: ...Date(),
-                                       displayedComponents: [.date, .hourAndMinute])
-                                .labelsHidden()
-                                .fixedSize()
+                            DatePicker(
+                                "Start date and time",
+                                selection: $customStart,
+                                in: ...Date(),
+                                displayedComponents: [.date, .hourAndMinute]
+                            )
+                            .labelsHidden()
+                            .fixedSize()
                         }
                     }
                     Pill("Clear") {
-                        browser.clearHistory(in: scopes.contains { $0.space == clearsIn } ? clearsIn : nil,
-                                             span: clearsSpan, since: clearsSpan == .custom ? customStart : nil)
+                        browser.clearHistory(
+                            in: scopes.contains { $0.space == clearsIn } ? clearsIn : nil,
+                            span: clearsSpan,
+                            since: clearsSpan == .custom ? customStart : nil
+                        )
                         clearsIn = nil
                         refresh()
                         withAnimation(Motion.settle) { browser.recallMode = .history }
@@ -287,14 +311,22 @@ struct HistoryPanel: View {
         let place = scope.map { " in \($0)" } ?? ""
         let period: String
         switch clearsSpan {
-        case .lastHour: period = "in the last hour"
-        case .today: period = "today"
-        case .todayAndYesterday: period = "today and yesterday"
-        case .lastDay: period = "in the last 24 hours"
-        case .lastWeek: period = "in the last 7 days"
-        case .lastMonth: period = "in the last 30 days"
-        case .all: return scope == nil ? "Everywhere you have been" : "Where you have been\(place)"
-        case .custom: period = "since \(customStart.formatted(date: .abbreviated, time: .shortened))"
+        case .lastHour:
+            period = "in the last hour"
+        case .today:
+            period = "today"
+        case .todayAndYesterday:
+            period = "today and yesterday"
+        case .lastDay:
+            period = "in the last 24 hours"
+        case .lastWeek:
+            period = "in the last 7 days"
+        case .lastMonth:
+            period = "in the last 30 days"
+        case .all:
+            return scope == nil ? "Everywhere you have been" : "Where you have been\(place)"
+        case .custom:
+            period = "since \(customStart.formatted(date: .abbreviated, time: .shortened))"
         }
         // History keeps one record per page: a page visited again in the range goes whole.
         return "Pages visited\(place) \(period), and their earlier visits"
@@ -316,7 +348,9 @@ struct HistoryPanel: View {
         if !picked.isEmpty {
             let visible = Set(traces.map(\.key))
             picked = picked.intersection(visible)
-            if picked.isEmpty, picking { picking = false }
+            if picked.isEmpty, picking {
+                picking = false
+            }
         }
     }
 
@@ -340,8 +374,14 @@ struct HistoryPanel: View {
         func path(in rect: CGRect) -> Path {
             let radius: CGFloat = 11 - inset
             let top = first ? radius : 0, bottom = last ? radius : 0
-            return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
-                .path(in: rect.insetBy(dx: inset, dy: inset))
+            return UnevenRoundedRectangle(
+                topLeadingRadius: top,
+                bottomLeadingRadius: bottom,
+                bottomTrailingRadius: bottom,
+                topTrailingRadius: top,
+                style: .continuous
+            )
+            .path(in: rect.insetBy(dx: inset, dy: inset))
         }
 
         func inset(by amount: CGFloat) -> Slice {
@@ -374,8 +414,11 @@ struct HistoryPanel: View {
                         .frame(width: 16, height: 16)
                         .accessibilityHidden(true)
                 }
-                Mark(icon: Favicons.shared.cached(for: trace.url),
-                     letter: trace.address.first.map { String($0).uppercased() } ?? "•", size: 16)
+                Mark(
+                    icon: Favicons.shared.cached(for: trace.url),
+                    letter: trace.address.first.map { String($0).uppercased() } ?? "•",
+                    size: 16
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(trace.title.isEmpty ? Address.withoutWWW(trace.address) : trace.title)
                         .font(.system(size: 13))
@@ -446,7 +489,11 @@ struct DownloadsPanel: View {
     }
 
     var body: some View {
-        if compact { small } else { plate }
+        if compact {
+            small
+        } else {
+            plate
+        }
     }
 
     private var small: some View {
@@ -459,7 +506,9 @@ struct DownloadsPanel: View {
                 Door(icon: "folder", help: "Open the Downloads Folder") {
                     NSWorkspace.shared.open(browser.downloadsFolder)
                 }
-                if let close { Door(icon: "xmark", help: "Close", act: close) }
+                if let close {
+                    Door(icon: "xmark", help: "Close", act: close)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -485,10 +534,12 @@ struct DownloadsPanel: View {
             list
         } foot: {
             HStack {
-                Text(loot.kept.isEmpty ? "Files land in \(browser.downloadsFolder.lastPathComponent)"
-                     : "Clearing the list leaves the files where they are")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.muted)
+                Text(
+                    loot.kept.isEmpty ? "Files land in \(browser.downloadsFolder.lastPathComponent)"
+                        : "Clearing the list leaves the files where they are"
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
                 Spacer()
                 if !loot.kept.isEmpty {
                     Pill("Clear list") { loot.forgetAll() }
@@ -498,7 +549,9 @@ struct DownloadsPanel: View {
     }
 
     /// The downloads under way from this window's profile.
-    private var current: [FetchEntry] { fetches.entries.filter { $0.profile == browser.profileID } }
+    private var current: [FetchEntry] {
+        fetches.entries.filter { $0.profile == browser.profileID }
+    }
 
     @ViewBuilder
     private var list: some View {
@@ -513,7 +566,9 @@ struct DownloadsPanel: View {
                             Caption("Current downloads")
                             Card {
                                 ForEach(Array(current.enumerated()), id: \.element.id) { index, entry in
-                                    if index > 0 { Rule() }
+                                    if index > 0 {
+                                        Rule()
+                                    }
                                     FetchRow(
                                         entry: entry,
                                         prefs: browser.prefs,
@@ -532,7 +587,9 @@ struct DownloadsPanel: View {
                             Caption("Completed")
                             Card {
                                 ForEach(Array(loot.kept.enumerated()), id: \.element.id) { index, keep in
-                                    if index > 0 { Rule() }
+                                    if index > 0 {
+                                        Rule()
+                                    }
                                     KeptRow(
                                         keep: keep,
                                         prefs: browser.prefs,
@@ -570,7 +627,9 @@ struct DownloadsPanel: View {
         @State private var start: CGFloat = 0
         @State private var height: CGFloat = 0
         private let fade: CGFloat = 24
-        private static var space: String { "downloads.list" }
+        private static var space: String {
+            "downloads.list"
+        }
 
         var body: some View {
             ScrollView {
@@ -580,7 +639,10 @@ struct DownloadsPanel: View {
                     .background(GeometryReader { list in
                         let frame = list.frame(in: .named(Self.space))
                         Color.clear
-                            .onAppear { end = frame.maxY; start = frame.minY }
+                            .onAppear {
+                                end = frame.maxY
+                                start = frame.minY
+                            }
                             .onChange(of: frame.maxY) { _, new in end = new }
                             .onChange(of: frame.minY) { _, new in start = new }
                     })
@@ -595,13 +657,19 @@ struct DownloadsPanel: View {
             })
             .mask {
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(1 - min(1, max(0, -start) / fade)), .black],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: fade)
+                    LinearGradient(
+                        colors: [.black.opacity(1 - min(1, max(0, -start) / fade)), .black],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: fade)
                     Rectangle()
-                    LinearGradient(colors: [.black, .black.opacity(1 - min(1, max(0, end - height) / fade))],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: fade)
+                    LinearGradient(
+                        colors: [.black, .black.opacity(1 - min(1, max(0, end - height) / fade))],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: fade)
                 }
             }
         }
@@ -620,18 +688,25 @@ struct DownloadsPanel: View {
         }
 
         private var bytes: String {
-            guard entry.totalBytes > 0 else { return received + " downloaded" }
+            guard entry.totalBytes > 0 else {
+                return received + " downloaded"
+            }
             let total = ByteCountFormatter.string(fromByteCount: entry.totalBytes, countStyle: .file)
             return "\(received) of \(total)"
         }
 
         private var stateLabel: String {
             switch entry.state {
-            case .downloading: return entry.stalled ? "Stalled" : "Downloading"
-            case .pausing: return entry.stopping
-            case .paused: return "Paused"
-            case .resuming: return "Resuming…"
-            case .failed: return "Failed"
+            case .downloading:
+                return entry.stalled ? "Stalled" : "Downloading"
+            case .pausing:
+                return entry.stopping
+            case .paused:
+                return "Paused"
+            case .resuming:
+                return "Resuming…"
+            case .failed:
+                return "Failed"
             }
         }
 
@@ -645,9 +720,12 @@ struct DownloadsPanel: View {
 
         private var icon: String {
             switch entry.state {
-            case .downloading, .pausing, .resuming: return "arrow.down.circle"
-            case .paused: return "pause.circle"
-            case .failed: return "exclamationmark.circle"
+            case .downloading, .pausing, .resuming:
+                return "arrow.down.circle"
+            case .paused:
+                return "pause.circle"
+            case .failed:
+                return "exclamationmark.circle"
             }
         }
 
@@ -712,7 +790,9 @@ struct DownloadsPanel: View {
                 // and status.
                 if iconsBeside {
                     HStack(spacing: 2) {
-                        if entry.canResume { QuickIcon("play", "Resume", act: resume) }
+                        if entry.canResume {
+                            QuickIcon("play", "Resume", act: resume)
+                        }
                         QuickIcon("xmark", "Remove", tint: .red, act: cancel)
                     }
                     .padding(.top, 6)
@@ -724,16 +804,24 @@ struct DownloadsPanel: View {
             .background(Palette.ink.opacity(entry.spotlit ? 0.07 : 0))
             .animation(.easeOut(duration: 0.3), value: entry.spotlit)
             .contentShape(Rectangle())
-            .contextMenu { if let address = entry.address { CopyAddress(address: address) } }
+            .contextMenu {
+                if let address = entry.address {
+                    CopyAddress(address: address)
+                }
+            }
         }
 
         /// Resume and Remove as an outlined ▶ and a red ✕ to the right of
         /// the text, with Settings' icons on, for a paused or failed download.
         private var iconsBeside: Bool {
-            guard prefs.downloadIcons else { return false }
+            guard prefs.downloadIcons else {
+                return false
+            }
             switch entry.state {
-            case .paused, .failed: return true
-            case .downloading, .pausing, .resuming: return false
+            case .paused, .failed:
+                return true
+            case .downloading, .pausing, .resuming:
+                return false
             }
         }
 
@@ -741,20 +829,27 @@ struct DownloadsPanel: View {
         /// download that can resume has nothing left to put there.
         private var retryShown: Bool {
             switch entry.state {
-            case .paused: return !entry.canResume && entry.canRetry
-            case .failed: return entry.canRetry
-            case .downloading, .pausing, .resuming: return false
+            case .paused:
+                return !entry.canResume && entry.canRetry
+            case .failed:
+                return entry.canRetry
+            case .downloading, .pausing, .resuming:
+                return false
             }
         }
 
-        private var hasControls: Bool { !iconsBeside || retryShown }
+        private var hasControls: Bool {
+            !iconsBeside || retryShown
+        }
 
         @ViewBuilder
         private var controls: some View {
             switch entry.state {
             case .downloading:
                 HStack(spacing: 4) {
-                    if entry.canPause { Quick("Pause", act: pause) }
+                    if entry.canPause {
+                        Quick("Pause", act: pause)
+                    }
                     Quick("Cancel", act: cancel)
                 }
             case .pausing:
@@ -765,12 +860,16 @@ struct DownloadsPanel: View {
                 }
             case .paused, .failed:
                 HStack(spacing: 4) {
-                    if !iconsBeside, entry.canResume { Quick("Resume", act: resume) }
+                    if !iconsBeside, entry.canResume {
+                        Quick("Resume", act: resume)
+                    }
                     if retryShown {
                         Quick("Retry", act: retry)
                             .help("Start the download again from the beginning")
                     }
-                    if !iconsBeside { Quick("Remove", act: cancel) }
+                    if !iconsBeside {
+                        Quick("Remove", act: cancel)
+                    }
                 }
             case .resuming:
                 HStack(spacing: 4) {
@@ -812,11 +911,15 @@ struct DownloadsPanel: View {
                 if hovering {
                     if prefs.downloadIcons {
                         HStack(spacing: 2) {
-                            if keep.stillThere { QuickIcon("folder", "Show in Finder", act: reveal) }
+                            if keep.stillThere {
+                                QuickIcon("folder", "Show in Finder", act: reveal)
+                            }
                             QuickIcon("xmark", "Remove", tint: .red, act: forget)
                         }
                     } else {
-                        if keep.stillThere { Quick("Show in Finder", act: reveal) }
+                        if keep.stillThere {
+                            Quick("Show in Finder", act: reveal)
+                        }
                         Quick("Remove", tint: .red.opacity(0.75), act: forget)
                     }
                 }
@@ -825,9 +928,17 @@ struct DownloadsPanel: View {
             .padding(.vertical, 9)
             .background(hovering ? Palette.hover : .clear)
             .contentShape(Rectangle())
-            .contextMenu { if let address = keep.address { CopyAddress(address: address) } }
+            .contextMenu {
+                if let address = keep.address {
+                    CopyAddress(address: address)
+                }
+            }
             .modifier(DragOut(keep: keep))
-            .onTapGesture { if keep.stillThere { open() } }
+            .onTapGesture {
+                if keep.stillThere {
+                    open()
+                }
+            }
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
         }

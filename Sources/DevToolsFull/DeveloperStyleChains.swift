@@ -13,10 +13,14 @@ extension DeveloperStyleEditing {
     /// "var(--name, fallback)" as its name and fallback (nil without a comma).
     static func variableParts(_ reference: String) -> (name: String, fallback: String?)? {
         let text = reference.trimmingCharacters(in: .whitespaces)
-        guard text.lowercased().hasPrefix("var("), text.hasSuffix(")") else { return nil }
+        guard text.lowercased().hasPrefix("var("), text.hasSuffix(")") else {
+            return nil
+        }
         let parts = text.dropFirst(4).dropLast().split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
         let name = parts.first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-        guard name.hasPrefix("--") else { return nil }
+        guard name.hasPrefix("--") else {
+            return nil
+        }
         return (name, parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : nil)
     }
 
@@ -49,15 +53,23 @@ extension DeveloperStyleEditing {
                 } else {
                     lines.append(indent + "\(parts.name) is not defined")
                 }
-                guard let fallback = parts.fallback else { return nil }
+                guard let fallback = parts.fallback else {
+                    return nil
+                }
                 lines.append(indent + "Fallback: \(fallback)")
-                guard let resolved = substitute(fallback, depth: depth + 1, visiting: visiting) else { return nil }
+                guard let resolved = substitute(fallback, depth: depth + 1, visiting: visiting) else {
+                    return nil
+                }
                 output += resolved
             }
             return output
         }
         let result = substitute(reference, depth: 0, visiting: [])
-        lines.append(result.map { "Value: \($0.trimmingCharacters(in: .whitespaces))" } ?? "Invalid at computed-value time")
+        lines
+            .append(
+                result
+                    .map { "Value: \($0.trimmingCharacters(in: .whitespaces))" } ?? "Invalid at computed-value time"
+            )
         return lines
     }
 
@@ -71,21 +83,34 @@ extension DeveloperStyleEditing {
         var steps: [String] = []
         func add(_ step: String) {
             let step = step.trimmingCharacters(in: .whitespaces)
-            if !step.isEmpty, step.range(of: #"^[+-]?(\d+\.?\d*|\.\d+)(px)?$"#, options: .regularExpression) == nil,
-               !steps.contains(step) { steps.append(step) }
+            if !step.isEmpty,
+               step.range(of: #"^[+-]?(\d+\.?\d*|\.\d+)(px)?$"#, options: .regularExpression) == nil,
+               !steps.contains(step) {
+                steps.append(step)
+            }
         }
         func walk(_ text: String) {
             for call in calls(in: text) {
-                guard mathFunctions.contains(call.name) else { walk(call.arguments); continue }
-                let parts = topLevel(call.arguments, splitting: call.name == "calc" || call.name.isEmpty ? [" + ", " - "] : [","])
+                guard mathFunctions.contains(call.name) else {
+                    walk(call.arguments)
+                    continue
+                }
+                let parts = topLevel(
+                    call.arguments,
+                    splitting: call.name == "calc" || call.name.isEmpty ? [" + ", " - "] : [","]
+                )
                 for part in parts {
                     walk(part)
-                    if parts.count > 1 { add(part) }
+                    if parts.count > 1 {
+                        add(part)
+                    }
                 }
                 add(call.text)
             }
         }
-        guard functionNames(value).contains(where: { $0 != "" && mathFunctions.contains($0) }) else { return [] }
+        guard functionNames(value).contains(where: { $0 != "" && mathFunctions.contains($0) }) else {
+            return []
+        }
         walk(value)
         return steps
     }
@@ -97,20 +122,34 @@ extension DeveloperStyleEditing {
         var found: [(name: String, arguments: String, text: String)] = []
         var index = 0
         while index < characters.count {
-            guard characters[index] == "(" else { index += 1; continue }
+            guard characters[index] == "(" else {
+                index += 1
+                continue
+            }
             var start = index
-            while start > 0, characters[start - 1].isLetter || characters[start - 1].isNumber || characters[start - 1] == "-" {
+            while start > 0,
+                  characters[start - 1].isLetter || characters[start - 1].isNumber || characters[start - 1] == "-" {
                 start -= 1
             }
             var depth = 0
             var end = characters.count - 1
             for position in index..<characters.count {
-                if characters[position] == "(" { depth += 1 }
-                if characters[position] == ")" { depth -= 1; if depth == 0 { end = position; break } }
+                if characters[position] == "(" {
+                    depth += 1
+                }
+                if characters[position] == ")" {
+                    depth -= 1
+                    if depth == 0 {
+                        end = position
+                        break
+                    }
+                }
             }
-            found.append((name: String(characters[start..<index]).lowercased(),
-                           arguments: String(characters[(index + 1)..<max(index + 1, end)]),
-                           text: String(characters[start...end])))
+            found.append((
+                name: String(characters[start..<index]).lowercased(),
+                arguments: String(characters[(index + 1)..<max(index + 1, end)]),
+                text: String(characters[start...end])
+            ))
             index = end + 1
         }
         return found
@@ -125,8 +164,12 @@ extension DeveloperStyleEditing {
         var index = 0
         outer: while index < characters.count {
             let character = characters[index]
-            if character == "(" { depth += 1 }
-            if character == ")" { depth -= 1 }
+            if character == "(" {
+                depth += 1
+            }
+            if character == ")" {
+                depth -= 1
+            }
             if depth == 0 {
                 for separator in separators where index + separator.count <= characters.count
                     && String(characters[index..<(index + separator.count)]) == separator {
@@ -147,7 +190,9 @@ extension DeveloperStyleEditing {
     /// result, then the value the element uses.
     static func mathLines(_ steps: [String], results: [String?], used: String?) -> [String] {
         var lines = zip(steps, results).compactMap { step, result in result.map { "\(step) = \($0)" } }
-        if !lines.isEmpty, let used { lines.append("Used value: \(used)") }
+        if !lines.isEmpty, let used {
+            lines.append("Used value: \(used)")
+        }
         return lines
     }
 
@@ -155,7 +200,9 @@ extension DeveloperStyleEditing {
     /// already is in the rule, as Chrome edits it, else at the end; any
     /// repeats of it go. No value removes it.
     static func setting<T>(_ property: String, to added: [T], in properties: [T], name: (T) -> String) -> [T] {
-        guard let at = properties.firstIndex(where: { name($0) == property }) else { return properties + added }
+        guard let at = properties.firstIndex(where: { name($0) == property }) else {
+            return properties + added
+        }
         return Array(properties[..<at]) + added + properties[at...].filter { name($0) != property }
     }
 }

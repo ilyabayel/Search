@@ -17,14 +17,28 @@ final class DownloadTwiceTests: XCTestCase {
         Keep(name: "report.pdf", from: "files.example", path: path, date: Date(), address: address)
     }
 
-    private func twice(entries: [FetchEntry] = [], kept: [Keep] = [], besides: FetchEntry? = nil,
-                       of asked: URL? = nil, exists: Bool = true) -> Fetches.Twice? {
-        Fetches.twice(of: asked ?? url, profile: me, besides: besides, entries: entries, kept: kept, exists: { _ in exists })
+    private func twice(
+        entries: [FetchEntry] = [],
+        kept: [Keep] = [],
+        besides: FetchEntry? = nil,
+        of asked: URL? = nil,
+        exists: Bool = true
+    ) -> Fetches.Twice? {
+        Fetches.twice(
+            of: asked ?? url,
+            profile: me,
+            besides: besides,
+            entries: entries,
+            kept: kept,
+            exists: { _ in exists }
+        )
     }
 
     func testOneStillComingInIsFound() {
         let first = going(url)
-        guard case let .underWay(found)? = twice(entries: [first]) else { return XCTFail("the one under way is found") }
+        guard case let .underWay(found)? = twice(entries: [first]) else {
+            return XCTFail("the one under way is found")
+        }
         XCTAssertTrue(found === first)
     }
 
@@ -44,12 +58,17 @@ final class DownloadTwiceTests: XCTestCase {
     }
 
     func testAnotherAddressIsNotATwin() {
-        XCTAssertNil(twice(entries: [going(URL(string: "https://files.example/report.pdf?v=2")!)],
-                           kept: [kept("https://files.example/report.pdf?v=2")]))
+        XCTAssertNil(twice(
+            entries: [going(URL(string: "https://files.example/report.pdf?v=2")!)],
+            kept: [kept("https://files.example/report.pdf?v=2")]
+        ))
     }
 
     func testAFileDownloadedBeforeAndStillThereIsFound() {
-        guard case let .kept(keep)? = twice(kept: [kept(url.absoluteString)]) else { return XCTFail("the kept file is found") }
+        guard case let .kept(keep)? = twice(kept: [kept(url.absoluteString)])
+        else {
+            return XCTFail("the kept file is found")
+        }
         XCTAssertEqual(keep.path, "/Downloads/report.pdf")
     }
 

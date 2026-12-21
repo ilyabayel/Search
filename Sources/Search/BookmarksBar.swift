@@ -3,7 +3,9 @@ import SwiftUI
 extension Browser {
     /// The bar above the page, as asked for the tab on screen and the fold.
     var bookmarksBarForTab: Bool {
-        guard prefs.bookmarksBar else { return false }
+        guard prefs.bookmarksBar else {
+            return false
+        }
         // Folded away, the bar goes with the tabs, except on a new tab when
         // it is asked for on new tabs only: there it is the way to the
         // bookmarks with the column out of sight (#1625). With the address in
@@ -57,11 +59,15 @@ struct BookmarksBar: View {
     static func fit(_ widths: [CGFloat], room: CGFloat) -> Int {
         let open = room - 2 * air
         let all = widths.reduce(0, +) + gap * CGFloat(max(widths.count - 1, 0))
-        guard all > open else { return widths.count }
+        guard all > open else {
+            return widths.count
+        }
         var end: CGFloat = 0
         for (index, width) in widths.enumerated() {
             end += (index == 0 ? 0 : gap) + width
-            if end > open - more { return index }
+            if end > open - more {
+                return index
+            }
         }
         return widths.count
     }
@@ -125,7 +131,8 @@ struct BookmarksBar: View {
             Divider()
             Toggle("Show Icons Only", isOn: Binding(
                 get: { browser.prefs.bookmarksIconsOnly },
-                set: { browser.prefs.bookmarksIconsOnly = $0 }))
+                set: { browser.prefs.bookmarksIconsOnly = $0 }
+            ))
             Button("Show Bookmarks…") { browser.bookmarking = true }
             Button("Hide Bookmarks Bar") {
                 withAnimation(Motion.glide) { browser.prefs.bookmarksBar = false }
@@ -148,15 +155,23 @@ struct BookmarksBar: View {
                     }
                     // The tabs' wash carried on under them, or the colour
                     // stopped at the bar's edge.
-                    if !browser.glassy { SpaceWash(look: browser.chromeWash, mix: browser.washMix) }
+                    if !browser.glassy {
+                        SpaceWash(look: browser.chromeWash, mix: browser.washMix)
+                    }
                 }
             }
         }
         .overlay(alignment: .bottom) {
-            if ground == .own { Rectangle().fill(Palette.hairline).frame(height: 1) }
+            if ground == .own {
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+            }
         }
         // On a Bold space, its greys, unless the bar has a ground of its own.
-        .transformEnvironment(\.greys) { if browser.boldGround && ground != .own { $0 = .bold } }
+        .transformEnvironment(\.greys) {
+            if browser.boldGround && ground != .own {
+                $0 = .bold
+            }
+        }
     }
 
     /// The » at the bar's end, when some don't fit: a menu of those.
@@ -169,7 +184,10 @@ struct BookmarksBar: View {
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(Palette.muted)
                 .frame(width: 22, height: 22)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? Palette.hover : .clear))
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(hovering ? Palette.hover : .clear)
+                )
                 .contentShape(Rectangle())
                 .onTapGesture(perform: act)
                 .onHover { hovering = $0 }
@@ -210,7 +228,11 @@ struct BookmarksBar: View {
                         .font(.system(size: 10.5))
                         .foregroundStyle(Palette.muted)
                 } else {
-                    Mark(icon: Favicons.shared.cached(for: node.address), letter: String((node.host ?? "•").prefix(1)).uppercased(), size: 13)
+                    Mark(
+                        icon: Favicons.shared.cached(for: node.address),
+                        letter: String((node.host ?? "•").prefix(1)).uppercased(),
+                        size: 13
+                    )
                 }
                 if !bare {
                     Text(node.title)
@@ -290,7 +312,7 @@ struct BookmarkActions: View {
     func folderMenu(_ node: Bookmark) -> some View {
         let urls = (node.children ?? []).compactMap { $0.url.flatMap(URL.init(string:)) }
         Button("Open All in New Tabs") { browser.openAll(node) }
-        .disabled(urls.isEmpty)
+            .disabled(urls.isEmpty)
         Button("Open All in New Window") { browser.openInNewWindow(urls) }
             .disabled(urls.isEmpty)
         if browser.prefs.usesTabGroups {
@@ -314,7 +336,9 @@ struct BookmarkActions: View {
                 // Out of its folder, as the manager's menu always offered.
                 if inFolder {
                     Button("Top Level") { bookmarks.move(node.id, into: nil) }
-                    if !targets.isEmpty { Divider() }
+                    if !targets.isEmpty {
+                        Divider()
+                    }
                 }
                 ForEach(targets, id: \.node.id) { target in
                     Button(String(repeating: "   ", count: target.depth) + target.node.title) {
@@ -382,8 +406,13 @@ struct SideBookmarks: View {
     /// in `room`, in the bar's order. A line of tiles holds no folder.
     /// With `open`, the folders in it are
     /// open in place, what they hold on the lines straight after, set in.
-    static func lines(_ roots: [Bookmark], tiles: Bool, room: CGFloat, row: CGFloat,
-                      open: Set<Bookmark.ID>? = nil) -> [Line] {
+    static func lines(
+        _ roots: [Bookmark],
+        tiles: Bool,
+        room: CGFloat,
+        row: CGFloat,
+        open: Set<Bookmark.ID>? = nil
+    ) -> [Line] {
         var lines: [Line] = []
         func walk(_ nodes: [Bookmark], depth: Int) {
             let set = indent * CGFloat(depth) + (open == nil ? 0 : treeGutter)
@@ -391,17 +420,25 @@ struct SideBookmarks: View {
             var run: [Bookmark] = []
             for node in nodes {
                 if node.isFolder || !tiles {
-                    if !run.isEmpty { lines.append(Line(nodes: run, depth: depth)); run = [] }
+                    if !run.isEmpty {
+                        lines.append(Line(nodes: run, depth: depth))
+                        run = []
+                    }
                     lines.append(Line(nodes: [node], depth: depth))
                     if node.isFolder, let open, open.contains(node.id) {
                         walk(node.children ?? [], depth: depth + 1)
                     }
                 } else {
                     run.append(node)
-                    if run.count == across { lines.append(Line(nodes: run, depth: depth)); run = [] }
+                    if run.count == across {
+                        lines.append(Line(nodes: run, depth: depth))
+                        run = []
+                    }
                 }
             }
-            if !run.isEmpty { lines.append(Line(nodes: run, depth: depth)) }
+            if !run.isEmpty {
+                lines.append(Line(nodes: run, depth: depth))
+            }
         }
         walk(roots, depth: 0)
         return lines
@@ -430,14 +467,29 @@ struct SideBookmarks: View {
                         if tiles, let first = line.nodes.first, !first.isFolder {
                             HStack(spacing: SideBookmarks.gap) {
                                 ForEach(line.nodes) { node in
-                                    Row(browser: browser, prefs: prefs, bookmarks: bookmarks, node: node, compact: false, tile: true)
+                                    Row(
+                                        browser: browser,
+                                        prefs: prefs,
+                                        bookmarks: bookmarks,
+                                        node: node,
+                                        compact: false,
+                                        tile: true
+                                    )
                                 }
                             }
                             .padding(.leading, open == nil ? 0 : SideBookmarks.treeGutter)
                         } else {
                             ForEach(line.nodes) { node in
-                                Row(browser: browser, prefs: prefs, bookmarks: bookmarks, node: node, compact: compact,
-                                    tree: open != nil, isOpen: open?.contains(node.id) == true, named: names)
+                                Row(
+                                    browser: browser,
+                                    prefs: prefs,
+                                    bookmarks: bookmarks,
+                                    node: node,
+                                    compact: compact,
+                                    tree: open != nil,
+                                    isOpen: open?.contains(node.id) == true,
+                                    named: names
+                                )
                             }
                         }
                     }
@@ -475,8 +527,12 @@ struct SideBookmarks: View {
         /// Drawn again when an icon arrives (Favicons.arrivals).
         @ObservedObject private var arrivals = Favicons.shared.arrivals
 
-        private var url: URL? { node.url.flatMap(URL.init(string:)) }
-        private var title: String { node.unnamed ? (node.host ?? node.title) : node.title }
+        private var url: URL? {
+            node.url.flatMap(URL.init(string:))
+        }
+        private var title: String {
+            node.unnamed ? (node.host ?? node.title) : node.title
+        }
 
         var body: some View {
             Group {
@@ -523,7 +579,10 @@ struct SideBookmarks: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .foregroundStyle(greys.bold ? (hovering ? Palette.ink : greys.muted) : prefs.highContrastText || hovering ? Palette.ink : Palette.ink.opacity(0.75))
+            .foregroundStyle(
+                greys.bold ? (hovering ? Palette.ink : greys.muted) : prefs
+                    .highContrastText || hovering ? Palette.ink : Palette.ink.opacity(0.75)
+            )
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(hovering ? greys.hover : .clear))
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .onTapGesture {
@@ -544,7 +603,10 @@ struct SideBookmarks: View {
             }
             .onHover { hovering = $0 }
             .contextMenu { BookmarkActions(browser: browser, bookmarks: bookmarks, node: node) }
-            .help(compact && !named ? title : tile ? BookmarksBar.Item.tip(node, iconsOnly: true) : (node.url ?? node.title))
+            .help(
+                compact && !named ? title : tile ? BookmarksBar.Item
+                    .tip(node, iconsOnly: true) : (node.url ?? node.title)
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityAddTraits(node.isFolder ? .isButton : .isLink)
@@ -560,8 +622,11 @@ struct SideBookmarks: View {
             } else {
                 // Letters or icons, as the tabs show them; a tile its icon,
                 // as on the bar.
-                Mark(icon: tile || prefs.glyph == .icons ? Favicons.shared.cached(for: node.address) : nil,
-                     letter: String((node.host ?? "•").prefix(1)).uppercased(), size: compact ? 16 : 15)
+                Mark(
+                    icon: tile || prefs.glyph == .icons ? Favicons.shared.cached(for: node.address) : nil,
+                    letter: String((node.host ?? "•").prefix(1)).uppercased(),
+                    size: compact ? 16 : 15
+                )
             }
         }
     }

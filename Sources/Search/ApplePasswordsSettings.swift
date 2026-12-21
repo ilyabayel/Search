@@ -21,8 +21,10 @@ struct ApplePasswordsCard: View {
                 }
             } else {
                 Card {
-                    Line("Passwords from Apple's Passwords app",
-                         "Accounts and verification codes appear when Fill in sign-ins is on. Unofficial. Search talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs.") {
+                    Line(
+                        "Passwords from Apple's Passwords app",
+                        "Accounts and verification codes appear when Fill in sign-ins is on. Unofficial. Search talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs."
+                    ) {
                         Switch(on: $prefs.applePasswords)
                     }
                     if prefs.applePasswords {
@@ -34,7 +36,9 @@ struct ApplePasswordsCard: View {
         }
         .onChange(of: apple.state) { _, state in
             code = ""
-            if state == .code { typing = true }
+            if state == .code {
+                typing = true
+            }
         }
     }
 
@@ -44,20 +48,32 @@ struct ApplePasswordsCard: View {
             // One row for both, its button kept and only greyed while
             // starting: a start that fails at once leaves it as it was (idea 781).
             if apple.refused {
-                Line(apple.trouble ?? "Not connected", "macOS stops Apple's helper the moment Search starts it. The iCloud Passwords extension needs that helper too.") { EmptyView() }
+                Line(
+                    apple.trouble ?? "Not connected",
+                    "macOS stops Apple's helper the moment Search starts it. The iCloud Passwords extension needs that helper too."
+                ) { EmptyView() }
             } else {
                 let timing = prefs.appleStaysConnected ? "Once, and again after a restart of your Mac" : "Once per launch of Search"
                 let suggestions = prefs.fillsPasswords
                     ? "You can also connect under a sign-in box when you first need an account."
                     : Self.fillPrompt
-                Line(ApplePasswords.title(state: apple.state, trouble: apple.trouble, connecting: apple.connecting),
-                     "Your Mac shows a code, and you type it here. \(timing). \(suggestions)") {
-                    Pill("Connect…") { Task { await apple.connect() } }
-                        .disabled(apple.state == .starting)
+                Line(
+                    ApplePasswords.title(state: apple.state, trouble: apple.trouble, connecting: apple.connecting),
+                    "Your Mac shows a code, and you type it here. \(timing). \(suggestions)"
+                ) {
+                    Pill("Connect…") {
+                        Task {
+                            await apple.connect()
+                        }
+                    }
+                    .disabled(apple.state == .starting)
                 }
             }
         case .code, .checking:
-            Line("Enter the code your Mac shows", apple.state == .checking ? "Checking…" : "Six digits, from the Passwords window") {
+            Line(
+                "Enter the code your Mac shows",
+                apple.state == .checking ? "Checking…" : "Six digits, from the Passwords window"
+            ) {
                 Pill("Cancel") { apple.disconnect() }
             }
             PairingCodeField(code: $code, checking: apple.state == .checking, focus: $typing, send: send)
@@ -68,14 +84,27 @@ struct ApplePasswordsCard: View {
                 // Stay connected turned on after this pairing was made: it
                 // still ends with Search, so the row says so, and offers the
                 // one way to keep it (reported by email, 8 Dec).
-                Line("Connected", Self.connectedDetail(kept: false, fromNextConnect: true, fillsPasswords: prefs.fillsPasswords)) {
+                Line(
+                    "Connected",
+                    Self.connectedDetail(kept: false, fromNextConnect: true, fillsPasswords: prefs.fillsPasswords)
+                ) {
                     HStack(spacing: 6) {
-                        Pill("Connect again") { Task { await apple.reconnect() } }
+                        Pill("Connect again") {
+                            Task {
+                                await apple.reconnect()
+                            }
+                        }
                         Pill("Disconnect") { apple.disconnect() }
                     }
                 }
             } else {
-                Line("Connected", Self.connectedDetail(kept: apple.kept && prefs.appleStaysConnected, fillsPasswords: prefs.fillsPasswords)) {
+                Line(
+                    "Connected",
+                    Self.connectedDetail(
+                        kept: apple.kept && prefs.appleStaysConnected,
+                        fillsPasswords: prefs.fillsPasswords
+                    )
+                ) {
                     Pill("Disconnect") { apple.disconnect() }
                 }
             }
@@ -94,10 +123,14 @@ struct ApplePasswordsCard: View {
     }
 
     private func send() {
-        guard code.count == 6, apple.state == .code else { return }
+        guard code.count == 6, apple.state == .code else {
+            return
+        }
         let typed = code
         code = ""
-        Task { await apple.enter(typed) }
+        Task {
+            await apple.enter(typed)
+        }
     }
 }
 
@@ -145,7 +178,11 @@ struct ApplePairingCard: View {
                 Spacer(minLength: 0)
                 Pill("Cancel") { browser.endApplePairing(paired: false) }
                 if !apple.refused, apple.state == .idle {
-                    Pill("Try again", filled: true) { Task { await apple.connect() } }
+                    Pill("Try again", filled: true) {
+                        Task {
+                            await apple.connect()
+                        }
+                    }
                 }
             }
         }
@@ -160,39 +197,59 @@ struct ApplePairingCard: View {
         // Measured inside the offset, so where it is drawn, not laid out:
         // measured after it, the host took clicks at the page's corner and
         // a click on the card went to the page.
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(FromTopLeft<ApplePairingCard>.space)) }) { onFrame?($0) }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(FromTopLeft<ApplePairingCard>.space)) }) {
+            onFrame?($0)
+        }
         .offset(x: pairing.spot.minX, y: pairing.spot.maxY + 6)
         .onExitCommand { browser.endApplePairing(paired: false) }
-        .onAppear { if apple.state == .code { typing = true } }
+        .onAppear {
+            if apple.state == .code {
+                typing = true
+            }
+        }
         .onChange(of: apple.state) { _, state in
             code = ""
-            if state == .code { typing = true }
+            if state == .code {
+                typing = true
+            }
         }
     }
 
     private var title: String {
         switch apple.state {
-        case .idle: return apple.trouble ?? "Not connected"
-        case .starting: return apple.connecting ? "Connecting to Apple Passwords…" : apple.trouble ?? "Connecting to Apple Passwords…"
-        case .code: return "Enter the code your Mac shows"
-        case .checking: return "Checking…"
-        case .paired: return "Connected"
+        case .idle:
+            return apple.trouble ?? "Not connected"
+        case .starting:
+            return apple.connecting ? "Connecting to Apple Passwords…" : apple.trouble ?? "Connecting to Apple Passwords…"
+        case .code:
+            return "Enter the code your Mac shows"
+        case .checking:
+            return "Checking…"
+        case .paired:
+            return "Connected"
         }
     }
 
     private var detail: String {
         switch apple.state {
-        case .starting: return "Your Mac shows a six-digit code in a moment"
-        case .code, .checking: return "Six digits, from the Passwords window. Once per launch of Search."
-        default: return "Apple Passwords"
+        case .starting:
+            return "Your Mac shows a six-digit code in a moment"
+        case .code, .checking:
+            return "Six digits, from the Passwords window. Once per launch of Search."
+        default:
+            return "Apple Passwords"
         }
     }
 
     private func send() {
-        guard code.count == 6, apple.state == .code else { return }
+        guard code.count == 6, apple.state == .code else {
+            return
+        }
         let typed = code
         code = ""
-        Task { await apple.enter(typed) }
+        Task {
+            await apple.enter(typed)
+        }
     }
 }
 
@@ -235,25 +292,39 @@ struct PairingCodeField: View {
         )
         .opacity(checking ? 0.6 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .onTapGesture { if !checking { focus.wrappedValue = true } }
+        .onTapGesture {
+            if !checking {
+                focus.wrappedValue = true
+            }
+        }
         .accessibilityElement()
         .accessibilityLabel("Verification code")
         .accessibilityValue(code.isEmpty ? "Empty" : code.map(String.init).joined(separator: " "))
         .onChange(of: typed) { _, now in
             let digits = String(now.filter { $0.isASCII && $0.isNumber }.prefix(6))
-            if digits != now { typed = digits }
-            if digits != code { code = digits }
+            if digits != now {
+                typed = digits
+            }
+            if digits != code {
+                code = digits
+            }
         }
         .onChange(of: code) { _, digits in
-            if typed != digits { typed = digits }
+            if typed != digits {
+                typed = digits
+            }
         }
         // The sixth digit is seen before the card goes: sent 200ms after it,
         // and not at all if it is taken back meanwhile (the task is
         // cancelled as the code changes).
         .task(id: code) {
-            guard code.count == 6 else { return }
+            guard code.count == 6 else {
+                return
+            }
             try? await Task.sleep(for: .milliseconds(200))
-            if !Task.isCancelled, code.count == 6 { send() }
+            if !Task.isCancelled, code.count == 6 {
+                send()
+            }
         }
     }
 
@@ -263,7 +334,11 @@ struct PairingCodeField: View {
         var ink = Text(""), faint = Text("")
         for (at, digit) in all.enumerated() {
             let piece = at == 3 ? " \(digit)" : String(digit)
-            if at < code.count { ink = ink + Text(piece) } else { faint = faint + Text(piece) }
+            if at < code.count {
+                ink = ink + Text(piece)
+            } else {
+                faint = faint + Text(piece)
+            }
         }
         return ink.foregroundColor(Palette.ink) + faint.foregroundColor(Palette.faint)
     }

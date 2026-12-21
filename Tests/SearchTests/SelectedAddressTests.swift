@@ -4,7 +4,9 @@ import XCTest
 /// Go to a selected address (GoToSelection.swift): which selections are a
 /// place to go, and what the item says.
 final class SelectedAddressTests: XCTestCase {
-    private func go(_ text: String) -> String? { SelectedAddress.url(in: text)?.absoluteString }
+    private func go(_ text: String) -> String? {
+        SelectedAddress.url(in: text)?.absoluteString
+    }
 
     func testAnAddressSelectedWhole() {
         XCTAssertEqual(go("example.com"), "https://example.com")
@@ -59,9 +61,22 @@ final class SelectedAddressTests: XCTestCase {
     /// Link (and Copy Clean Link), as the link's menu has no Search with.
     func testWhereTheItemGoes() {
         XCTAssertEqual(SelectedAddress.place(in: ["WKMenuItemIdentifierCopy", "WKMenuItemIdentifierSearchWeb"]), 1)
-        XCTAssertEqual(SelectedAddress.place(in: ["WKMenuItemIdentifierOpenLinkInNewWindow", "WKMenuItemIdentifierCopyLink",
-                                                  "WKMenuItemIdentifierShareMenu"]), 2)
-        XCTAssertEqual(SelectedAddress.place(in: ["WKMenuItemIdentifierCopyLink", "SearchCopyCleanLink", "WKMenuItemIdentifierShareMenu"]), 2)
+        XCTAssertEqual(
+            SelectedAddress.place(in: [
+                "WKMenuItemIdentifierOpenLinkInNewWindow",
+                "WKMenuItemIdentifierCopyLink",
+                "WKMenuItemIdentifierShareMenu",
+            ]),
+            2
+        )
+        XCTAssertEqual(
+            SelectedAddress.place(in: [
+                "WKMenuItemIdentifierCopyLink",
+                "SearchCopyCleanLink",
+                "WKMenuItemIdentifierShareMenu",
+            ]),
+            2
+        )
         XCTAssertEqual(SelectedAddress.place(in: ["WKMenuItemIdentifierCopyLink"]), 1)
         XCTAssertNil(SelectedAddress.place(in: ["WKMenuItemIdentifierReload", "WKMenuItemIdentifierInspectElement"]))
     }

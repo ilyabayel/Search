@@ -15,7 +15,9 @@ final class FullScreenReturnTests: XCTestCase {
 
     /// A window AppKit would call on screen, never put on one.
     private final class Shown: NSWindow {
-        override var isVisible: Bool { true }
+        override var isVisible: Bool {
+            true
+        }
     }
 
     private func window(shown: Bool = true) -> NSWindow {
@@ -32,9 +34,15 @@ final class FullScreenReturnTests: XCTestCase {
         let fills: (NSWindow) -> Bool = { $0 === fullScreen }
         // Left from the video, come back with the browser's window made key:
         // the video's window again.
-        XCTAssertTrue(FullScreenReturn.returning(left: fullScreen, key: browserWindow, clicked: false, fills: fills) === fullScreen)
+        XCTAssertTrue(
+            FullScreenReturn
+                .returning(left: fullScreen, key: browserWindow, clicked: false, fills: fills) === fullScreen
+        )
         // Or with no window key yet.
-        XCTAssertTrue(FullScreenReturn.returning(left: fullScreen, key: nil, clicked: false, fills: fills) === fullScreen)
+        XCTAssertTrue(
+            FullScreenReturn
+                .returning(left: fullScreen, key: nil, clicked: false, fills: fills) === fullScreen
+        )
     }
 
     func testOtherwiseLeftAsItIs() {
@@ -50,7 +58,12 @@ final class FullScreenReturnTests: XCTestCase {
         // Brought back by a click, on the placeholder or anywhere: the click decides.
         XCTAssertNil(FullScreenReturn.returning(left: fullScreen, key: browserWindow, clicked: true, fills: fills))
         // The page has left full screen since (its window no longer holds one).
-        XCTAssertNil(FullScreenReturn.returning(left: fullScreen, key: browserWindow, clicked: false, fills: { _ in false }))
+        XCTAssertNil(FullScreenReturn.returning(
+            left: fullScreen,
+            key: browserWindow,
+            clicked: false,
+            fills: { _ in false }
+        ))
         // WebKit's window gone from the screen.
         let gone = window(shown: false)
         XCTAssertNil(FullScreenReturn.returning(left: gone, key: browserWindow, clicked: false, fills: { $0 === gone }))
@@ -63,7 +76,9 @@ final class FullScreenReturnTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
         XCTAssertFalse(FullScreenReturn.holdsFullScreenPage(window()))
-        if let own = browser.window { XCTAssertFalse(FullScreenReturn.holdsFullScreenPage(own)) }
+        if let own = browser.window {
+            XCTAssertFalse(FullScreenReturn.holdsFullScreenPage(own))
+        }
         // Noted as the app is left, a window that holds no full-screen page
         // is not remembered: coming back changes nothing (and a test run
         // never fronts a window at all).
@@ -79,14 +94,19 @@ final class FullScreenReturnTests: XCTestCase {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
-        guard let tab = browser.active else { return XCTFail("no tab") }
+        guard let tab = browser.active else {
+            return XCTFail("no tab")
+        }
         XCTAssertFalse(FullScreenReturn.front(tab))
         browser.select(index: 0)
         XCTAssertEqual(browser.activeID, tab.id)
         // As chosen from the browser's window, key: the video's window.
         let browserWindow = window(), fullScreen = window()
         let fills: (NSWindow) -> Bool = { $0 === fullScreen }
-        XCTAssertTrue(FullScreenReturn.returning(left: fullScreen, key: browserWindow, clicked: false, fills: fills) === fullScreen)
+        XCTAssertTrue(
+            FullScreenReturn
+                .returning(left: fullScreen, key: browserWindow, clicked: false, fills: fills) === fullScreen
+        )
         // ⌘1–⌘9 pressed over the video itself: already there.
         XCTAssertNil(FullScreenReturn.returning(left: fullScreen, key: fullScreen, clicked: false, fills: fills))
         // A page with no window, asleep or never built: nothing.
@@ -100,23 +120,54 @@ final class FullScreenReturnTests: XCTestCase {
         _ = NSApplication.shared
         let browserWindow = window(), fullScreen = window()
         let fills: (NSWindow) -> Bool = { $0 === fullScreen }
-        XCTAssertTrue(FullScreenReturn.landing(front: fullScreen, key: browserWindow, clicked: false, keepsWindow: false,
-                                               sinceLast: .infinity, fills: fills) === fullScreen)
+        XCTAssertTrue(FullScreenReturn.landing(
+            front: fullScreen,
+            key: browserWindow,
+            clicked: false,
+            keepsWindow: false,
+            sinceLast: .infinity,
+            fills: fills
+        ) === fullScreen)
         // Just past the gap since the last time: again.
-        XCTAssertTrue(FullScreenReturn.landing(front: fullScreen, key: browserWindow, clicked: false, keepsWindow: false,
-                                               sinceLast: FullScreenReturn.gap, fills: fills) === fullScreen)
-        XCTAssertNil(FullScreenReturn.landing(front: fullScreen, key: browserWindow, clicked: false, keepsWindow: false,
-                                             fullScreenInWindow: true, sinceLast: .infinity, fills: fills))
+        XCTAssertTrue(FullScreenReturn.landing(
+            front: fullScreen,
+            key: browserWindow,
+            clicked: false,
+            keepsWindow: false,
+            sinceLast: FullScreenReturn.gap,
+            fills: fills
+        ) === fullScreen)
+        XCTAssertNil(FullScreenReturn.landing(
+            front: fullScreen,
+            key: browserWindow,
+            clicked: false,
+            keepsWindow: false,
+            fullScreenInWindow: true,
+            sinceLast: .infinity,
+            fills: fills
+        ))
     }
 
     func testLandingOtherwiseLeftAsItIs() {
         _ = NSApplication.shared
         let browserWindow = window(), fullScreen = window()
         let fills: (NSWindow) -> Bool = { $0 === fullScreen }
-        func land(front: NSWindow? = nil, key: NSWindow? = nil, clicked: Bool = false, keepsWindow: Bool = false,
-                  sinceLast: TimeInterval = .infinity, fills: ((NSWindow) -> Bool)? = nil) -> NSWindow? {
-            FullScreenReturn.landing(front: front ?? fullScreen, key: key ?? browserWindow, clicked: clicked,
-                                     keepsWindow: keepsWindow, sinceLast: sinceLast, fills: fills ?? { $0 === fullScreen })
+        func land(
+            front: NSWindow? = nil,
+            key: NSWindow? = nil,
+            clicked: Bool = false,
+            keepsWindow: Bool = false,
+            sinceLast: TimeInterval = .infinity,
+            fills: ((NSWindow) -> Bool)? = nil
+        ) -> NSWindow? {
+            FullScreenReturn.landing(
+                front: front ?? fullScreen,
+                key: key ?? browserWindow,
+                clicked: clicked,
+                keepsWindow: keepsWindow,
+                sinceLast: sinceLast,
+                fills: fills ?? { $0 === fullScreen }
+            )
         }
         // Made key by a mouse-down in it: on the placeholder that ends full
         // screen, on a row the row decides.
@@ -130,8 +181,14 @@ final class FullScreenReturnTests: XCTestCase {
         XCTAssertNil(land(key: fullScreen))
         // The tab in front is a page in the browser's window itself, or none.
         XCTAssertNil(land(front: browserWindow))
-        XCTAssertNil(FullScreenReturn.landing(front: nil, key: browserWindow, clicked: false, keepsWindow: false,
-                                              sinceLast: .infinity, fills: fills))
+        XCTAssertNil(FullScreenReturn.landing(
+            front: nil,
+            key: browserWindow,
+            clicked: false,
+            keepsWindow: false,
+            sinceLast: .infinity,
+            fills: fills
+        ))
         // On its way out (Esc) or out already: nothing comes back.
         XCTAssertNil(land(fills: { _ in false }))
         // WebKit's window gone from the screen.

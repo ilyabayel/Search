@@ -26,21 +26,30 @@ struct DeveloperMemoryView: View {
     enum Perspective: String, CaseIterable, Identifiable {
         case summary = "Summary", comparison = "Comparison"
         case containment = "Containment", statistics = "Statistics"
-        var id: String { rawValue }
+        var id: String {
+            rawValue
+        }
     }
 
     private enum Profile: String, CaseIterable, Identifiable {
         case snapshot = "Heap snapshot", allocations = "Allocations on timeline"
         case detached = "Detached elements"
-        var id: String { rawValue }
+        var id: String {
+            rawValue
+        }
     }
 
     private var recordingTitle: String {
-        if memory.recordingAllocations { return "Stop recording" }
+        if memory.recordingAllocations {
+            return "Stop recording"
+        }
         return switch profile {
-        case .snapshot: "Take heap snapshot"
-        case .allocations: "Start recording"
-        case .detached: "Obtain detached elements"
+        case .snapshot:
+            "Take heap snapshot"
+        case .allocations:
+            "Start recording"
+        case .detached:
+            "Obtain detached elements"
         }
     }
 
@@ -50,9 +59,12 @@ struct DeveloperMemoryView: View {
             return
         }
         switch profile {
-        case .snapshot: memory.takeSnapshot()
-        case .allocations: memory.startAllocations()
-        case .detached: memory.findDetachedElements()
+        case .snapshot:
+            memory.takeSnapshot()
+        case .allocations:
+            memory.startAllocations()
+        case .detached:
+            memory.findDetachedElements()
         }
     }
 
@@ -74,11 +86,15 @@ struct DeveloperMemoryView: View {
             allocationFilter = .all
         }
         .onChange(of: memory.recordingAllocations) { _, active in
-            if active { profile = .allocations }
+            if active {
+                profile = .allocations
+            }
         }
         .onAppear {
             chooseBase()
-            if memory.recordingAllocations { profile = .allocations }
+            if memory.recordingAllocations {
+                profile = .allocations
+            }
         }
         .accessibilityIdentifier("developer-memory")
     }
@@ -86,7 +102,9 @@ struct DeveloperMemoryView: View {
     /// Comparison's base: the snapshot before the selected one, as in Chrome.
     private func chooseBase() {
         let others = memory.snapshots.filter { $0.id != memory.selected && $0.allocations == nil }
-        if let base, others.contains(where: { $0.id == base }) { return }
+        if let base, others.contains(where: { $0.id == base }) {
+            return
+        }
         base = others.last { $0.id < (memory.selected ?? 0) }?.id ?? others.last?.id
     }
 
@@ -95,11 +113,14 @@ struct DeveloperMemoryView: View {
     private var toolbar: some View {
         VStack(spacing: 0) {
             HStack(spacing: DeveloperToolsStyle.controlSpacing) {
-                DeveloperPanelIcon(symbol: memory.recordingAllocations ? "stop.circle" : "record.circle",
-                                   title: recordingTitle,
-                                   active: memory.progress != nil || memory.recordingAllocations, action: record)
-                    .disabled(memory.progress != nil || !session.ready)
-                    .accessibilityIdentifier("developer-memory-snapshot")
+                DeveloperPanelIcon(
+                    symbol: memory.recordingAllocations ? "stop.circle" : "record.circle",
+                    title: recordingTitle,
+                    active: memory.progress != nil || memory.recordingAllocations,
+                    action: record
+                )
+                .disabled(memory.progress != nil || !session.ready)
+                .accessibilityIdentifier("developer-memory-snapshot")
                 DeveloperPanelIcon(symbol: "nosign", title: "Clear all profiles") { memory.clear() }
                     .disabled(memory.snapshots.isEmpty || memory.progress != nil || memory.recordingAllocations)
                 DeveloperPanelIcon(symbol: "trash", title: "Collect garbage") { memory.collectGarbage() }
@@ -111,7 +132,9 @@ struct DeveloperMemoryView: View {
                 .disabled(memory.progress != nil)
                 .accessibilityIdentifier("developer-memory-load")
                 DeveloperPanelIcon(symbol: "arrow.down.to.line", title: "Save profile…") {
-                    if let entry = memory.selectedEntry { DeveloperMemoryFiles.save(entry, from: memory) }
+                    if let entry = memory.selectedEntry {
+                        DeveloperMemoryFiles.save(entry, from: memory)
+                    }
                 }
                 .disabled(memory.selectedEntry?.canSave != true)
                 .accessibilityIdentifier("developer-memory-save")
@@ -138,14 +161,19 @@ struct DeveloperMemoryView: View {
                     if entry.detached != nil {
                         TextField("Filter", text: $filter).developerToolsField().frame(minWidth: 90, maxWidth: 180)
                     } else if entry.allocations != nil || perspective == .summary || perspective == .comparison {
-                        TextField("Class filter", text: $filter).developerToolsField().frame(minWidth: 90, maxWidth: 180)
+                        TextField("Class filter", text: $filter).developerToolsField().frame(
+                            minWidth: 90,
+                            maxWidth: 180
+                        )
                     }
                     if perspective == .summary, entry.allocations == nil, entry.detached == nil {
                         let options = DeveloperMemory.allocationFilters(for: entry, in: memory.snapshots)
                         let retention = DeveloperMemory.retentionFilters(for: entry)
                         Picker("Objects", selection: $allocationFilter) {
                             ForEach(options) { option in Text(option.title).tag(option.filter) }
-                            if !retention.isEmpty { Divider() }
+                            if !retention.isEmpty {
+                                Divider()
+                            }
                             ForEach(retention) { option in Text(option.title).tag(option.filter) }
                         }
                         .labelsHidden().controlSize(.small).fixedSize()
@@ -184,12 +212,16 @@ struct DeveloperMemoryView: View {
             if profile == .snapshot {
                 Text("See how memory is spread among the page’s JavaScript objects and the DOM nodes they hold.")
                     .foregroundStyle(.secondary)
-                Label("Take another snapshot and use Comparison to see what was allocated and freed in between.",
-                      systemImage: "arrow.left.arrow.right")
-                    .foregroundStyle(.secondary)
+                Label(
+                    "Take another snapshot and use Comparison to see what was allocated and freed in between.",
+                    systemImage: "arrow.left.arrow.right"
+                )
+                .foregroundStyle(.secondary)
             } else if profile == .detached {
-                Text("Find DOM nodes that are no longer in the document but that JavaScript still keeps alive, and what retains them.")
-                    .foregroundStyle(.secondary)
+                Text(
+                    "Find DOM nodes that are no longer in the document but that JavaScript still keeps alive, and what retains them."
+                )
+                .foregroundStyle(.secondary)
             } else {
                 Text("Record to see objects allocated during that time that are still alive when you stop.")
                     .foregroundStyle(.secondary)
@@ -197,9 +229,11 @@ struct DeveloperMemoryView: View {
             DeveloperHeapTotal(session: session)
                 .padding(.top, 6)
             HStack(spacing: 8) {
-                Button(profile == .snapshot ? "Take snapshot" : profile == .detached ? "Start" : recordingTitle,
-                       action: record)
-                    .disabled(!session.ready)
+                Button(
+                    profile == .snapshot ? "Take snapshot" : profile == .detached ? "Start" : recordingTitle,
+                    action: record
+                )
+                .disabled(!session.ready)
                 if profile == .snapshot {
                     Button("Load profile") { DeveloperMemoryFiles.load(into: memory) }
                 }
@@ -224,12 +258,15 @@ struct DeveloperMemoryView: View {
                     ForEach(memory.snapshots) { entry in
                         Button { memory.selected = entry.id } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: entry.detached != nil ? "square.dashed"
-                                      : entry.allocations == nil ? "square.stack.3d.up" : "chart.bar.xaxis")
-                                    .foregroundStyle(.secondary)
+                                Image(
+                                    systemName: entry.detached != nil ? "square.dashed"
+                                        : entry.allocations == nil ? "square.stack.3d.up" : "chart.bar.xaxis"
+                                )
+                                .foregroundStyle(.secondary)
                                 Text(entry.title).lineLimit(1)
                                 Spacer(minLength: 4)
-                                Text(Self.megabytes(entry.snapshot.totalSize)).monospacedDigit().foregroundStyle(.secondary)
+                                Text(Self.megabytes(entry.snapshot.totalSize)).monospacedDigit()
+                                    .foregroundStyle(.secondary)
                             }
                             .padding(.horizontal, DeveloperToolsStyle.gutter)
                             .frame(height: DeveloperToolsStyle.rowHeight)
@@ -243,7 +280,8 @@ struct DeveloperMemoryView: View {
                             Button("Delete") { memory.remove(entry.id) }
                         }
                     }
-                    if let progress = memory.progress ?? (memory.recordingAllocations ? "Recording allocations…" : nil) {
+                    if let progress = memory
+                        .progress ?? (memory.recordingAllocations ? "Recording allocations…" : nil) {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.mini)
                             Text(progress).foregroundStyle(.secondary).lineLimit(1)
@@ -285,7 +323,10 @@ struct DeveloperMemoryView: View {
                 placeholder("Take another snapshot to compare this one against.")
             }
         } else {
-            placeholder(memory.progress ?? (memory.recordingAllocations ? "Recording allocations…" : "Select a profile."))
+            placeholder(
+                memory
+                    .progress ?? (memory.recordingAllocations ? "Recording allocations…" : "Select a profile.")
+            )
         }
     }
 
@@ -293,7 +334,9 @@ struct DeveloperMemoryView: View {
         Text(text).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    static func megabytes(_ bytes: Int) -> String { DeveloperFormat.megabytes(bytes) }
+    static func megabytes(_ bytes: Int) -> String {
+        DeveloperFormat.megabytes(bytes)
+    }
 }
 
 private struct DeveloperHeapCollectionStrip: View {
@@ -317,8 +360,12 @@ private struct DeveloperHeapCollectionStrip: View {
             Canvas { context, size in
                 for mark in marks {
                     let width = min(size.width, max(2, mark.width * size.width))
-                    let rect = CGRect(x: max(0, min(size.width - width, mark.offset * size.width - (mark.width > 0 ? 0 : width / 2))),
-                                      y: 0, width: width, height: size.height)
+                    let rect = CGRect(
+                        x: max(0, min(size.width - width, mark.offset * size.width - (mark.width > 0 ? 0 : width / 2))),
+                        y: 0,
+                        width: width,
+                        height: size.height
+                    )
                     context.fill(Path(rect), with: .color(DeveloperToolsStyle.tint.opacity(mark.full ? 1 : 0.5)))
                 }
             }
@@ -337,14 +384,20 @@ private enum DeveloperHeapTable {
     /// least `name` points: 1 when the table is wide enough, never below
     /// a third.
     static func scale(_ columns: CGFloat, in width: CGFloat, name: CGFloat = 140) -> CGFloat {
-        guard width > 0, columns > 0 else { return 1 }
+        guard width > 0, columns > 0 else {
+            return 1
+        }
         return max(1 / 3, min(1, (width - name - 2 * DeveloperToolsStyle.gutter) / columns))
     }
 
     /// Whether a size column is wide enough for its percentage too.
-    static func showsPercent(_ width: CGFloat) -> Bool { width >= 110 }
+    static func showsPercent(_ width: CGFloat) -> Bool {
+        width >= 110
+    }
 
-    static func bytes(_ value: Int) -> String { value.formatted() }
+    static func bytes(_ value: Int) -> String {
+        value.formatted()
+    }
 
     /// A size cell: the bytes, and their share of `total` when the column
     /// has room for it.
@@ -358,25 +411,41 @@ private enum DeveloperHeapTable {
         .frame(width: width, alignment: .trailing)
     }
 
-    static func signed(_ value: Int) -> String { (value > 0 ? "+" : "") + value.formatted() }
+    static func signed(_ value: Int) -> String {
+        (value > 0 ? "+" : "") + value.formatted()
+    }
 
     static func percent(_ value: Int, of total: Int) -> String {
-        guard total > 0 else { return "" }
+        guard total > 0 else {
+            return ""
+        }
         return String(format: "%.0f %%", Double(value) / Double(total) * 100)
     }
 
     /// A sortable header cell: the column's name and, when it's the one
     /// sorted by, which way.
-    static func header(_ title: String, width: CGFloat?, sorted: Bool, ascending: Bool,
-                       action: @escaping () -> Void) -> some View {
+    static func header(
+        _ title: String,
+        width: CGFloat?,
+        sorted: Bool,
+        ascending: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: 3) {
-                if width != nil { Spacer(minLength: 0) }
+                if width != nil {
+                    Spacer(minLength: 0)
+                }
                 Text(title).lineLimit(1)
                 if sorted {
-                    Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .semibold))
+                    Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.system(
+                        size: 8,
+                        weight: .semibold
+                    ))
                 }
-                if width == nil { Spacer(minLength: 0) }
+                if width == nil {
+                    Spacer(minLength: 0)
+                }
             }
             .frame(width: width)
             .frame(maxWidth: width == nil ? .infinity : nil)
@@ -413,9 +482,15 @@ private struct DeveloperHeapSummary: View {
     private static let baseCountWidth: CGFloat = 70
     private static let baseSizeWidth: CGFloat = 130
     @State private var tableWidth: CGFloat = 0
-    private var scale: CGFloat { DeveloperHeapTable.scale(Self.baseCountWidth + 2 * Self.baseSizeWidth, in: tableWidth) }
-    private var countWidth: CGFloat { (Self.baseCountWidth * scale).rounded() }
-    private var sizeWidth: CGFloat { (Self.baseSizeWidth * scale).rounded() }
+    private var scale: CGFloat {
+        DeveloperHeapTable.scale(Self.baseCountWidth + 2 * Self.baseSizeWidth, in: tableWidth)
+    }
+    private var countWidth: CGFloat {
+        (Self.baseCountWidth * scale).rounded()
+    }
+    private var sizeWidth: CGFloat {
+        (Self.baseSizeWidth * scale).rounded()
+    }
     private static let pageSize = 100
 
     enum Row: Identifiable {
@@ -425,9 +500,12 @@ private struct DeveloperHeapSummary: View {
 
         var id: String {
             switch self {
-            case .group(let row): "c\(row.index)"
-            case .object(let node): "n\(node)"
-            case .more(let index, _): "m\(index)"
+            case .group(let row):
+                "c\(row.index)"
+            case .object(let node):
+                "n\(node)"
+            case .more(let index, _):
+                "m\(index)"
             }
         }
     }
@@ -439,7 +517,9 @@ private struct DeveloperHeapSummary: View {
         let limits: [Int: Int]
     }
 
-    private var snapshot: DeveloperHeapSnapshot { entry.snapshot }
+    private var snapshot: DeveloperHeapSnapshot {
+        entry.snapshot
+    }
 
     /// An allocation profile's retained sizes are the end snapshot's.
     private var retainedNote: String {
@@ -494,7 +574,9 @@ private struct DeveloperHeapSummary: View {
         .task(id: scope) { await regroup() }
         .task(id: selected) {
             preview = nil
-            guard let selected else { return }
+            guard let selected else {
+                return
+            }
             if entry.loaded {
                 preview = "No preview: this snapshot was loaded from a file."
                 return
@@ -505,10 +587,14 @@ private struct DeveloperHeapSummary: View {
 
     private static func emptyText(_ scope: DeveloperHeapSummaryScope) -> String {
         switch scope {
-        case .range: return "No objects were allocated in this range."
-        case .duplicatedStrings: return "No duplicated strings were found."
-        case .retainedByDetachedNodes: return "No objects are retained by detached DOM nodes."
-        case .retainedByConsole: return "No objects are retained only by the DevTools console."
+        case .range:
+            return "No objects were allocated in this range."
+        case .duplicatedStrings:
+            return "No duplicated strings were found."
+        case .retainedByDetachedNodes:
+            return "No objects are retained by detached DOM nodes."
+        case .retainedByConsole:
+            return "No objects are retained only by the DevTools console."
         }
     }
 
@@ -527,17 +613,25 @@ private struct DeveloperHeapSummary: View {
         do {
             switch scope {
             case .range(let range):
-                result = await Task.detached(priority: .userInitiated) { snapshot.allocated(in: range) }.value
+                result = await Task.detached(priority: .userInitiated) {
+                    snapshot.allocated(in: range)
+                }.value
             case .retainedByConsole:
-                result = await Task.detached(priority: .userInitiated) { snapshot.retainedByConsole() }.value
+                result = await Task.detached(priority: .userInitiated) {
+                    snapshot.retainedByConsole()
+                }.value
             case .retainedByDetachedNodes:
                 working = "Checking DOM nodes…"
                 let detached = try await memory.detachedNodes(in: entry) { working = $0 }
-                result = await Task.detached(priority: .userInitiated) { snapshot.retained(byDetached: detached) }.value
+                result = await Task.detached(priority: .userInitiated) {
+                    snapshot.retained(byDetached: detached)
+                }.value
             case .duplicatedStrings:
                 working = "Reading strings…"
                 let scan = try await memory.stringValues(in: entry) { working = $0 }
-                result = await Task.detached(priority: .userInitiated) { snapshot.duplicatedStrings(scan.values) }.value
+                result = await Task.detached(priority: .userInitiated) {
+                    snapshot.duplicatedStrings(scan.values)
+                }.value
                 if scan.truncated {
                     note = "Only the \(scan.checked.formatted()) largest of \(scan.total.formatted()) strings were read."
                 }
@@ -545,7 +639,9 @@ private struct DeveloperHeapSummary: View {
         } catch {
             note = error.localizedDescription
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else {
+            return
+        }
         working = nil
         expanded = []
         limits = [:]
@@ -559,11 +655,15 @@ private struct DeveloperHeapSummary: View {
         let instances = grouping?.instances ?? entry.allocations?.instances
         for group in snapshot.summary(filter: filter, sort: sort, groups: classes) {
             list.append(.group(group))
-            guard expanded.contains(group.index) else { continue }
+            guard expanded.contains(group.index) else {
+                continue
+            }
             let objects = snapshot.instances(of: group.index, sort: sort, in: instances)
             let limit = limits[group.index] ?? Self.pageSize
             list += objects.prefix(limit).map { .object(node: $0) }
-            if objects.count > limit { list.append(.more(classIndex: group.index, remaining: objects.count - limit)) }
+            if objects.count > limit {
+                list.append(.more(classIndex: group.index, remaining: objects.count - limit))
+            }
         }
         rows = list
     }
@@ -591,7 +691,11 @@ private struct DeveloperHeapSummary: View {
         case .group(let group):
             let open = expanded.contains(group.index)
             Button {
-                if open { expanded.remove(group.index) } else { expanded.insert(group.index) }
+                if open {
+                    expanded.remove(group.index)
+                } else {
+                    expanded.insert(group.index)
+                }
             } label: {
                 HStack(spacing: 0) {
                     Image(systemName: open ? "chevron.down" : "chevron.right")
@@ -612,7 +716,9 @@ private struct DeveloperHeapSummary: View {
                     Text(snapshot.classNames[snapshot.classIndexes[node]]).lineLimit(1).truncationMode(.middle)
                         .padding(.leading, 24)
                     Text(" @\(snapshot.ids[node])").foregroundStyle(.secondary)
-                    if snapshot.isInternal(node) { Text(" (internal)").foregroundStyle(.tertiary) }
+                    if snapshot.isInternal(node) {
+                        Text(" (internal)").foregroundStyle(.tertiary)
+                    }
                     Spacer(minLength: 4)
                     Color.clear.frame(width: countWidth, height: 1)
                     size(snapshot.sizes[node], of: total)
@@ -659,23 +765,32 @@ private struct DeveloperHeapDetachedView: View {
 
         var id: String {
             switch self {
-            case .group(let group): "g" + group.id
-            case .node(let node, let group): "n\(node)/" + group
-            case .more(let group, _): "m" + group
+            case .group(let group):
+                "g" + group.id
+            case .node(let node, let group):
+                "n\(node)/" + group
+            case .more(let group, _):
+                "m" + group
             }
         }
     }
 
-    private var snapshot: DeveloperHeapSnapshot { entry.snapshot }
+    private var snapshot: DeveloperHeapSnapshot {
+        entry.snapshot
+    }
 
     private var rows: [Row] {
         var list: [Row] = []
         for group in report.filtered(filter) {
             list.append(.group(group))
-            guard expanded.contains(group.id) else { continue }
+            guard expanded.contains(group.id) else {
+                continue
+            }
             let limit = limits[group.id] ?? Self.pageSize
             list += group.nodes.prefix(limit).map { .node($0, group: group.id) }
-            if group.count > limit { list.append(.more(group: group.id, remaining: group.count - limit)) }
+            if group.count > limit {
+                list.append(.more(group: group.id, remaining: group.count - limit))
+            }
         }
         return list
     }
@@ -736,7 +851,11 @@ private struct DeveloperHeapDetachedView: View {
         case .group(let group):
             let open = expanded.contains(group.id)
             Button {
-                if open { expanded.remove(group.id) } else { expanded.insert(group.id) }
+                if open {
+                    expanded.remove(group.id)
+                } else {
+                    expanded.insert(group.id)
+                }
                 selected = group.nodes.first
             } label: {
                 HStack(spacing: 0) {
@@ -787,12 +906,16 @@ private struct DeveloperHeapObjectMenu: ViewModifier {
     func body(content: Content) -> some View {
         content.contextMenu {
             Button("Store as global variable") {
-                Task { _ = await memory.storeAsGlobal(node, in: entry) }
+                Task {
+                    _ = await memory.storeAsGlobal(node, in: entry)
+                }
             }
             .disabled(entry.objectGeneration != memory.objectGeneration)
             if entry.snapshot.suggestsDOMNode(node) {
                 Button("Reveal in Elements panel") {
-                    Task { await memory.revealInElements(node, in: entry) }
+                    Task {
+                        await memory.revealInElements(node, in: entry)
+                    }
                 }
                 .disabled(entry.objectGeneration != memory.objectGeneration)
             }
@@ -815,19 +938,33 @@ private struct DeveloperHeapContainment: View {
     private static let baseDistanceWidth: CGFloat = 70
     private static let baseSizeWidth: CGFloat = 130
     @State private var tableWidth: CGFloat = 0
-    private var scale: CGFloat { DeveloperHeapTable.scale(Self.baseDistanceWidth + 2 * Self.baseSizeWidth, in: tableWidth, name: 180) }
-    private var distanceWidth: CGFloat { (Self.baseDistanceWidth * scale).rounded() }
-    private var sizeWidth: CGFloat { (Self.baseSizeWidth * scale).rounded() }
+    private var scale: CGFloat {
+        DeveloperHeapTable.scale(
+            Self.baseDistanceWidth + 2 * Self.baseSizeWidth,
+            in: tableWidth,
+            name: 180
+        )
+    }
+    private var distanceWidth: CGFloat {
+        (Self.baseDistanceWidth * scale).rounded()
+    }
+    private var sizeWidth: CGFloat {
+        (Self.baseSizeWidth * scale).rounded()
+    }
 
     private struct Key: Equatable {
         let expanded: Set<String>
         let limits: [String: Int]
     }
 
-    private var snapshot: DeveloperHeapSnapshot { entry.snapshot }
+    private var snapshot: DeveloperHeapSnapshot {
+        entry.snapshot
+    }
 
     private var selectedNode: Int? {
-        guard let selected else { return nil }
+        guard let selected else {
+            return nil
+        }
         return rows.first { $0.id == selected }?.reference?.node
     }
 
@@ -882,7 +1019,11 @@ private struct DeveloperHeapContainment: View {
             let node = reference.node
             HStack(spacing: 0) {
                 Button {
-                    if expanded.contains(row.id) { expanded.remove(row.id) } else { expanded.insert(row.id) }
+                    if expanded.contains(row.id) {
+                        expanded.remove(row.id)
+                    } else {
+                        expanded.insert(row.id)
+                    }
                 } label: {
                     Image(systemName: row.expanded ? "chevron.down" : "chevron.right")
                         .font(.system(size: 8, weight: .semibold))
@@ -898,7 +1039,9 @@ private struct DeveloperHeapContainment: View {
                     Text("::").foregroundStyle(.tertiary)
                     Text(snapshot.classNames[snapshot.classIndexes[node]]).lineLimit(1).truncationMode(.middle)
                     Text("@\(snapshot.ids[node])").foregroundStyle(.secondary).lineLimit(1)
-                    if snapshot.isInternal(node) { Text("(internal)").foregroundStyle(.tertiary).lineLimit(1) }
+                    if snapshot.isInternal(node) {
+                        Text("(internal)").foregroundStyle(.tertiary).lineLimit(1)
+                    }
                     Spacer(minLength: 4)
                     Text(reference.distance?.formatted() ?? "—")
                         .frame(width: distanceWidth, alignment: .trailing)
@@ -938,13 +1081,20 @@ private struct DeveloperHeapStatisticsView: View {
 
     static func color(_ category: DeveloperHeapCategory) -> Color {
         switch category {
-        case .code: .orange
-        case .strings: .pink
-        case .arrays: .blue
-        case .typedArrays: .teal
-        case .system: .gray
-        case .dom: .purple
-        case .other: .green
+        case .code:
+            .orange
+        case .strings:
+            .pink
+        case .arrays:
+            .blue
+        case .typedArrays:
+            .teal
+        case .system:
+            .gray
+        case .dom:
+            .purple
+        case .other:
+            .green
         }
     }
 
@@ -958,8 +1108,12 @@ private struct DeveloperHeapStatisticsView: View {
         }
         .task(id: entry.id) {
             let snapshot = entry.snapshot
-            let result = await Task.detached(priority: .userInitiated) { snapshot.statistics() }.value
-            guard !Task.isCancelled else { return }
+            let result = await Task.detached(priority: .userInitiated) {
+                snapshot.statistics()
+            }.value
+            guard !Task.isCancelled else {
+                return
+            }
             statistics = result
         }
         .accessibilityIdentifier("developer-memory-statistics")
@@ -975,12 +1129,16 @@ private struct DeveloperHeapStatisticsView: View {
                     Text(DeveloperMemoryView.megabytes(statistics.total)).monospacedDigit()
                 }
                 Canvas { context, size in
-                    guard statistics.total > 0 else { return }
+                    guard statistics.total > 0 else {
+                        return
+                    }
                     var x: CGFloat = 0
                     for bucket in shown {
                         let width = size.width * CGFloat(bucket.size) / CGFloat(statistics.total)
-                        context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)),
-                                     with: .color(Self.color(bucket.category)))
+                        context.fill(
+                            Path(CGRect(x: x, y: 0, width: width, height: size.height)),
+                            with: .color(Self.color(bucket.category))
+                        )
                         x += width
                     }
                 }
@@ -1043,7 +1201,9 @@ private struct DeveloperHeapRetainers: View {
         let limits: [String: Int]
     }
 
-    private var snapshot: DeveloperHeapSnapshot { entry.snapshot }
+    private var snapshot: DeveloperHeapSnapshot {
+        entry.snapshot
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1083,7 +1243,11 @@ private struct DeveloperHeapRetainers: View {
         if let reference = row.reference {
             let owner = reference.node
             Button {
-                if expanded.contains(row.id) { expanded.remove(row.id) } else { expanded.insert(row.id) }
+                if expanded.contains(row.id) {
+                    expanded.remove(row.id)
+                } else {
+                    expanded.insert(row.id)
+                }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: row.expanded ? "chevron.down" : "chevron.right")
@@ -1131,12 +1295,25 @@ private struct DeveloperHeapComparison: View {
     private static let baseCountWidth: CGFloat = 70
     private static let baseSizeWidth: CGFloat = 96
     @State private var tableWidth: CGFloat = 0
-    private var scale: CGFloat { DeveloperHeapTable.scale(3 * Self.baseCountWidth + 3 * Self.baseSizeWidth, in: tableWidth, name: 120) }
-    private var countWidth: CGFloat { (Self.baseCountWidth * scale).rounded() }
-    private var sizeWidth: CGFloat { (Self.baseSizeWidth * scale).rounded() }
+    private var scale: CGFloat {
+        DeveloperHeapTable.scale(
+            3 * Self.baseCountWidth + 3 * Self.baseSizeWidth,
+            in: tableWidth,
+            name: 120
+        )
+    }
+    private var countWidth: CGFloat {
+        (Self.baseCountWidth * scale).rounded()
+    }
+    private var sizeWidth: CGFloat {
+        (Self.baseSizeWidth * scale).rounded()
+    }
 
     private struct Pair: Equatable { let entry: Int, base: Int }
-    private struct Key: Equatable { let ready: Bool; let filter: String; let sort: DeveloperHeapDeltaSort }
+    private struct Key: Equatable { let ready: Bool
+        let filter: String
+        let sort: DeveloperHeapDeltaSort
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1155,9 +1332,11 @@ private struct DeveloperHeapComparison: View {
             if deltas == nil {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if rows.isEmpty {
-                Text(filter.isEmpty ? "No objects were allocated or freed between \(base.title) and \(entry.title)."
-                                    : "No classes match the filter.")
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(
+                    filter.isEmpty ? "No objects were allocated or freed between \(base.title) and \(entry.title)."
+                        : "No classes match the filter."
+                )
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -1181,8 +1360,12 @@ private struct DeveloperHeapComparison: View {
         .task(id: Pair(entry: entry.id, base: base.id)) {
             deltas = nil
             let current = entry.snapshot, previous = base.snapshot
-            let result = await Task.detached(priority: .userInitiated) { current.comparison(from: previous) }.value
-            guard !Task.isCancelled else { return }
+            let result = await Task.detached(priority: .userInitiated) {
+                current.comparison(from: previous)
+            }.value
+            guard !Task.isCancelled else {
+                return
+            }
             deltas = result
         }
         .task(id: Key(ready: deltas != nil, filter: filter, sort: sort)) {

@@ -5,9 +5,14 @@ extension DeveloperToolsSession {
     /// Read a document's or shadow root's adoptedStyleSheets, or replace one
     /// after an edit. Neither operation installs a script, handler or global.
     func adoptedSheets(of root: Int, replacing index: Int = -1, with text: String? = nil) async throws -> [[String]?] {
-        guard let raw = try await inspectElementValue(root, function: Self.adoptedSheetsScript,
-                                                      arguments: [index, text as Any? ?? NSNull()]) as? [Any]
-        else { return [] }
+        guard let raw = try await inspectElementValue(
+            root,
+            function: Self.adoptedSheetsScript,
+            arguments: [index, text as Any? ?? NSNull()]
+        ) as? [Any]
+        else {
+            return []
+        }
         return raw.map { $0 as? [String] }
     }
 
@@ -15,20 +20,36 @@ extension DeveloperToolsSession {
     /// DOM node. Release the same target's remote object even if an edit or
     /// navigation invalidates the result.
     func inspectElementValue(_ id: Int, function: String, arguments: [Any]) async throws -> Any? {
-        guard ready, !isClosed else { return nil }
-        let target = domTargetID, revision = domRevision
-        let reply = try await command("DOM.resolveNode", ["nodeId": id, "objectGroup": "search-elements"], targetID: target)
-        guard let objectID = reply.object("object")?.string("objectId") else { return nil }
-        defer {
-            Task { _ = try? await command("Runtime.releaseObject", ["objectId": objectID], targetID: target) }
+        guard ready, !isClosed else {
+            return nil
         }
-        guard !Task.isCancelled, !isClosed, revision == domRevision else { return nil }
+        let target = domTargetID, revision = domRevision
+        let reply = try await command(
+            "DOM.resolveNode",
+            ["nodeId": id, "objectGroup": "search-elements"],
+            targetID: target
+        )
+        guard let objectID = reply.object("object")?.string("objectId") else {
+            return nil
+        }
+        defer {
+            Task {
+                _ = try? await command("Runtime.releaseObject", ["objectId": objectID], targetID: target)
+            }
+        }
+        guard !Task.isCancelled, !isClosed, revision == domRevision else {
+            return nil
+        }
         let result = try await command("Runtime.callFunctionOn", [
-            "objectId": objectID, "functionDeclaration": function,
-            "arguments": arguments.map { ["value": $0] }, "returnByValue": true,
+            "objectId": objectID,
+            "functionDeclaration": function,
+            "arguments": arguments.map { ["value": $0] },
+            "returnByValue": true,
             "doNotPauseOnExceptionsAndMuteConsole": true,
         ], targetID: target)
-        guard !Task.isCancelled, !isClosed, revision == domRevision else { return nil }
+        guard !Task.isCancelled, !isClosed, revision == domRevision else {
+            return nil
+        }
         if result.bool("wasThrown") == true {
             throw DeveloperElementInspectionError(message: result.object("result")?.string("description"))
         }
@@ -95,7 +116,9 @@ extension DeveloperToolsSession {
 
 private struct DeveloperElementInspectionError: LocalizedError {
     let message: String?
-    var errorDescription: String? { message ?? "The page refused the Elements operation." }
+    var errorDescription: String? {
+        message ?? "The page refused the Elements operation."
+    }
 }
 
 /// A row for adoptedStyleSheets, which aren't nodes, so it has none of a
@@ -111,7 +134,9 @@ struct DeveloperAdoptedSheetRow: View {
     let select: () -> Void
     @State private var hovering = false
 
-    private var height: CGFloat { DeveloperDOMTreeView.rowHeight }
+    private var height: CGFloat {
+        DeveloperDOMTreeView.rowHeight
+    }
 
     private var text: AttributedString {
         guard line.hasPrefix("<style>"), line.hasSuffix("</style>") else {
@@ -128,8 +153,12 @@ struct DeveloperAdoptedSheetRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 1) {
             if row.expandable {
-                DeveloperPanelIcon(symbol: row.expanded ? "chevron.down" : "chevron.right",
-                                   title: row.expanded ? "Collapse node" : "Expand node", size: height, action: toggle)
+                DeveloperPanelIcon(
+                    symbol: row.expanded ? "chevron.down" : "chevron.right",
+                    title: row.expanded ? "Collapse node" : "Expand node",
+                    size: height,
+                    action: toggle
+                )
             } else {
                 Color.clear.frame(width: height, height: height)
             }
@@ -144,7 +173,11 @@ struct DeveloperAdoptedSheetRow: View {
         .background(selected ? DeveloperToolsStyle.selected : hovering ? Palette.ink.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
-            if (NSApp.currentEvent?.clickCount ?? 1) >= 2, row.expandable { toggle() } else { select() }
+            if (NSApp.currentEvent?.clickCount ?? 1) >= 2, row.expandable {
+                toggle()
+            } else {
+                select()
+            }
         }
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
@@ -166,7 +199,9 @@ struct DeveloperAdoptedSheetPane: View {
 
     private var rules: [String]? {
         guard let index = sheet.index, let sheets = elements.adoptedSheets[sheet.root], sheets.indices.contains(index)
-        else { return nil }
+        else {
+            return nil
+        }
         return sheets[index]
     }
 
@@ -181,8 +216,13 @@ struct DeveloperAdoptedSheetPane: View {
                         .padding(DeveloperToolsStyle.gutter)
                 }
                 ForEach(drafts.indices, id: \.self) { index in
-                    TextField("", text: Binding(get: { drafts.indices.contains(index) ? drafts[index] : "" },
-                                                set: { drafts[index] = $0; writeSoon() }), axis: .vertical)
+                    TextField("", text: Binding(
+                        get: { drafts.indices.contains(index) ? drafts[index] : "" },
+                        set: {
+                            drafts[index] = $0
+                            writeSoon()
+                        }
+                    ), axis: .vertical)
                         .textFieldStyle(.plain)
                         .padding(.horizontal, DeveloperToolsStyle.gutter).padding(.vertical, 4)
                         .accessibilityLabel("Rule \(index + 1)")
@@ -208,12 +248,18 @@ struct DeveloperAdoptedSheetPane: View {
         let revision = session.domRevision
         writing = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled, revision == session.domRevision, let index = sheet.index else { return }
+            guard !Task.isCancelled, revision == session.domRevision, let index = sheet.index else {
+                return
+            }
             do {
                 let sheets = try await session.adoptedSheets(of: sheet.root, replacing: index, with: text)
-                guard !Task.isCancelled, revision == session.domRevision else { return }
+                guard !Task.isCancelled, revision == session.domRevision else {
+                    return
+                }
                 elements.adoptedSheets[sheet.root] = sheets
-            } catch { session.message = error.localizedDescription }
+            } catch {
+                session.message = error.localizedDescription
+            }
         }
     }
 }

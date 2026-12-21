@@ -1,7 +1,7 @@
 import AppKit
+import Combine
 import SwiftUI
 import WebKit
-import Combine
 
 // Chrome extensions, on WebKit.
 //
@@ -50,7 +50,9 @@ struct Installed: Codable, Identifiable, Equatable {
     /// the way since would bring in another folder, which has another id.
     /// "local-…" ids came from no path, and reload as they always did.
     var sourceKeepsID: Bool {
-        guard let source, !fromStore, !id.hasPrefix("local-") else { return true }
+        guard let source, !fromStore, !id.hasPrefix("local-") else {
+            return true
+        }
         return Crx.unpackedID(for: URL(fileURLWithPath: source, isDirectory: true)) == id
     }
 }
@@ -66,7 +68,9 @@ enum InstalledList {
     /// No file (the first launch): none, and it may.
     static func read(_ file: URL) -> (items: [Installed], writable: Bool) {
         let files = FileManager.default
-        guard files.fileExists(atPath: file.path) else { return ([], true) }
+        guard files.fileExists(atPath: file.path) else {
+            return ([], true)
+        }
         if let data = try? Data(contentsOf: file), let items = try? JSONDecoder().decode([Installed].self, from: data) {
             return (items, true)
         }
@@ -80,7 +84,10 @@ enum InstalledList {
             NSLog("Extensions: installed.json didn't read and couldn't be set aside; not written over")
             return
         }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try? JSONEncoder().encode(items).write(to: file, options: .atomic)
     }
 }
@@ -91,12 +98,18 @@ final class Extensions: NSObject, ObservableObject {
     // Bound once: a running web view can't change its extension controller.
     static let separate = Store.settings.bool(forKey: "profiles.extensions")
     private static var owners: [UUID: Extensions] = [:]
-    static var shared: Extensions { of(Profile.personalID) }
-    static var front: Extensions { of(Browsers.front?.profileID ?? Profile.personalID) }
+    static var shared: Extensions {
+        of(Profile.personalID)
+    }
+    static var front: Extensions {
+        of(Browsers.front?.profileID ?? Profile.personalID)
+    }
 
     static func of(_ profile: UUID) -> Extensions {
         let id = separate ? profile : Profile.personalID
-        if let owner = owners[id] { return owner }
+        if let owner = owners[id] {
+            return owner
+        }
         let owner = Extensions(profile: id)
         owners[id] = owner
         return owner
@@ -105,9 +118,13 @@ final class Extensions: NSObject, ObservableObject {
     /// A choice belongs to this import only. A deleted destination must
     /// never silently install into Personal or the front window.
     static func importTarget(_ choice: UUID?, from current: UUID) -> Extensions? {
-        guard separate else { return shared }
+        guard separate else {
+            return shared
+        }
         let id = choice ?? current
-        guard Profiles.shared.list.contains(where: { $0.id == id }) else { return nil }
+        guard Profiles.shared.list.contains(where: { $0.id == id }) else {
+            return nil
+        }
         return of(id)
     }
 
@@ -129,7 +146,8 @@ final class Extensions: NSObject, ObservableObject {
                 GroupWatch.Shape(id: $0.id, name: $0.name, collapsed: $0.collapsed)
             })
         },
-        soon: { work in DispatchQueue.main.async { MainActor.assumeIsolated { work() } } })
+        soon: { work in DispatchQueue.main.async { MainActor.assumeIsolated { work() } } }
+    )
     var askedDownloads: [URL: String] = [:]
     var ownDownloads: [String: Set<String>] = [:]
     private var startingUp = false
@@ -170,7 +188,9 @@ final class Extensions: NSObject, ObservableObject {
 
     /// Something an extension's button or its row shows changed outside
     /// this file (where it runs, ExtensionSiteAccess.swift).
-    func buttonsChanged() { actionsChanged += 1 }
+    func buttonsChanged() {
+        actionsChanged += 1
+    }
 
     func noteError(_ text: String, for id: String) {
         var list = errors[id] ?? []
@@ -181,7 +201,9 @@ final class Extensions: NSObject, ObservableObject {
     /// The browser to act in when an extension opens something or is told
     /// something: the window in front's (see Windows.swift).
     var browser: Browser? {
-        if let front = Browsers.front, !Self.separate || front.profileID == profile { return front }
+        if let front = Browsers.front, !Self.separate || front.profileID == profile {
+            return front
+        }
         return browsers.first(where: \.regularWindow) ?? browsers.first
     }
     private var adapters: [Tab.ID: ExtensionTab] = [:]
@@ -205,11 +227,15 @@ final class Extensions: NSObject, ObservableObject {
     private var onStarted: [() -> Void] = []
     private var onLoaded: [UUID: (ids: Set<String>, then: () -> Void)] = [:]
     /// The window in front's adapter.
-    var window: ExtensionWindow? { browser.map(window(of:)) }
+    var window: ExtensionWindow? {
+        browser.map(window(of:))
+    }
 
     func window(of browser: Browser) -> ExtensionWindow {
         let key = ObjectIdentifier(browser)
-        if let known = windows[key] { return known }
+        if let known = windows[key] {
+            return known
+        }
         let made = ExtensionWindow(owner: self, browser: browser)
         windows[key] = made
         return made
@@ -224,11 +250,15 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     func isOwnButton(_ view: NSView?, for id: String) -> Bool {
-        guard let view else { return false }
+        guard let view else {
+            return false
+        }
         return anchors.values.contains { $0[id]?.view === view }
     }
 
-    static var folder: URL { Store.folder.appendingPathComponent("Extensions", isDirectory: true) }
+    static var folder: URL {
+        Store.folder.appendingPathComponent("Extensions", isDirectory: true)
+    }
 
     /// An extension's pages are served from chrome-extension://<id>/, the
     /// address they have in Chrome — Search uses the same ids. Servers allow
@@ -240,7 +270,10 @@ final class Extensions: NSObject, ObservableObject {
     static let formerScheme = "webkit-extension"
 
     static func current(_ url: URL) -> URL {
-        guard url.scheme == formerScheme, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        guard url.scheme == formerScheme,
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
         parts.scheme = scheme
         return parts.url ?? url
     }
@@ -254,23 +287,35 @@ final class Extensions: NSObject, ObservableObject {
         "com.officecommun.search.extensions." + (Store.world ?? "main") + "." + profile.uuidString
     }
 
-    private var list: URL { Self.root(profile).appendingPathComponent("installed.json") }
-    static func folder(for id: String) -> URL { folder.appendingPathComponent(id, isDirectory: true) }
-    func package(_ id: String) -> URL { Self.root(profile).appendingPathComponent(id, isDirectory: true) }
+    private var list: URL {
+        Self.root(profile).appendingPathComponent("installed.json")
+    }
+    static func folder(for id: String) -> URL {
+        folder.appendingPathComponent(id, isDirectory: true)
+    }
+    func package(_ id: String) -> URL {
+        Self.root(profile).appendingPathComponent(id, isDirectory: true)
+    }
     private func stagingFolder(for id: String) -> URL {
         Self.root(profile).appendingPathComponent(".staging-\(id)-\(UUID().uuidString)", isDirectory: true)
     }
 
     static func forgetProfile(_ profile: UUID) {
-        guard profile != Profile.personalID else { return }
+        guard profile != Profile.personalID else {
+            return
+        }
         let existing = owners.removeValue(forKey: profile)
         BrowserProxy.shared.forget(profile: profile)
-        guard existing != nil || FileManager.default.fileExists(atPath: root(profile).path) else { return }
+        guard existing != nil || FileManager.default.fileExists(atPath: root(profile).path) else {
+            return
+        }
         if let owner = existing {
             owner.retired = true
             owner.updateClock?.invalidate()
             owner.updateRound?.cancel()
-            for id in Array(owner.contexts.keys) { owner.unload(id) }
+            for id in Array(owner.contexts.keys) {
+                owner.unload(id)
+            }
             for watchers in owner.grantWatchers.values {
                 watchers.forEach { NotificationCenter.default.removeObserver($0) }
             }
@@ -283,7 +328,9 @@ final class Extensions: NSObject, ObservableObject {
             let controller = existing?.controller ?? WKWebExtensionController(configuration: .init(identifier: profile))
             let types = WKWebExtensionController.allExtensionDataTypes
             let records = await controller.dataRecords(ofTypes: types)
-            if !records.isEmpty { await controller.removeData(ofTypes: types, from: records) }
+            if !records.isEmpty {
+                await controller.removeData(ofTypes: types, from: records)
+            }
         }
     }
 
@@ -294,19 +341,25 @@ final class Extensions: NSObject, ObservableObject {
     /// package from the store with any link in it is refused whole: see
     /// Crx.) Throws if one couldn't be taken out.
     nonisolated static func unlinkOutside(_ root: URL) throws {
-        guard let base = realpath(root.path, nil) else { return }
+        guard let base = realpath(root.path, nil) else {
+            return
+        }
         let inside = String(cString: base) + "/"
         free(base)
         let files = FileManager.default
         let found = files.enumerator(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey])
         while let item = found?.nextObject() as? URL {
-            guard (try? item.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true else { continue }
+            guard (try? item.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true else {
+                continue
+            }
             var kept = false
             if let real = realpath(item.path, nil) {
                 kept = String(cString: real).hasPrefix(inside)
                 free(real)
             }
-            if !kept { try files.removeItem(at: item) }
+            if !kept {
+                try files.removeItem(at: item)
+            }
         }
     }
 
@@ -322,9 +375,13 @@ final class Extensions: NSObject, ObservableObject {
         defaults = settings
         websites = Profiles.store(profile)
         let configuration: WKWebExtensionController.Configuration
-        if !personal { configuration = .init(identifier: profile) }
-        else if Store.testing && !Store.ownContainer { configuration = .init(identifier: Store.probeStore(2)) }
-        else { configuration = .default() }
+        if !personal {
+            configuration = .init(identifier: profile)
+        } else if Store.testing && !Store.ownContainer {
+            configuration = .init(identifier: Store.probeStore(2))
+        } else {
+            configuration = .default()
+        }
         configuration.defaultWebsiteDataStore = websites
         let views = configuration.webViewConfiguration ?? WKWebViewConfiguration()
         // Its own configuration starts with WebKit's default store; an
@@ -345,12 +402,20 @@ final class Extensions: NSObject, ObservableObject {
         // A test run sits behind other windows, where WebKit slows its views
         // to a crawl and messages between an extension's popup and its
         // worker stop arriving. Not what anyone is testing.
-        if Store.testing, !Store.measuring { views.preferences.inactiveSchedulingPolicy = .none }
+        if Store.testing, !Store.measuring {
+            views.preferences.inactiveSchedulingPolicy = .none
+        }
         // Screen recording: an extension's pages ask Search through this,
         // which knows which page is asking (see ExtensionCapture).
-        views.userContentController.addScriptMessageHandler(ExtensionCapture.shared, contentWorld: .page, name: ExtensionCapture.channel)
+        views.userContentController.addScriptMessageHandler(
+            ExtensionCapture.shared,
+            contentWorld: .page,
+            name: ExtensionCapture.channel
+        )
         pageScripts = views.userContentController
-        if personal { Extensions.pages = views.userContentController }
+        if personal {
+            Extensions.pages = views.userContentController
+        }
         recovery.attach(views.userContentController)
         ExtensionCapture.mockDevices(views.preferences)
         Web.backspaceStays(views.preferences)
@@ -374,11 +439,15 @@ final class Extensions: NSObject, ObservableObject {
 
     func start(for browser: Browser) {
         attach(browser)
-        guard !startingUp, !started, !retired else { return }
+        guard !startingUp, !started, !retired else {
+            return
+        }
         startingUp = true
         let begin: @MainActor () -> Void = { [weak self] in
             Task { @MainActor [weak self] in
-                guard let self, !retired else { return }
+                guard let self, !retired else {
+                    return
+                }
                 await forgetWorkersIfChanged()
                 await forgetLeftOver()
                 // One after another, a moment apart: started all at once, WebKit
@@ -390,7 +459,9 @@ final class Extensions: NSObject, ObservableObject {
                         try? await Task.sleep(for: .milliseconds(400))
                     }
                 }
-                guard !retired else { return }
+                guard !retired else {
+                    return
+                }
                 markStarted()
                 // Their rules, built as they loaded (Trim.swift).
                 Trim.rulesBuilt()
@@ -402,24 +473,35 @@ final class Extensions: NSObject, ObservableObject {
         // waited behind it. A launch started hidden has no frame to wait
         // for, and waited a second or so for a window that doesn't show
         // while the page it restored loaded without its extensions (#199).
-        if NSApp.isHidden || Self.separate { begin() } else { Links.onceShown(begin) }
+        if NSApp.isHidden || Self.separate {
+            begin()
+        } else {
+            Links.onceShown(begin)
+        }
     }
 
     /// Whether a page loaded now would miss extensions still to load.
-    var starting: Bool { !started && installed.contains(where: \.enabled) }
+    var starting: Bool {
+        !started && installed.contains(where: \.enabled)
+    }
 
     static let externalStartupLimit: TimeInterval = 3
 
     /// Read the installed copies of manifests WebKit hasn't loaded yet.
     func pendingExternalIDs(for url: URL) -> Set<String> {
-        guard starting, let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http" else { return [] }
+        guard starting,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else {
+            return []
+        }
         var listings: [String: [String]] = [:]
         for item in installed where item.enabled && contexts[item.id] == nil {
             let manifest = package(item.id).appendingPathComponent("manifest.json")
             guard let data = try? Data(contentsOf: manifest),
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            else { continue }
+            else {
+                continue
+            }
             listings[item.id] = ExtensionExternal.patterns(in: object)
         }
         return ExtensionExternal.pendingIDs(for: url, in: listings)
@@ -427,7 +509,9 @@ final class Extensions: NSObject, ObservableObject {
 
     /// Let a page go as soon as its own extensions are ready.
     func whenLoaded(ids: Set<String>, within limit: TimeInterval, _ then: @escaping () -> Void) {
-        guard !started, !ids.allSatisfy({ contexts[$0] != nil }) else { return then() }
+        guard !started, !ids.allSatisfy({ contexts[$0] != nil }) else {
+            return then()
+        }
         let ticket = UUID()
         onLoaded[ticket] = (ids, then)
         DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in
@@ -445,10 +529,14 @@ final class Extensions: NSObject, ObservableObject {
     /// seconds, whichever comes first — for a page that should have its
     /// extensions' early scripts, and shouldn't wait forever for them.
     func whenStarted(within limit: TimeInterval, _ then: @escaping () -> Void) {
-        guard starting else { return then() }
+        guard starting else {
+            return then()
+        }
         var done = false
         let once: @MainActor () -> Void = {
-            guard !done else { return }
+            guard !done else {
+                return
+            }
             done = true
             then()
         }
@@ -484,7 +572,9 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private func forgetWorkersIfChanged() async {
-        guard defaults.string(forKey: Extensions.workersKey) != workers else { return }
+        guard defaults.string(forKey: Extensions.workersKey) != workers else {
+            return
+        }
         // With no extension there is no stale copy to clear, only the sites'
         // own workers to lose. The list holds the shim's version, which
         // changes with nearly every update, so every update cost everyone
@@ -492,7 +582,10 @@ final class Extensions: NSObject, ObservableObject {
         // from the network again and registered and filled its worker anew,
         // and the first days after an update felt slower (idea 446).
         if !installed.isEmpty {
-            await websites.removeData(ofTypes: [WKWebsiteDataTypeServiceWorkerRegistrations], modifiedSince: .distantPast)
+            await websites.removeData(
+                ofTypes: [WKWebsiteDataTypeServiceWorkerRegistrations],
+                modifiedSince: .distantPast
+            )
         }
         defaults.set(workers, forKey: Extensions.workersKey)
     }
@@ -506,7 +599,9 @@ final class Extensions: NSObject, ObservableObject {
     // MARK: - the row, as WebKit sees it
 
     func adapter(for tab: Tab) -> ExtensionTab {
-        if let known = adapters[tab.id] { return known }
+        if let known = adapters[tab.id] {
+            return known
+        }
         let made = ExtensionTab(tab: tab, owner: self)
         adapters[tab.id] = made
         return made
@@ -516,7 +611,9 @@ final class Extensions: NSObject, ObservableObject {
     /// let in (Settings › Extensions). Even to one you have, only the ones
     /// made since some extension was let in carry the controller; one made
     /// before has no page an extension could reach.
-    private func seen(_ tab: Tab) -> Bool { !tab.shy || tab.carriesExtensions }
+    private func seen(_ tab: Tab) -> Bool {
+        !tab.shy || tab.carriesExtensions
+    }
     func seen(_ tab: Tab, for context: WKWebExtensionContext) -> Bool {
         seen(tab) && (!tab.shy || context.hasAccessToPrivateData)
     }
@@ -535,8 +632,12 @@ final class Extensions: NSObject, ObservableObject {
     /// over a new tab, nothing to match (idea 1521). Hidden behind
     /// another tab (Peek stays with its tab), it is in no window again.
     func shownPeek(of browser: Browser, for context: WKWebExtensionContext? = nil) -> Tab? {
-        guard let page = browser.peekTab, browser.peekInFront, aside.contains(page.id), seen(page) else { return nil }
-        if let context, !seen(page, for: context) { return nil }
+        guard let page = browser.peekTab, browser.peekInFront, aside.contains(page.id), seen(page) else {
+            return nil
+        }
+        if let context, !seen(page, for: context) {
+            return nil
+        }
         return page
     }
 
@@ -575,18 +676,25 @@ final class Extensions: NSObject, ObservableObject {
     /// again: extensions hear the window's tab in front changed
     /// (tabs.onActivated), to the peek or back to the row's.
     func peekChanged(in browser: Browser) {
-        guard following[ObjectIdentifier(browser)] != nil else { return }
+        guard following[ObjectIdentifier(browser)] != nil else {
+            return
+        }
         let key = ObjectIdentifier(browser)
         let shown = shownPeek(of: browser)
         let now = shown?.id
         let was = peeksShown[key]
-        guard now != was?.id else { return }
+        guard now != was?.id else {
+            return
+        }
         peeksShown[key] = shown.map { ($0.id, $0.shy) }
         for context in contexts.values {
             guard Extensions.hearsPeek(now: shown?.shy, was: was?.shy, mayGoPrivate: context.hasAccessToPrivateData),
-                  let front = activeAdapter(of: browser, for: context) else { continue }
+                  let front = activeAdapter(of: browser, for: context) else {
+                continue
+            }
             // Leaving the peek, it may be closed already: no previous then.
-            let previous: ExtensionTab? = now == nil ? nil : browser.active.flatMap { seen($0, for: context) ? adapter(for: $0) : nil }
+            let previous: ExtensionTab? = now == nil ? nil : browser.active
+                .flatMap { seen($0, for: context) ? adapter(for: $0) : nil }
             context.didActivateTab(front, previousActiveTab: previous)
         }
         actionsChanged += 1
@@ -616,9 +724,16 @@ final class Extensions: NSObject, ObservableObject {
     /// Two windows with one frame (one made over another, or profiles in
     /// one window) are told apart by the tab's address at that place, when
     /// the extension gave it (#872); still two, it is neither.
-    func tab(windowFrame frame: CGRect, index: Int, address: String? = nil, for context: WKWebExtensionContext) -> Tab? {
+    func tab(
+        windowFrame frame: CGRect,
+        index: Int,
+        address: String? = nil,
+        for context: WKWebExtensionContext
+    ) -> Tab? {
         let match = browsers.filter { browser in
-            guard let nsWindow = browser.window else { return false }
+            guard let nsWindow = browser.window else {
+                return false
+            }
             let window = nsWindow.frame
             let height = (nsWindow.screen ?? NSScreen.main)?.frame.height ?? 0
             return abs(window.minX - frame.minX) <= 2 && abs((height - window.maxY) - frame.minY) <= 2
@@ -628,8 +743,12 @@ final class Extensions: NSObject, ObservableObject {
             let tabs = windowTabs(of: browser, for: context)
             return tabs.indices.contains(index) ? tabs[index] : nil
         }
-        if found.count == 1 { return found[0] }
-        guard found.count > 1, let address else { return nil }
+        if found.count == 1 {
+            return found[0]
+        }
+        guard found.count > 1, let address else {
+            return nil
+        }
         let blank = address.isEmpty || address == "about:blank"
         let same = found.filter { blank ? $0.isBlank : $0.address?.absoluteString == address }
         return same.count == 1 ? same[0] : nil
@@ -640,7 +759,11 @@ final class Extensions: NSObject, ObservableObject {
         if batch != nil {
             if batch?.homes == nil {
                 var homes: [Tab.ID: Browser] = [:]
-                for browser in browsers { for each in browser.tabs where homes[each.id] == nil { homes[each.id] = browser } }
+                for browser in browsers {
+                    for each in browser.tabs where homes[each.id] == nil {
+                        homes[each.id] = browser
+                    }
+                }
                 batch?.homes = homes
             }
             return batch?.homes?[tab.id]
@@ -665,7 +788,9 @@ final class Extensions: NSObject, ObservableObject {
             return visibleTabs(of: browser, for: context).firstIndex { $0.id == tab.id } ?? NSNotFound
         }
         let window = ObjectIdentifier(browser), name = context.uniqueIdentifier
-        if let places = batch?.places[window]?[name] { return places[tab.id] ?? NSNotFound }
+        if let places = batch?.places[window]?[name] {
+            return places[tab.id] ?? NSNotFound
+        }
         var places: [Tab.ID: Int] = [:]
         for (index, each) in visibleTabs(of: browser, for: context).enumerated() where places[each.id] == nil {
             places[each.id] = index
@@ -683,8 +808,12 @@ final class Extensions: NSObject, ObservableObject {
     /// rather than none — with none, WebKit dropped the whole window, and
     /// tabs.query({}) came back empty (found by Security).
     func activeAdapter(of browser: Browser, for context: WKWebExtensionContext) -> ExtensionTab? {
-        if let peek = shownPeek(of: browser, for: context) { return adapter(for: peek) }
-        if let tab = browser.active, seen(tab, for: context) { return adapter(for: tab) }
+        if let peek = shownPeek(of: browser, for: context) {
+            return adapter(for: peek)
+        }
+        if let tab = browser.active, seen(tab, for: context) {
+            return adapter(for: tab)
+        }
         let last = visibleTabs(of: browser, for: context).max { $0.touched < $1.touched }
         return last.map(adapter(for:))
     }
@@ -694,15 +823,21 @@ final class Extensions: NSObject, ObservableObject {
     /// A window's browser, told to WebKit and followed: its row and its
     /// tab in front.
     func attach(_ browser: Browser) {
-        guard !Self.separate || browser.profileID == profile else { return }
+        guard !Self.separate || browser.profileID == profile else {
+            return
+        }
         let key = ObjectIdentifier(browser)
-        guard following[key] == nil else { return }
+        guard following[key] == nil else {
+            return
+        }
         controller.didOpenWindow(window(of: browser))
         following[key] = [
             browser.$tabs
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self, weak browser] tabs in
-                    guard let self, let browser else { return }
+                    guard let self, let browser else {
+                        return
+                    }
                     follow(tabs, in: browser)
                 },
             browser.$activeID
@@ -710,7 +845,9 @@ final class Extensions: NSObject, ObservableObject {
                 .scan((nil, nil)) { ($0.1, $1) }
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self, weak browser] pair in
-                    guard let self, let browser else { return }
+                    guard let self, let browser else {
+                        return
+                    }
                     activated(from: pair.0, to: pair.1, in: browser)
                 },
             // A group made, renamed, folded, moved or removed: the extensions
@@ -725,7 +862,9 @@ final class Extensions: NSObject, ObservableObject {
     func detach(_ browser: Browser) {
         let key = ObjectIdentifier(browser)
         anchors.removeValue(forKey: key)
-        guard following.removeValue(forKey: key) != nil else { return }
+        guard following.removeValue(forKey: key) != nil else {
+            return
+        }
         for id in orders.removeValue(forKey: key) ?? [] {
             if let adapter = adapters[id] {
                 for context in contexts.values where context.openTabs.contains(adapter) {
@@ -736,20 +875,30 @@ final class Extensions: NSObject, ObservableObject {
             watching[id] = nil
             leftSite(id, to: nil)
         }
-        if let window = windows.removeValue(forKey: key) { controller.didCloseWindow(window) }
+        if let window = windows.removeValue(forKey: key) {
+            controller.didCloseWindow(window)
+        }
         groupWatch.changed()
     }
 
     /// A window came to the front (windows.onFocusChanged).
     func focused(_ browser: Browser) {
-        guard following[ObjectIdentifier(browser)] != nil else { return }
+        guard following[ObjectIdentifier(browser)] != nil else {
+            return
+        }
         controller.didFocusWindow(window(of: browser))
     }
 
     private func follow(_ tabs: [Tab], in browser: Browser) {
         let outer = batch == nil
-        if outer { batch = Batch() }
-        defer { if outer { batch = nil } }
+        if outer {
+            batch = Batch()
+        }
+        defer {
+            if outer {
+                batch = nil
+            }
+        }
         let key = ObjectIdentifier(browser)
         let order = orders[key] ?? []
         let oldOrders = visibleOrders(order)
@@ -805,7 +954,7 @@ final class Extensions: NSObject, ObservableObject {
             }
             let from = inTransit.removeValue(forKey: tab.id)
                 ?? orders.first(where: { $0.key != key && $0.value.contains(tab.id) })
-                    .map { ($0.key, visibleOrders($0.value)) }
+                .map { ($0.key, visibleOrders($0.value)) }
             if let from, let other = windows[from.0] {
                 // From another window: a move between windows, as WebKit has it.
                 for context in contexts.values where seen(tab, for: context) {
@@ -830,7 +979,9 @@ final class Extensions: NSObject, ObservableObject {
             let current = visibleTabs(of: browser, for: context).map(\.id)
             let kept = Set(stayed)
             for (id, now) in zip(stayed, current.filter(kept.contains)) where id != now {
-                if let adapter = adapters[id], let oldIndex = oldOrder.firstIndex(of: id), current.firstIndex(of: id) != oldIndex {
+                if let adapter = adapters[id],
+                   let oldIndex = oldOrder.firstIndex(of: id),
+                   current.firstIndex(of: id) != oldIndex {
                     context.didMoveTab(adapter, from: oldIndex, in: window(of: browser))
                 }
             }
@@ -848,7 +999,9 @@ final class Extensions: NSObject, ObservableObject {
     /// Stylus styled nothing in a peek, and nothing that asks its worker
     /// first worked there. chrome.tabs.query still lists only the row.
     func openedAside(_ tab: Tab) {
-        guard seen(tab), aside.insert(tab.id).inserted else { return }
+        guard seen(tab), aside.insert(tab.id).inserted else {
+            return
+        }
         let adapter = adapter(for: tab)
         adapter.aside = true
         for context in contexts.values where seen(tab, for: context) {
@@ -860,7 +1013,9 @@ final class Extensions: NSObject, ObservableObject {
     /// Closed without being kept (Tab.close); nothing for a tab in a row,
     /// which follow() takes care of.
     func closedAside(_ tab: Tab) {
-        guard aside.remove(tab.id) != nil else { return }
+        guard aside.remove(tab.id) != nil else {
+            return
+        }
         if let adapter = adapters[tab.id] {
             for context in contexts.values where context.openTabs.contains(adapter) {
                 context.didCloseTab(adapter, windowIsClosing: false)
@@ -875,8 +1030,12 @@ final class Extensions: NSObject, ObservableObject {
     /// the row, which WebKit reads from the windows.
     private func openAside(in context: WKWebExtensionContext) {
         for id in aside {
-            guard let adapter = adapters[id], let tab = adapter.tab, seen(tab, for: context),
-                  !context.openTabs.contains(adapter) else { continue }
+            guard let adapter = adapters[id],
+                  let tab = adapter.tab,
+                  seen(tab, for: context),
+                  !context.openTabs.contains(adapter) else {
+                continue
+            }
             context.didOpenTab(adapter)
         }
     }
@@ -884,7 +1043,9 @@ final class Extensions: NSObject, ObservableObject {
     private func watch(_ tab: Tab) {
         let id = tab.id
         func changed(_ properties: WKWebExtension.TabChangedProperties) {
-            guard let adapter = adapters[id] else { return }
+            guard let adapter = adapters[id] else {
+                return
+            }
             for context in contexts.values where seen(tab, for: context) {
                 context.didChangeTabProperties(properties, for: adapter)
             }
@@ -905,11 +1066,19 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private func activated(from old: Tab.ID?, to new: Tab.ID?, in browser: Browser) {
-        guard let new, let tab = browser.tabs.first(where: { $0.id == new }), seen(tab) else { return }
+        guard let new, let tab = browser.tabs.first(where: { $0.id == new }), seen(tab) else {
+            return
+        }
         // WebKit asks every open tab whether it is the one in front now.
         let outer = batch == nil
-        if outer { batch = Batch() }
-        defer { if outer { batch = nil } }
+        if outer {
+            batch = Batch()
+        }
+        defer {
+            if outer {
+                batch = nil
+            }
+        }
         let previous = old.flatMap { id in browser.tabs.first(where: { $0.id == id }) }
         for context in contexts.values where seen(tab, for: context) {
             let visiblePrevious = previous.flatMap { seen($0, for: context) ? adapter(for: $0) : nil }
@@ -926,7 +1095,9 @@ final class Extensions: NSObject, ObservableObject {
         Store.network()
         let ticket = loadTickets[item.id, default: 0] + 1
         loadTickets[item.id] = ticket
-        if let forgetting = forgetting[item.id] { await forgetting.value }
+        if let forgetting = forgetting[item.id] {
+            await forgetting.value
+        }
         // The shim this build of Search carries, in place of whatever the
         // build that installed it carried — away from the main thread: the
         // first launch after an update reads and rewrites every script and
@@ -934,27 +1105,40 @@ final class Extensions: NSObject, ObservableObject {
         let folder = package(item.id)
         // One installed from a folder before links were looked at.
         if item.source != nil {
-            do { try await Task.detached(priority: .userInitiated) { try Extensions.unlinkOutside(folder) }.value }
-            catch {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try Extensions.unlinkOutside(folder)
+                }.value
+            } catch {
                 failed(item.id, ticket: ticket, because: error)
                 return false
             }
         }
         let generation = recovery.generation(for: item.id)
-        try? await Task.detached(priority: .userInitiated) { try ExtensionShims.prepare(folder, workerGeneration: generation) }.value
+        try? await Task.detached(priority: .userInitiated) {
+            try ExtensionShims.prepare(
+                folder,
+                workerGeneration: generation
+            )
+        }.value
         do {
             let found = try await WKWebExtension(resourceBaseURL: package(item.id))
             // Switched off, removed, or loaded again while this one waited
             // (or before its task began): unload had nothing to take away
             // yet, so this one stands down.
-            guard !retired, loadTickets[item.id] == ticket,
-                  installed.contains(where: { $0.id == item.id && $0.enabled }) else { return false }
+            guard !retired,
+                  loadTickets[item.id] == ticket,
+                  installed.contains(where: { $0.id == item.id && $0.enabled }) else {
+                return false
+            }
             let context = WKWebExtensionContext(for: found)
             context.uniqueIdentifier = item.id
             // The same origin every launch. WebKit picks a fresh one
             // otherwise, and everything an extension keeps in its own pages
             // — localStorage, IndexedDB — is filed under its origin.
-            if let stable = URL(string: "\(Extensions.scheme)://\(item.id)/") { context.baseURL = stable }
+            if let stable = URL(string: "\(Extensions.scheme)://\(item.id)/") {
+                context.baseURL = stable
+            }
             context.isInspectable = true
             // Installing was the consent: everything it asked for then is
             // granted each time it loads. Optional ones are asked for when
@@ -991,10 +1175,17 @@ final class Extensions: NSObject, ObservableObject {
             Extensions.watchTouches()
             context.hasAccessToPrivateData = mayGoPrivate(context)
             let undoRecovery = recovery.register(context)
-            do { try controller.load(context) }
-            catch { undoRecovery(); throw error }
+            do {
+                try controller.load(context)
+            } catch {
+                undoRecovery()
+                throw error
+            }
             watch(context)
-            if contexts[item.id] == nil, loadsThisRun.contains(item.id) { loadedBefore.insert(item.id); installing.remove(item.id) }
+            if contexts[item.id] == nil, loadsThisRun.contains(item.id) {
+                loadedBefore.insert(item.id)
+                installing.remove(item.id)
+            }
             loadsThisRun.insert(item.id)
             notStarted[item.id] = nil
             sessionRulesGiven.remove(item.id)
@@ -1017,7 +1208,9 @@ final class Extensions: NSObject, ObservableObject {
 
     /// Kept for Settings, unless another load or a switch-off came since.
     private func failed(_ id: String, ticket: Int, because error: Error) {
-        guard loadTickets[id] == ticket, installed.contains(where: { $0.id == id && $0.enabled }) else { return }
+        guard loadTickets[id] == ticket, installed.contains(where: { $0.id == id && $0.enabled }) else {
+            return
+        }
         notStarted[id] = Extensions.reason(error)
     }
 
@@ -1035,8 +1228,10 @@ final class Extensions: NSObject, ObservableObject {
     /// Manifest V2 extension, runs it. Bitwarden's popup then says
     /// WebAssembly isn't supported (#1383, #716). On macOS 26 it runs. It is
     /// WebKit's to allow; said here so the extension isn't taken for broken.
-    static func cantDo(_ manifest: [String: Any],
-                       macOS: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion) -> String? {
+    static func cantDo(
+        _ manifest: [String: Any],
+        macOS: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    ) -> String? {
         let limits = [blocking(manifest), wasm(manifest, macOS: macOS)].compactMap { $0 }
         return limits.isEmpty ? nil : limits.joined(separator: " ")
     }
@@ -1044,18 +1239,26 @@ final class Extensions: NSObject, ObservableObject {
     private static func blocking(_ manifest: [String: Any]) -> String? {
         let asked = (manifest["permissions"] as? [Any] ?? []).compactMap { $0 as? String }
         // One that also has request rules blocks with those.
-        guard asked.contains("webRequestBlocking"), !asked.contains(where: { $0.hasPrefix("declarativeNetRequest") }) else { return nil }
+        guard asked.contains("webRequestBlocking"),
+              !asked.contains(where: { $0.hasPrefix("declarativeNetRequest") }) else {
+            return nil
+        }
         let lite = (manifest["name"] as? String)?.hasPrefix("uBlock Origin") == true
             ? " uBlock Origin Lite, from the Chrome Web Store, blocks them here." : ""
-        return "Can’t block requests: Safari’s engine doesn’t let extensions block them with webRequestBlocking. What it does inside pages still works." + lite
+        return "Can’t block requests: Safari’s engine doesn’t let extensions block them with webRequestBlocking. What it does inside pages still works." +
+            lite
     }
 
     /// See cantDo: an MV3 extension whose pages' policy asks for WebAssembly.
     private static func wasm(_ manifest: [String: Any], macOS: Int) -> String? {
-        guard macOS < 26, (manifest["manifest_version"] as? Int) == 3 else { return nil }
+        guard macOS < 26, (manifest["manifest_version"] as? Int) == 3 else {
+            return nil
+        }
         let policy = manifest["content_security_policy"]
         let pages = (policy as? [String: Any])?["extension_pages"] as? String ?? policy as? String ?? ""
-        guard pages.contains("wasm-unsafe-eval") else { return nil }
+        guard pages.contains("wasm-unsafe-eval") else {
+            return nil
+        }
         return "WebAssembly doesn’t run in its own pages on macOS 15: Safari’s engine there refuses it to these extensions whatever they ask, so parts that need it, like Bitwarden’s popup, won’t open. On macOS 26 they do."
     }
 
@@ -1072,13 +1275,22 @@ final class Extensions: NSObject, ObservableObject {
     private func unload(_ id: String, replacingContext: Bool = true) -> Bool {
         loadTickets[id, default: 0] += 1
         notStarted[id] = nil
-        guard let context = contexts[id] else { return false }
+        guard let context = contexts[id] else {
+            return false
+        }
         var unloaded = false
-        do { try controller.unload(context); unloaded = true } catch {}
+        do {
+            try controller.unload(context)
+            unloaded = true
+        } catch {}
         // All paths retire the same endpoint: recovery, reload, disable and
         // remove. Complete observers before their views are closed, too.
-        if unloaded { recovery.restarted(id, replacingContext: replacingContext) }
-        if replacingContext || !unloaded { recovery.unregister(id) }
+        if unloaded {
+            recovery.restarted(id, replacingContext: replacingContext)
+        }
+        if replacingContext || !unloaded {
+            recovery.unregister(id)
+        }
         // A reused context keeps native ports' weak context reference alive.
         // Retire only this extension's host/socket resources explicitly, rather
         // than waiting for isDisconnected to notice a deallocated context.
@@ -1086,7 +1298,9 @@ final class Extensions: NSObject, ObservableObject {
             let cleanup = port.disconnectHandler
             port.disconnectHandler = nil
             cleanup?(nil)
-            if !port.isDisconnected { port.disconnect() }
+            if !port.isDisconnected {
+                port.disconnect()
+            }
         }
         Browsers.closePopups(of: id, in: browsers)
         // What it kept going outside WebKit goes with it: its offscreen
@@ -1096,7 +1310,10 @@ final class Extensions: NSObject, ObservableObject {
         // Its side panel, and what it said about it.
         SidePanelPages.shared.forget(id, in: browsers)
         let scope = scoped(id)
-        if ExtensionPopup.shared.owner === self, ExtensionPopup.shared.extensionID == id { ExtensionPopup.shared.close() }
+        if ExtensionPopup.shared.owner === self,
+           ExtensionPopup.shared.extensionID == id {
+            ExtensionPopup.shared.close()
+        }
         ownDownloads[id] = nil
         askedDownloads = askedDownloads.filter { $0.value != id }
         ExtensionShims.panelPath[scope] = nil
@@ -1105,7 +1322,9 @@ final class Extensions: NSObject, ObservableObject {
         ExtensionShims.panelTabs[scope] = nil
         ExtensionShims.panelTabIDs[scope] = nil
         ExtensionShims.panelOff.remove(scope)
-        if let held = ExtensionShims.awake.removeValue(forKey: scope) { IOPMAssertionRelease(held) }
+        if let held = ExtensionShims.awake.removeValue(forKey: scope) {
+            IOPMAssertionRelease(held)
+        }
         sessionRulesGiven.remove(id)
         sessionRulesSpilled.remove(id)
         loadedAt[id] = nil
@@ -1119,7 +1338,9 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private func save() {
-        guard !retired else { return }
+        guard !retired else {
+            return
+        }
         InstalledList.write(installed, to: list, writable: listWritable)
     }
 
@@ -1138,14 +1359,20 @@ final class Extensions: NSObject, ObservableObject {
             browser?.announce("Already installed")
             return
         }
-        Task { await install(id: id, confirm: confirm) }
+        Task {
+            await install(id: id, confirm: confirm)
+        }
     }
 
     /// Test runs only: a store package already on disk (Tests/panel_lax.py),
     /// checked against its id exactly as one fetched from the store is.
     func installForTests(crx: Data, id: String) async {
-        guard Store.testing, id.count == 32, id.allSatisfy({ ("a"..."p").contains($0) }),
-              !installed.contains(where: { $0.id == id }) else { return }
+        guard Store.testing,
+              id.count == 32,
+              id.allSatisfy({ ("a"..."p").contains($0) }),
+              !installed.contains(where: { $0.id == id }) else {
+            return
+        }
         let staged = stagingFolder(for: id)
         defer { try? FileManager.default.removeItem(at: staged) }
         do {
@@ -1164,10 +1391,16 @@ final class Extensions: NSObject, ObservableObject {
     func install(id: String, confirm: Bool = true) async {
         // A store id, and nothing else, goes into the request and the folder
         // names below, whoever called.
-        guard id.count == 32, id.allSatisfy({ ("a"..."p").contains($0) }) else { return }
-        guard !retired, busy.insert(id).inserted else { return }
+        guard id.count == 32, id.allSatisfy({ ("a"..."p").contains($0) }) else {
+            return
+        }
+        guard !retired, busy.insert(id).inserted else {
+            return
+        }
         defer { busy.remove(id) }
-        guard !installed.contains(where: { $0.id == id }) else { return }
+        guard !installed.contains(where: { $0.id == id }) else {
+            return
+        }
         let staged = stagingFolder(for: id)
         defer { try? FileManager.default.removeItem(at: staged) }
         do {
@@ -1190,12 +1423,16 @@ final class Extensions: NSObject, ObservableObject {
         panel.canChooseFiles = false
         panel.prompt = "Load Extension"
         panel.message = "Choose the folder that holds the extension's manifest.json."
-        guard panel.runModal() == .OK, let source = panel.url else { return }
+        guard panel.runModal() == .OK, let source = panel.url else {
+            return
+        }
         installFolder(at: source)
     }
 
     func installFolder(at source: URL, confirm: Bool = true, fromApp: String? = nil) {
-        guard !retired else { return }
+        guard !retired else {
+            return
+        }
         guard FileManager.default.fileExists(atPath: source.appendingPathComponent("manifest.json").path) else {
             browser?.announce("That folder has no manifest.json")
             return
@@ -1215,7 +1452,15 @@ final class Extensions: NSObject, ObservableObject {
                 try FileManager.default.copyItem(at: source.resolvingSymlinksInPath(), to: staged)
                 try Extensions.unlinkOutside(staged)
                 try ExtensionShims.prepare(staged, fresh: true)
-                try await admit(staged, as: id, fromStore: false, finalFolder: package(id), confirm: confirm || !Store.testing, source: source, fromApp: fromApp)
+                try await admit(
+                    staged,
+                    as: id,
+                    fromStore: false,
+                    finalFolder: package(id),
+                    confirm: confirm || !Store.testing,
+                    source: source,
+                    fromApp: fromApp
+                )
             } catch {
                 browser?.announce("Couldn't install the extension: \(error.localizedDescription)")
             }
@@ -1226,16 +1471,22 @@ final class Extensions: NSObject, ObservableObject {
     /// in developer mode. One loaded from a folder is copied in afresh from
     /// that folder first, so what its author just saved is what runs.
     func reload(_ id: String) {
-        guard let index = installed.firstIndex(where: { $0.id == id }), reloading.insert(id).inserted else { return }
+        guard let index = installed.firstIndex(where: { $0.id == id }), reloading.insert(id).inserted else {
+            return
+        }
         let original = installed[index]
         let target = package(id)
         let staged = original.source.map { _ in stagingFolder(for: id) }
         Task {
             defer {
-                if let staged { try? FileManager.default.removeItem(at: staged) }
+                if let staged {
+                    try? FileManager.default.removeItem(at: staged)
+                }
                 reloading.remove(id)
             }
-            guard installed.contains(where: { $0.id == id }) else { return }
+            guard installed.contains(where: { $0.id == id }) else {
+                return
+            }
             if let path = original.source, let staged {
                 let source = URL(fileURLWithPath: path, isDirectory: true)
                 guard FileManager.default.fileExists(atPath: source.appendingPathComponent("manifest.json").path) else {
@@ -1247,7 +1498,10 @@ final class Extensions: NSObject, ObservableObject {
                     return
                 }
                 if original.fromApp != nil {
-                    guard await Task.detached(priority: .userInitiated, operation: { SafariApps.still(source) }).value else {
+                    guard await Task.detached(priority: .userInitiated, operation: {
+                        SafariApps.still(source)
+                    }).value
+                    else {
                         browser?.announce("\(original.name) wasn't reloaded — its app's signature doesn't check out")
                         return
                     }
@@ -1272,8 +1526,13 @@ final class Extensions: NSObject, ObservableObject {
                 let permissions = Extensions.unasked(Extensions.grants(found, in: resource), had: original.permissions)
                 wants = permissions
                 if !Set(permissions).isSubset(of: Set(original.permissions)) {
-                    let name = [found.displayName ?? original.name, found.version].compactMap { $0 }.joined(separator: " ")
-                    guard await ask(install: name, wants: Extensions.describe(found, in: resource), icon: found.icon(for: CGSize(width: 64, height: 64))) else {
+                    let name = [found.displayName ?? original.name, found.version].compactMap { $0 }
+                        .joined(separator: " ")
+                    guard await ask(
+                        install: name,
+                        wants: Extensions.describe(found, in: resource),
+                        icon: found.icon(for: CGSize(width: 64, height: 64))
+                    ) else {
                         browser?.announce("\(original.name) wasn't reloaded — it asks for more than before")
                         return
                     }
@@ -1281,7 +1540,9 @@ final class Extensions: NSObject, ObservableObject {
             }
             // Loading and asking can both suspend. A removed extension must
             // not be put back by the work that was already in flight.
-            guard installed.contains(where: { $0.id == id }) else { return }
+            guard installed.contains(where: { $0.id == id }) else {
+                return
+            }
             if let staged {
                 do {
                     try ExtensionFiles.replace(staged, at: target)
@@ -1299,8 +1560,14 @@ final class Extensions: NSObject, ObservableObject {
                 installed[index].permissions = wants
                 save()
             }
-            guard let item = installed.first(where: { $0.id == id }), item.enabled else { return }
-            browser?.announce(await load(item) ? "\(item.name) reloaded" : "\(item.name) couldn't start" + (notStarted[id].map { ": \($0)" } ?? " — see Settings › Extensions"))
+            guard let item = installed.first(where: { $0.id == id }), item.enabled else {
+                return
+            }
+            browser?
+                .announce(
+                    await load(item) ? "\(item.name) reloaded" : "\(item.name) couldn't start" +
+                        (notStarted[id].map { ": \($0)" } ?? " — see Settings › Extensions")
+                )
         }
     }
 
@@ -1335,7 +1602,9 @@ final class Extensions: NSObject, ObservableObject {
     /// a Reload; nothing at all otherwise — Chrome fires no onInstalled when
     /// the browser starts. A new version WebKit reports as "update" itself.
     func installReason(_ id: String) -> String? {
-        if installing.remove(id) != nil { return "install" }
+        if installing.remove(id) != nil {
+            return "install"
+        }
         return loadedBefore.contains(id) ? "update" : nil
     }
 
@@ -1350,8 +1619,11 @@ final class Extensions: NSObject, ObservableObject {
 
     /// Whether any of its session rules are kept, from one launch to the next.
     func keepsSessionRules(_ id: String, _ any: Bool) {
-        if any { defaults.set(true, forKey: "extensions.kept.\(id)") }
-        else { defaults.removeObject(forKey: "extensions.kept.\(id)") }
+        if any {
+            defaults.set(true, forKey: "extensions.kept.\(id)")
+        } else {
+            defaults.removeObject(forKey: "extensions.kept.\(id)")
+        }
     }
 
     /// The shim's background takes away kept session rules not given again
@@ -1361,22 +1633,33 @@ final class Extensions: NSObject, ObservableObject {
     /// as it starts. Without this, rules from the last launch could hold
     /// until the extension next sets any.
     private func sweepKeptSessionRules(_ id: String) {
-        guard defaults.bool(forKey: "extensions.kept.\(id)") else { return }
+        guard defaults.bool(forKey: "extensions.kept.\(id)") else {
+            return
+        }
         let loaded = loadedAt[id]
         DispatchQueue.main.asyncAfter(deadline: .now() + 35) { [weak self] in
-            guard let self, self.loadedAt[id] == loaded, !self.sessionRulesGiven.contains(id),
+            guard let self,
+                  self.loadedAt[id] == loaded,
+                  !self.sessionRulesGiven.contains(id),
                   defaults.bool(forKey: "extensions.kept.\(id)"),
-                  let context = self.contexts[id], context.webExtension.hasBackgroundContent else { return }
+                  let context = self.contexts[id],
+                  context.webExtension.hasBackgroundContent else {
+                return
+            }
             context.loadBackgroundContent { _ in }
         }
     }
 
     @discardableResult
     func revive(_ id: String, because reason: String) -> Bool {
-        guard let item = installed.first(where: { $0.id == id }), item.enabled,
+        guard let item = installed.first(where: { $0.id == id }),
+              item.enabled,
               let context = contexts[id],
-              Date().timeIntervalSince(revived[id] ?? .distantPast) > 60 else { return false }
-        let popup = ExtensionPopup.shared.owner === self && ExtensionPopup.shared.extensionID == id ? ExtensionPopup.shared.view?.url : nil
+              Date().timeIntervalSince(revived[id] ?? .distantPast) > 60 else {
+            return false
+        }
+        let popup = ExtensionPopup.shared.owner === self && ExtensionPopup.shared.extensionID == id ? ExtensionPopup
+            .shared.view?.url : nil
         revived[id] = Date()
         // chrome.storage.session lives for the browser's session, and Chrome
         // never empties it when it restarts a worker. WebKit empties it with
@@ -1386,15 +1669,24 @@ final class Extensions: NSObject, ObservableObject {
         // given back as the extension loads again.
         Task { [weak self] in
             let kept = await Extensions.sessionStorage(of: context)
-            guard let self, self.contexts[id] === context else { return }
+            guard let self, self.contexts[id] === context else {
+                return
+            }
             self.reload(id, context, popup: popup, because: reason, keeping: kept)
         }
         return true
     }
 
-    private func reload(_ id: String, _ context: WKWebExtensionContext, popup: URL?, because reason: String,
-                        keeping kept: [String: Any]?) {
-        guard unload(id, replacingContext: false) else { return }
+    private func reload(
+        _ id: String,
+        _ context: WKWebExtensionContext,
+        popup: URL?,
+        because reason: String,
+        keeping kept: [String: Any]?
+    ) {
+        guard unload(id, replacingContext: false) else {
+            return
+        }
         workersChanged()
         noteError("restarted the extension: \(reason)", for: id)
         // WebKit API objects held by existing pages address this context's
@@ -1407,7 +1699,9 @@ final class Extensions: NSObject, ObservableObject {
             try controller.load(context)
             contexts[id] = context
             if let kept, !kept.isEmpty {
-                Task { await Extensions.restoreSessionStorage(kept, in: context) }
+                Task {
+                    await Extensions.restoreSessionStorage(kept, in: context)
+                }
             }
             openAside(in: context)
             watch(context)
@@ -1415,7 +1709,9 @@ final class Extensions: NSObject, ObservableObject {
             actionsChanged += 1
             if let popup {
                 Task { [weak self] in
-                    guard let self, self.contexts[id] === context, context.isLoaded else { return }
+                    guard let self, self.contexts[id] === context, context.isLoaded else {
+                        return
+                    }
                     ExtensionPopup.shared.show(popup, for: context, from: self.anchor(for: id))
                 }
             }
@@ -1431,21 +1727,30 @@ final class Extensions: NSObject, ObservableObject {
     /// page of its own (its pages and worker share that area), or nil when
     /// it can't be read within a few seconds. Never written anywhere.
     static func sessionStorage(of context: WKWebExtensionContext) async -> [String: Any]? {
-        guard context.isLoaded, let configuration = context.webViewConfiguration else { return nil }
+        guard context.isLoaded, let configuration = context.webViewConfiguration else {
+            return nil
+        }
         let page = HiddenPage(configuration)
-        guard await page.loadBlank(at: context.baseURL, within: 3) else { return nil }
+        guard await page.loadBlank(at: context.baseURL, within: 3) else {
+            return nil
+        }
         let value = try? await page.web.callAsyncJavaScript(
             "return typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session ? await chrome.storage.session.get(null) : null",
-            contentWorld: .page)
+            contentWorld: .page
+        )
         return value as? [String: Any]
     }
 
     /// Given back after a restart, before anything of the extension's could
     /// have been written there since: keys it has set again meanwhile win.
     static func restoreSessionStorage(_ kept: [String: Any], in context: WKWebExtensionContext) async {
-        guard context.isLoaded, let configuration = context.webViewConfiguration else { return }
+        guard context.isLoaded, let configuration = context.webViewConfiguration else {
+            return
+        }
         let page = HiddenPage(configuration)
-        guard await page.loadBlank(at: context.baseURL, within: 3) else { return }
+        guard await page.loadBlank(at: context.baseURL, within: 3) else {
+            return
+        }
         _ = try? await page.web.callAsyncJavaScript(
             """
             const now = await chrome.storage.session.get(null);
@@ -1453,7 +1758,9 @@ final class Extensions: NSObject, ObservableObject {
             for (const key of Object.keys(kept)) if (!(key in now)) back[key] = kept[key];
             await chrome.storage.session.set(back);
             """,
-            arguments: ["kept": kept], contentWorld: .page)
+            arguments: ["kept": kept],
+            contentWorld: .page
+        )
     }
 
     struct RecordedError {
@@ -1475,11 +1782,15 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     nonisolated static func errors(in value: Any?) -> [RecordedError] {
-        guard let array = value as? NSArray else { return [] }
+        guard let array = value as? NSArray else {
+            return []
+        }
         return (0..<array.count).compactMap { index in
             let item = array.object(at: index) as AnyObject
             guard item.responds(to: NSSelectorFromString("domain")),
-                  let domain = item.value(forKey: "domain") as? String else { return nil }
+                  let domain = item.value(forKey: "domain") as? String else {
+                return nil
+            }
             return RecordedError(
                 domain: domain,
                 code: (item.value(forKey: "code") as? NSNumber)?.intValue ?? 0,
@@ -1500,16 +1811,29 @@ final class Extensions: NSObject, ObservableObject {
         let id = context.uniqueIdentifier
         grantWatchers[id]?.forEach { NotificationCenter.default.removeObserver($0) }
         grantWatchers[id] = ExtensionOptionalGrants.observe(context)
-        if let old = errorWatchers[id] { NotificationCenter.default.removeObserver(old) }
-        errorWatchers[id] = NotificationCenter.default.addObserver(forName: WKWebExtensionContext.errorsDidUpdateNotification, object: context, queue: .main) { [weak self, weak context] _ in
+        if let old = errorWatchers[id] {
+            NotificationCenter.default.removeObserver(old)
+        }
+        errorWatchers[id] = NotificationCenter.default.addObserver(
+            forName: WKWebExtensionContext.errorsDidUpdateNotification,
+            object: context,
+            queue: .main
+        ) { [weak self, weak context] _ in
             MainActor.assumeIsolated {
-                guard let self, let context, self.contexts[id] === context else { return }
-                let failed = Extensions.errors(of: context).contains {
-                    $0.domain == WKWebExtensionContext.errorDomain && $0.code == WKWebExtensionContext.Error.backgroundContentFailedToLoad.rawValue
+                guard let self, let context, self.contexts[id] === context else {
+                    return
                 }
-                guard failed else { return }
+                let failed = Extensions.errors(of: context).contains {
+                    $0.domain == WKWebExtensionContext.errorDomain && $0.code == WKWebExtensionContext.Error
+                        .backgroundContentFailedToLoad.rawValue
+                }
+                guard failed else {
+                    return
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                    guard let self, self.contexts[id] === context else { return }
+                    guard let self, self.contexts[id] === context else {
+                        return
+                    }
                     self.revive(id, because: "its worker failed to start")
                 }
             }
@@ -1517,7 +1841,10 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     func setPinned(_ id: String, _ on: Bool) {
-        guard let index = installed.firstIndex(where: { $0.id == id }), (installed[index].pinned ?? false) != on else { return }
+        guard let index = installed.firstIndex(where: { $0.id == id }),
+              (installed[index].pinned ?? false) != on else {
+            return
+        }
         let order = Extensions.pinning(id, on, pinned: pinnedIDs)
         installed[index].pinned = on
         save()
@@ -1540,13 +1867,18 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     var pinnedButtons: [Button] {
-        let pressable = Dictionary(buttons.filter(\.pinned).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let pressable = Dictionary(
+            buttons.filter(\.pinned).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         return pinnedIDs.compactMap { pressable[$0] }
     }
 
     func movePinned(_ id: String, to index: Int) {
         let order = Extensions.moving(id, to: index, shown: pinnedButtons.map(\.id), all: pinnedIDs)
-        if order != pinnedOrder { pinnedOrder = order }
+        if order != pinnedOrder {
+            pinnedOrder = order
+        }
     }
 
     nonisolated static func ordered(_ ids: [String], by order: [String]) -> [String] {
@@ -1557,7 +1889,9 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     nonisolated static func moving(_ id: String, to index: Int, shown: [String], all: [String]) -> [String] {
-        guard let from = shown.firstIndex(of: id), shown.indices.contains(index), from != index else { return all }
+        guard let from = shown.firstIndex(of: id), shown.indices.contains(index), from != index else {
+            return all
+        }
         var now = shown
         now.remove(at: from)
         now.insert(id, at: index)
@@ -1573,22 +1907,45 @@ final class Extensions: NSObject, ObservableObject {
 
     /// Reads what was unpacked, asks, and — on yes — moves it into place and
     /// loads it. On no, nothing is left behind.
-    private func admit(_ staged: URL, as id: String, fromStore: Bool, finalFolder: URL, confirm: Bool = true, source: URL? = nil, fromApp: String? = nil) async throws {
-        guard !Crx.isTheme(staged) else { throw Crx.Refused.theme }
+    private func admit(
+        _ staged: URL,
+        as id: String,
+        fromStore: Bool,
+        finalFolder: URL,
+        confirm: Bool = true,
+        source: URL? = nil,
+        fromApp: String? = nil
+    ) async throws {
+        guard !Crx.isTheme(staged) else {
+            throw Crx.Refused.theme
+        }
         let found = try await WKWebExtension(resourceBaseURL: staged)
         let name = found.displayName ?? id
         let wants = Extensions.describe(found, in: staged)
-        guard !retired else { return }
-        let accepted = confirm ? await ask(install: name, wants: wants, icon: found.icon(for: CGSize(width: 64, height: 64)), fromApp: fromApp,
-                                           twin: SafariApps.twin(of: name, id: id, among: installed)) : true
-        guard !retired, accepted, !installed.contains(where: { $0.id == id }) else { return }
+        guard !retired else {
+            return
+        }
+        let accepted = confirm ? await ask(
+            install: name,
+            wants: wants,
+            icon: found.icon(for: CGSize(width: 64, height: 64)),
+            fromApp: fromApp,
+            twin: SafariApps.twin(of: name, id: id, among: installed)
+        ) : true
+        guard !retired, accepted, !installed.contains(where: { $0.id == id }) else {
+            return
+        }
         let permissions = Extensions.grants(found, in: staged)
         try ExtensionFiles.replace(staged, at: finalFolder)
         unload(id)
         errors[id] = nil
         workersChanged()
         let item = Installed(
-            id: id, name: name, version: found.version ?? "?", enabled: true, fromStore: fromStore,
+            id: id,
+            name: name,
+            version: found.version ?? "?",
+            enabled: true,
+            fromStore: fromStore,
             permissions: permissions,
             source: source?.path,
             fromApp: fromApp
@@ -1606,12 +1963,20 @@ final class Extensions: NSObject, ObservableObject {
         // Loaded in WebKit's first five seconds, a new extension would be
         // told the browser started, and never that it was installed.
         let early = 5.5 - Date().timeIntervalSince(controllerMade)
-        if early > 0 { try? await Task.sleep(for: .seconds(early)) }
-        guard installed.contains(where: { $0.id == id }) else { return }
+        if early > 0 {
+            try? await Task.sleep(for: .seconds(early))
+        }
+        guard installed.contains(where: { $0.id == id }) else {
+            return
+        }
         installing.insert(id)
         if await load(item) {
             let limit = contexts[id].flatMap { Extensions.cantDo($0.webExtension.manifest) }
-            browser?.announce("\(name) is installed" + (limit.map { ", but \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? ""))
+            browser?
+                .announce(
+                    "\(name) is installed" +
+                        (limit.map { ", but \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? "")
+                )
         } else {
             browser?.announce("\(name) is installed, but couldn't start" + (notStarted[id].map { ": \($0)" } ?? ""))
         }
@@ -1638,15 +2003,23 @@ final class Extensions: NSObject, ObservableObject {
         defaults.removeObject(forKey: "extensions.kept.\(id)")
         BrowserProxy.forgetDeclined(id, in: defaults)
         ExtensionPopup.forget(id)
-        if pinnedOrder.contains(id) { pinnedOrder.removeAll { $0 == id } }
+        if pinnedOrder.contains(id) {
+            pinnedOrder.removeAll { $0 == id }
+        }
         installed.removeAll { $0.id == id }
         save()
         BrowserProxy.shared.extensionsChanged(self)
         try? FileManager.default.removeItem(at: package(id))
         var left = defaults.stringArray(forKey: Extensions.forgettingKey) ?? []
-        if !left.contains(id) { left.append(id) }
+        if !left.contains(id) {
+            left.append(id)
+        }
         defaults.set(left, forKey: Extensions.forgettingKey)
-        forgetting[id] = Task { if await forgetData(of: id) { forgotten(id) } }
+        forgetting[id] = Task {
+            if await forgetData(of: id) {
+                forgotten(id)
+            }
+        }
     }
 
     /// Ids whose data is still to clear, kept until it is: a quit or a crash
@@ -1656,14 +2029,19 @@ final class Extensions: NSObject, ObservableObject {
 
     private func forgotten(_ id: String) {
         let left = (defaults.stringArray(forKey: Extensions.forgettingKey) ?? []).filter { $0 != id }
-        if left.isEmpty { defaults.removeObject(forKey: Extensions.forgettingKey) }
-        else { defaults.set(left, forKey: Extensions.forgettingKey) }
+        if left.isEmpty {
+            defaults.removeObject(forKey: Extensions.forgettingKey)
+        } else {
+            defaults.set(left, forKey: Extensions.forgettingKey)
+        }
     }
 
     /// At launch, before anything loads: what a removal didn't finish clearing.
     private func forgetLeftOver() async {
         for id in defaults.stringArray(forKey: Extensions.forgettingKey) ?? [] where forgetting[id] == nil {
-            if await forgetData(of: id) { forgotten(id) }
+            if await forgetData(of: id) {
+                forgotten(id)
+            }
         }
     }
 
@@ -1683,19 +2061,29 @@ final class Extensions: NSObject, ObservableObject {
         defer { forgetting[id] = nil }
         let types = WKWebExtensionController.allExtensionDataTypes
         let records = await controller.dataRecords(ofTypes: types).filter { $0.uniqueIdentifier == id }
-        if !records.isEmpty { await controller.removeData(ofTypes: types, from: records) }
-        guard let base = URL(string: "\(Extensions.scheme)://\(id)/") else { return false }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("search-forget-\(UUID().uuidString)", isDirectory: true)
+        if !records.isEmpty {
+            await controller.removeData(ofTypes: types, from: records)
+        }
+        guard let base = URL(string: "\(Extensions.scheme)://\(id)/") else {
+            return false
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "search-forget-\(UUID().uuidString)",
+            isDirectory: true
+        )
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(#"{"manifest_version": 3, "name": "Search", "version": "1"}"#.utf8).write(to: folder.appendingPathComponent("manifest.json"))
+            try Data(#"{"manifest_version": 3, "name": "Search", "version": "1"}"#.utf8)
+                .write(to: folder.appendingPathComponent("manifest.json"))
             let standIn = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: folder))
             standIn.uniqueIdentifier = id
             standIn.baseURL = base
             try controller.load(standIn)
             defer { try? controller.unload(standIn) }
-            guard let configuration = standIn.webViewConfiguration else { return false }
+            guard let configuration = standIn.webViewConfiguration else {
+                return false
+            }
             let page = HiddenPage(configuration)
             guard await page.loadBlank(at: base) else {
                 NSLog("Extensions: couldn't open %@ to clear what it kept", id)
@@ -1710,12 +2098,12 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private static let forgetScript = """
-        localStorage.clear();
-        for (const db of await indexedDB.databases()) {
-            await new Promise(done => { const q = indexedDB.deleteDatabase(db.name); q.onsuccess = q.onerror = q.onblocked = done; });
-        }
-        for (const key of await caches.keys()) await caches.delete(key);
-        """
+    localStorage.clear();
+    for (const db of await indexedDB.databases()) {
+        await new Promise(done => { const q = indexedDB.deleteDatabase(db.name); q.onsuccess = q.onerror = q.onblocked = done; });
+    }
+    for (const key of await caches.keys()) await caches.delete(key);
+    """
 
     // MARK: - new tab pages
 
@@ -1759,17 +2147,30 @@ final class Extensions: NSObject, ObservableObject {
     /// one, so the first to ask doesn't keep them for good.
     func offerNewTabPage(into tab: Tab) {
         guard let item = newTabUnaskedAsker,
-              let url = contexts[item.id]?.overrideNewTabPageURL else { return }
+              let url = contexts[item.id]?.overrideNewTabPageURL else {
+            return
+        }
         let holder = newTabPageID.flatMap { id in installed.first { $0.id == id } }
         let shown = newTabPage.flatMap(Browser.extensionHost(of:))
         let replacing = holder.map { "It asked to replace the new tab page, which “\($0.name)” shows now." } ?? "It asked to replace the new tab page."
         Task {
-            let yes = await ask("Show “\(item.name)” in new tabs?", detail: "\(replacing) You can change this later in Settings › Browsing › Home page.",
-                                icon: contexts[item.id]?.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Keep It", no: "Don't Allow")
-            if yes { setNewTabPage(item.id) } else { defaults.set(false, forKey: "extensions.newtab.\(item.id)") }
+            let yes = await ask(
+                "Show “\(item.name)” in new tabs?",
+                detail: "\(replacing) You can change this later in Settings › Browsing › Home page.",
+                icon: contexts[item.id]?.webExtension.icon(for: CGSize(width: 64, height: 64)),
+                yes: "Keep It",
+                no: "Don't Allow"
+            )
+            if yes {
+                setNewTabPage(item.id)
+            } else {
+                defaults.set(false, forKey: "extensions.newtab.\(item.id)")
+            }
             // The tab just opened, if it is still the page it opened on.
             let untouched = tab.isBlank || (shown != nil && tab.address.flatMap(Browser.extensionHost(of:)) == shown)
-            if yes, untouched, let browser { browser.replaceNewTab(tab, with: url) }
+            if yes, untouched, let browser {
+                browser.replaceNewTab(tab, with: url)
+            }
         }
     }
 
@@ -1779,24 +2180,35 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     func setSettings(_ values: [String: Any], for id: String) {
-        if values.isEmpty { defaults.removeObject(forKey: "extensions.settings.\(id)") }
-        else { defaults.set(values, forKey: "extensions.settings.\(id)") }
+        if values.isEmpty {
+            defaults.removeObject(forKey: "extensions.settings.\(id)")
+        } else {
+            defaults.set(values, forKey: "extensions.settings.\(id)")
+        }
     }
 
     /// The extension, on and running, that asked the browser not to offer to
     /// save passwords — a password manager doing the saving itself.
     var passwordSavingTakenBy: String? {
-        installed.first { $0.enabled && settings(for: $0.id)["privacy.services.passwordSavingEnabled"] as? Bool == false }?.name
+        installed
+            .first { $0.enabled && settings(for: $0.id)["privacy.services.passwordSavingEnabled"] as? Bool == false }?
+            .name
     }
 
     func setEnabled(_ id: String, _ on: Bool) {
-        guard let index = installed.firstIndex(where: { $0.id == id }) else { return }
-        guard installed[index].enabled != on else { return }
+        guard let index = installed.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        guard installed[index].enabled != on else {
+            return
+        }
         installed[index].enabled = on
         save()
         if on {
             let item = installed[index]
-            Task { await load(item) }
+            Task {
+                await load(item)
+            }
         } else {
             unload(id)
             ExtensionCapture.forget(id, in: self)
@@ -1806,7 +2218,9 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     func openOptions(_ id: String) {
-        guard let url = contexts[id]?.optionsPageURL else { return }
+        guard let url = contexts[id]?.optionsPageURL else {
+            return
+        }
         browser?.open(url, foreground: true)
     }
 
@@ -1830,7 +2244,9 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     nonisolated static func updateDue(checked: Date?, retry: Date?, now: Date) -> Bool {
-        if let retry { return now >= retry.addingTimeInterval(-60 * 5) }
+        if let retry {
+            return now >= retry.addingTimeInterval(-60 * 5)
+        }
         return now.timeIntervalSince(checked ?? .distantPast) > checkEvery
     }
 
@@ -1849,16 +2265,31 @@ final class Extensions: NSObject, ObservableObject {
         }
         let settings = defaults
         guard updateRound == nil,
-              Extensions.updateDue(checked: settings.object(forKey: Extensions.checkedKey) as? Date,
-                                   retry: settings.object(forKey: Extensions.retryKey) as? Date, now: Date())
-        else { return }
+              Extensions.updateDue(
+                  checked: settings.object(forKey: Extensions.checkedKey) as? Date,
+                  retry: settings.object(forKey: Extensions.retryKey) as? Date,
+                  now: Date()
+              )
+        else {
+            return
+        }
         let items = installed.filter(\.fromStore)
-        guard !items.isEmpty else { return updatesChecked(failed: false) }
+        guard !items.isEmpty else {
+            return updatesChecked(failed: false)
+        }
         updateRound = Task { [weak self] in
-            guard let self else { return }
-            let checks = items.map { item in Task { await self.update(item) } }
+            guard let self else {
+                return
+            }
+            let checks = items.map { item in
+                Task {
+                    await self.update(item)
+                }
+            }
             var failed = false
-            for check in checks where !(await check.value) { failed = true }
+            for check in checks where !(await check.value) {
+                failed = true
+            }
             updatesChecked(failed: failed)
             updateRound = nil
         }
@@ -1869,7 +2300,10 @@ final class Extensions: NSObject, ObservableObject {
         if failed {
             let failures = settings.integer(forKey: Extensions.failuresKey) + 1
             settings.set(failures, forKey: Extensions.failuresKey)
-            settings.set(Date().addingTimeInterval(Extensions.retryDelay(failures: failures)), forKey: Extensions.retryKey)
+            settings.set(
+                Date().addingTimeInterval(Extensions.retryDelay(failures: failures)),
+                forKey: Extensions.retryKey
+            )
         } else {
             settings.set(Date(), forKey: Extensions.checkedKey)
             settings.removeObject(forKey: Extensions.retryKey)
@@ -1885,9 +2319,15 @@ final class Extensions: NSObject, ObservableObject {
     @discardableResult
     func update(_ item: Installed) async -> Bool {
         // Permission approval can wait past the next check; its staging folder must stay its own.
-        guard updating.insert(item.id).inserted else { return true }
+        guard updating.insert(item.id).inserted else {
+            return true
+        }
         var handedOn = false
-        defer { if !handedOn { updating.remove(item.id) } }
+        defer {
+            if !handedOn {
+                updating.remove(item.id)
+            }
+        }
         guard let request = Crx.updateCheckRequest(id: item.id, version: item.version),
               let (data, response) = try? await ProxyNetwork.session.data(for: request),
               (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
@@ -1898,12 +2338,14 @@ final class Extensions: NSObject, ObservableObject {
               // the XML declaration's "1.0", and status="ok" is on <app>
               // either way — which took every reply for an update.
               let check = xml.range(of: #"<updatecheck\b[^>]*>"#, options: .regularExpression)
-                .map({ String(xml[$0]) })
-        else { return false }
+                  .map({ String(xml[$0]) })
+        else {
+            return false
+        }
         // noupdate, or an error about this one (gone from the store): an answer.
         guard check.contains("status=\"ok\""),
               let version = check.range(of: #"\bversion="([^"]+)""#, options: .regularExpression)
-                .map({ String(check[$0].dropFirst(9).dropLast()) }),
+                  .map({ String(check[$0].dropFirst(9).dropLast()) }),
               version != item.version
         else {
             setHeld(item.id, nil)
@@ -1911,14 +2353,21 @@ final class Extensions: NSObject, ObservableObject {
         }
         let staged = stagingFolder(for: item.id)
         var keepStaged = false
-        defer { if !keepStaged { try? FileManager.default.removeItem(at: staged) } }
+        defer {
+            if !keepStaged {
+                try? FileManager.default.removeItem(at: staged)
+            }
+        }
         do {
             let zip = try Crx.verifiedZip(try await Crx.fetch(item.id), id: item.id)
             try Crx.unpack(zip, into: staged)
             try ExtensionShims.prepare(staged, fresh: true)
             let found = try await WKWebExtension(resourceBaseURL: staged)
-            guard let current = installed.first(where: { $0.id == item.id }), current.fromStore,
-                  current.version == item.version else { return true }
+            guard let current = installed.first(where: { $0.id == item.id }),
+                  current.fromStore,
+                  current.version == item.version else {
+                return true
+            }
             // Everything it could do, sites included, against what it was
             // allowed when it was added or last asked about.
             let wants = Set(Extensions.unasked(Extensions.grants(found, in: staged), had: current.permissions))
@@ -1934,15 +2383,37 @@ final class Extensions: NSObject, ObservableObject {
                         try? FileManager.default.removeItem(at: staged)
                         self?.updating.remove(item.id)
                     }
-                    guard let self, await ask(install: "An update to \(item.name)", wants: Extensions.describe(found, in: staged), icon: found.icon(for: CGSize(width: 64, height: 64)), updating: true) else {
+                    guard let self, await ask(
+                        install: "An update to \(item.name)",
+                        wants: Extensions.describe(found, in: staged),
+                        icon: found.icon(for: CGSize(width: 64, height: 64)),
+                        updating: true
+                    ) else {
                         return
                     }
-                    do { try await swapIn(item, staged: staged, found: found, version: version, wants: wants, permissions: current.permissions) }
-                    catch { NSLog("Extensions: update of %@ failed: %@", item.id, error.localizedDescription) }
+                    do {
+                        try await swapIn(
+                            item,
+                            staged: staged,
+                            found: found,
+                            version: version,
+                            wants: wants,
+                            permissions: current.permissions
+                        )
+                    } catch {
+                        NSLog("Extensions: update of %@ failed: %@", item.id, error.localizedDescription)
+                    }
                 }
                 return true
             }
-            try await swapIn(item, staged: staged, found: found, version: version, wants: wants, permissions: current.permissions)
+            try await swapIn(
+                item,
+                staged: staged,
+                found: found,
+                version: version,
+                wants: wants,
+                permissions: current.permissions
+            )
             return true
         } catch {
             NSLog("Extensions: update of %@ failed: %@", item.id, error.localizedDescription)
@@ -1951,21 +2422,38 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private func setHeld(_ id: String, _ version: String?) {
-        guard let index = installed.firstIndex(where: { $0.id == id }), installed[index].heldUpdate != version else { return }
+        guard let index = installed.firstIndex(where: { $0.id == id }),
+              installed[index].heldUpdate != version else {
+            return
+        }
         installed[index].heldUpdate = version
         save()
     }
 
     /// Settings › Extensions' Review Update…: asks again now, with a window there to ask on.
     func reviewUpdate(_ id: String) {
-        guard let item = installed.first(where: { $0.id == id }), item.fromStore else { return }
-        Task { await update(item) }
+        guard let item = installed.first(where: { $0.id == id }), item.fromStore else {
+            return
+        }
+        Task {
+            await update(item)
+        }
     }
 
-    private func swapIn(_ item: Installed, staged: URL, found: WKWebExtension, version: String, wants: Set<String>, permissions: [String]) async throws {
-        guard let index = installed.firstIndex(where: { $0.id == item.id }), installed[index].fromStore,
+    private func swapIn(
+        _ item: Installed,
+        staged: URL,
+        found: WKWebExtension,
+        version: String,
+        wants: Set<String>,
+        permissions: [String]
+    ) async throws {
+        guard let index = installed.firstIndex(where: { $0.id == item.id }),
+              installed[index].fromStore,
               installed[index].version == item.version,
-              installed[index].permissions == permissions else { return }
+              installed[index].permissions == permissions else {
+            return
+        }
         let target = package(item.id)
         try ExtensionFiles.replace(staged, at: target)
         unload(item.id)
@@ -1975,14 +2463,18 @@ final class Extensions: NSObject, ObservableObject {
         installed[index].permissions = wants.sorted()
         installed[index].heldUpdate = nil
         save()
-        if installed[index].enabled { await load(installed[index]) }
+        if installed[index].enabled {
+            await load(installed[index])
+        }
     }
 
     /// The page the manifest names for the button, when WebKit hasn't said.
     static func popupURL(for context: WKWebExtensionContext) -> URL? {
         let manifest = context.webExtension.manifest
         let action = (manifest["action"] ?? manifest["browser_action"]) as? [String: Any]
-        guard let path = action?["default_popup"] as? String, !path.isEmpty else { return nil }
+        guard let path = action?["default_popup"] as? String, !path.isEmpty else {
+            return nil
+        }
         // Relative to the extension, and keeping a query it may carry.
         return URL(string: path, relativeTo: context.baseURL)?.absoluteURL
     }
@@ -2007,8 +2499,18 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     static func grants(_ found: WKWebExtension, in folder: URL) -> [String] {
-        let added = Set((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".search-added")))) as? [String] ?? [])
-        let declared = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("manifest.json")))) as? [String: Any])?["permissions"] as? [String] ?? []
+        let added =
+            Set(
+                (try? JSONSerialization
+                    .jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".search-added")))) as? [String] ??
+                    []
+            )
+        let declared =
+            ((try? JSONSerialization
+                    .jsonObject(with: Data(
+                        contentsOf: folder
+                            .appendingPathComponent("manifest.json")
+                    ))) as? [String: Any])?["permissions"] as? [String] ?? []
         let ours = Set(Extensions.searchAnswered.map(\.0))
         var out = Set(found.requestedPermissions.map(\.rawValue).filter { !added.contains($0) })
         out.formUnion(found.allRequestedMatchPatterns.map { "site:" + $0.string })
@@ -2021,7 +2523,9 @@ final class Extensions: NSObject, ObservableObject {
     /// given them — not from its manifest, not asked for later — whatever
     /// the question said; its own pages are its own without asking.
     nonisolated static func reachesExtensions(_ pattern: WKWebExtension.MatchPattern) -> Bool {
-        guard let scheme = pattern.scheme?.lowercased() else { return false }
+        guard let scheme = pattern.scheme?.lowercased() else {
+            return false
+        }
         return [Extensions.scheme, Extensions.formerScheme, "webkit-extension"].contains(scheme)
     }
 
@@ -2072,11 +2576,15 @@ final class Extensions: NSObject, ObservableObject {
         // halves are already covered by surviving http/https patterns (e.g.,
         // http://*/* + https://*/* beside *://shop.example/*).
         return kept.filter { pattern in
-            guard !pattern.matchesAllURLs, pattern.scheme?.lowercased() == "*",
-                  let host = pattern.host, let path = pattern.path,
+            guard !pattern.matchesAllURLs,
+                  pattern.scheme?.lowercased() == "*",
+                  let host = pattern.host,
+                  let path = pattern.path,
                   let http = try? WKWebExtension.MatchPattern(scheme: "http", host: host, path: path),
                   let https = try? WKWebExtension.MatchPattern(scheme: "https", host: host, path: path)
-            else { return true }
+            else {
+                return true
+            }
             let httpCovered = kept.contains { $0.scheme?.lowercased() == "http" && covers($0, http) }
             let httpsCovered = kept.contains { $0.scheme?.lowercased() == "https" && covers($0, https) }
             return !(httpCovered && httpsCovered)
@@ -2091,15 +2599,22 @@ final class Extensions: NSObject, ObservableObject {
     /// without their "*.", so to it https://example.com/* covers
     /// https://*.example.com/news/*, which reaches news.example.com.
     static func covers(_ outer: WKWebExtension.MatchPattern, _ inner: WKWebExtension.MatchPattern) -> Bool {
-        if outer.string == inner.string { return true }
-        guard !inner.matchesAllURLs, let innerScheme = inner.scheme?.lowercased() else { return false }
+        if outer.string == inner.string {
+            return true
+        }
+        guard !inner.matchesAllURLs, let innerScheme = inner.scheme?.lowercased() else {
+            return false
+        }
         if outer.matchesAllURLs {
             return innerScheme == "http" || innerScheme == "https" || innerScheme == "*"
         }
         guard let scheme = outer.scheme?.lowercased(),
               scheme == innerScheme || (scheme == "*" && (innerScheme == "http" || innerScheme == "https")),
-              let host = outer.host?.lowercased(), let other = inner.host?.lowercased()
-        else { return false }
+              let host = outer.host?.lowercased(),
+              let other = inner.host?.lowercased()
+        else {
+            return false
+        }
         let hostCovered: Bool
         if host == "*" {
             hostCovered = true
@@ -2134,7 +2649,8 @@ final class Extensions: NSObject, ObservableObject {
         // second every-website grant runs the scripts in every page again.
         let everything = context.grantedPermissionMatchPatterns.keys.contains { $0.matchesAllURLs }
         defer {
-            if everything, !context.grantedPermissionMatchPatterns.keys.contains(where: reachesEveryWebsite),
+            if everything,
+               !context.grantedPermissionMatchPatterns.keys.contains(where: reachesEveryWebsite),
                let web = try? WKWebExtension.MatchPattern(string: "*://*/*") {
                 grant(web, in: context)
             }
@@ -2154,7 +2670,10 @@ final class Extensions: NSObject, ObservableObject {
 
     /// Whether `pattern` is in `patterns` as it is written: one that only
     /// covers it is another grant to WebKit.
-    private static func holds(_ patterns: [WKWebExtension.MatchPattern: Date], _ pattern: WKWebExtension.MatchPattern) -> Bool {
+    private static func holds(
+        _ patterns: [WKWebExtension.MatchPattern: Date],
+        _ pattern: WKWebExtension.MatchPattern
+    ) -> Bool {
         patterns.keys.contains { $0.string == pattern.string }
     }
 
@@ -2163,7 +2682,9 @@ final class Extensions: NSObject, ObservableObject {
     /// scripts, which then run twice in every page it matches, and one for
     /// every website has them all run once more in every open page.
     static func grant(_ pattern: WKWebExtension.MatchPattern, in context: WKWebExtensionContext) {
-        guard !holds(context.grantedPermissionMatchPatterns, pattern) else { return }
+        guard !holds(context.grantedPermissionMatchPatterns, pattern) else {
+            return
+        }
         context.setPermissionStatus(.grantedExplicitly, for: pattern)
     }
 
@@ -2171,7 +2692,9 @@ final class Extensions: NSObject, ObservableObject {
     /// WebKit holds, has it build the extension's content scripts again and
     /// put them into every open page they may run in, where they run again.
     static func refuse(_ pattern: WKWebExtension.MatchPattern, in context: WKWebExtensionContext) {
-        guard !holds(context.deniedPermissionMatchPatterns, pattern) else { return }
+        guard !holds(context.deniedPermissionMatchPatterns, pattern) else {
+            return
+        }
         context.setPermissionStatus(.deniedExplicitly, for: pattern)
     }
 
@@ -2204,11 +2727,15 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     func setPrivate(_ id: String, _ on: Bool) {
-        guard let context = contexts[id] else { return }
+        guard let context = contexts[id] else {
+            return
+        }
         defaults.set(on, forKey: "extensions.private.\(id)")
         BrowserProxy.shared.extensionsChanged(self)
         let allowed = mayGoPrivate(context)
-        guard context.hasAccessToPrivateData != allowed else { return }
+        guard context.hasAccessToPrivateData != allowed else {
+            return
+        }
         context.hasAccessToPrivateData = allowed
         // WebKit takes a tab's privacy from its window, and a window here
         // holds both kinds, so the extension is told of private tabs here:
@@ -2227,7 +2754,9 @@ final class Extensions: NSObject, ObservableObject {
         }
         // Its side panel goes the same way where a private tab is in front:
         // through once it is let in, held back when it is shut out.
-        for browser in browsers { browser.sidePanelPrivacyChanged() }
+        for browser in browsers {
+            browser.sidePanelPrivacyChanged()
+        }
         actionsChanged += 1
     }
 
@@ -2243,10 +2772,18 @@ final class Extensions: NSObject, ObservableObject {
     /// update, a reload) is a new WKWebExtension, and is read again.
     static func asksForNative(_ context: WKWebExtensionContext) -> Bool {
         let package = context.webExtension
-        if let known = nativeAsked[context.uniqueIdentifier], known.package === package { return known.asks }
+        if let known = nativeAsked[context.uniqueIdentifier], known.package === package {
+            return known.asks
+        }
         let folder = (owner(of: context) ?? shared).package(context.uniqueIdentifier)
-        let added = Set((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".search-added")))) as? [String] ?? [])
-        let required = context.webExtension.requestedPermissions.contains(.nativeMessaging) && !added.contains("nativeMessaging")
+        let added =
+            Set(
+                (try? JSONSerialization
+                    .jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".search-added")))) as? [String] ??
+                    []
+            )
+        let required = context.webExtension.requestedPermissions.contains(.nativeMessaging) && !added
+            .contains("nativeMessaging")
         // An optional one is read from the manifest, not from WebKit's
         // optionalPermissions: a permission named in both lists is only
         // required to WebKit, which leaves it out of the optional ones, and
@@ -2255,7 +2792,10 @@ final class Extensions: NSObject, ObservableObject {
         // never asked at all, and was refused for good.
         // optional_permissions is the extension's own, left as it ships, as
         // permissions.request already reads it.
-        let optional = Set(((context.webExtension.manifest["optional_permissions"] as? [Any]) ?? []).compactMap { $0 as? String })
+        let optional = Set(
+            ((context.webExtension.manifest["optional_permissions"] as? [Any]) ?? [])
+                .compactMap { $0 as? String }
+        )
         let asks = required || optional.contains("nativeMessaging")
         nativeAsked[context.uniqueIdentifier] = NativeAsked(package: package, asks: asks)
         return asks
@@ -2263,28 +2803,40 @@ final class Extensions: NSObject, ObservableObject {
     private final class NativeAsked {
         weak var package: WKWebExtension?
         let asks: Bool
-        init(package: WKWebExtension, asks: Bool) { self.package = package; self.asks = asks }
+        init(package: WKWebExtension, asks: Bool) {
+            self.package = package
+            self.asks = asks
+        }
     }
     private static var nativeAsked: [String: NativeAsked] = [:]
 
     /// Whether this address is a page of an extension other than the one
     /// asking — which it never gets to see into.
     static func othersPage(_ url: URL?, for context: WKWebExtensionContext) -> Bool {
-        guard let url, let scheme = url.scheme?.lowercased(),
+        guard let url,
+              let scheme = url.scheme?.lowercased(),
               [Extensions.scheme, Extensions.formerScheme, "webkit-extension"].contains(scheme)
-        else { return false }
+        else {
+            return false
+        }
         return url.host()?.lowercased() != context.uniqueIdentifier.lowercased()
     }
 
     /// Chrome's own APIs, which Search answers itself, and what each lets an
     /// extension do.
     static let searchAnswered: [(String, String)] = [
-        ("userScripts", "Run scripts you add to it on websites"), ("history", "Read and change your history"),
-        ("bookmarks", "Read and change your bookmarks"), ("downloads", "Manage your downloads"),
-        ("privacy", "Change your privacy settings"), ("browsingData", "Clear your browsing data"),
-        ("management", "See your other extensions"), ("notifications", "Show notifications"),
-        ("sessions", "See your recently closed tabs"), ("topSites", "See your most visited sites"),
-        ("readingList", "Read and change your reading list"), ("downloads.open", "Open files it downloads"),
+        ("userScripts", "Run scripts you add to it on websites"),
+        ("history", "Read and change your history"),
+        ("bookmarks", "Read and change your bookmarks"),
+        ("downloads", "Manage your downloads"),
+        ("privacy", "Change your privacy settings"),
+        ("browsingData", "Clear your browsing data"),
+        ("management", "See your other extensions"),
+        ("notifications", "Show notifications"),
+        ("sessions", "See your recently closed tabs"),
+        ("topSites", "See your most visited sites"),
+        ("readingList", "Read and change your reading list"),
+        ("downloads.open", "Open files it downloads"),
         ("desktopCapture", "Record your screen or a window, when you choose what to share"),
         ("tabCapture", "Record a tab, when you ask it to"),
         // Chrome counts it as reading everything on every site.
@@ -2296,14 +2848,28 @@ final class Extensions: NSObject, ObservableObject {
     static func describe(_ found: WKWebExtension, in folder: URL) -> [String] {
         var out: [String] = []
         // Leaving out what Search itself added to the manifest.
-        let added = Set((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".search-added")))) as? [String] ?? [])
-        let declared = Set(((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("manifest.json")))) as? [String: Any])?["permissions"] as? [String] ?? [])
+        let added =
+            Set(
+                (try? JSONSerialization
+                    .jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".search-added")))) as? [String] ??
+                    []
+            )
+        let declared =
+            Set(((try? JSONSerialization
+                    .jsonObject(with: Data(
+                        contentsOf: folder
+                            .appendingPathComponent("manifest.json")
+                    ))) as? [String: Any])?["permissions"] as? [String] ?? [])
         let patterns = found.allRequestedMatchPatterns
         if patterns.contains(where: { $0.matchesAllHosts || $0.matchesAllURLs }) {
             out.append("Read and change everything on every website")
         } else if !patterns.isEmpty {
             let hosts = patterns.compactMap(\.host).filter { !$0.isEmpty }
-            out.append("Read and change what's on " + (hosts.prefix(4).joined(separator: ", ")) + (hosts.count > 4 ? " and \(hosts.count - 4) more" : ""))
+            out
+                .append(
+                    "Read and change what's on " + (hosts.prefix(4).joined(separator: ", ")) +
+                        (hosts.count > 4 ? " and \(hosts.count - 4) more" : "")
+                )
         }
         let words: [WKWebExtension.Permission: String] = [
             .tabs: "See your open tabs and their addresses",
@@ -2315,23 +2881,37 @@ final class Extensions: NSObject, ObservableObject {
             .nativeMessaging: "Talk to apps on this Mac",
             .scripting: "Run scripts in pages",
         ]
-        for (permission, sentence) in words where found.requestedPermissions.contains(permission) && !added.contains(permission.rawValue) {
+        for (permission, sentence) in words
+            where found.requestedPermissions.contains(permission) && !added.contains(permission.rawValue) {
             out.append(sentence)
         }
         // Chrome's own, which Search answers itself.
-        for (name, sentence) in Extensions.searchAnswered where declared.contains(name) { out.append(sentence) }
+        for (name, sentence) in Extensions.searchAnswered where declared.contains(name) {
+            out.append(sentence)
+        }
         return out
     }
 
-    func ask(install name: String, wants: [String], icon: NSImage?, updating: Bool = false, fromApp: String? = nil,
-             twin: Installed? = nil) async -> Bool {
+    func ask(
+        install name: String,
+        wants: [String],
+        icon: NSImage?,
+        updating: Bool = false,
+        fromApp: String? = nil,
+        twin: Installed? = nil
+    ) async -> Bool {
         let destination = Self.separate ? "“\(Profiles.shared.profile(profile).name)”" : "Search"
         return await ask(
             "Add “\(name)” to \(destination)?",
             detail: (fromApp.map { "From the Safari extension in “\($0)”.\n\n" } ?? "")
                 + (twin.map { SafariApps.twinLine($0) + "\n\n" } ?? "")
-                + (wants.isEmpty ? "It doesn't ask for anything special." : "It will be able to:\n• " + wants.joined(separator: "\n• ")),
-            icon: icon, yes: "Add Extension", no: "Cancel", updating: updating
+                +
+                (wants.isEmpty ? "It doesn't ask for anything special." : "It will be able to:\n• " + wants
+                    .joined(separator: "\n• ")),
+            icon: icon,
+            yes: "Add Extension",
+            no: "Cancel",
+            updating: updating
         )
     }
 
@@ -2340,14 +2920,18 @@ final class Extensions: NSObject, ObservableObject {
         await ask(
             "Let “\(name)” send what you browse through a proxy?",
             detail: "It set a proxy before Search asked about this. Whoever runs that proxy can see which sites you visit, and anything not encrypted. Video calls go around it: WebRTC sends its own traffic, so a call can still show a site your address.\n\nUntil you allow it, Search doesn't use its proxy.",
-            icon: contexts[id]?.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Allow", no: "Don't Allow"
+            icon: contexts[id]?.webExtension.icon(for: CGSize(width: 64, height: 64)),
+            yes: "Allow",
+            no: "Don't Allow"
         )
     }
 
     /// The yes to `ask(proxy:)`, kept with what it was allowed.
     func allowProxy(_ id: String) {
         guard let index = installed.firstIndex(where: { $0.id == id }),
-              !installed[index].permissions.contains("search:proxy") else { return }
+              !installed[index].permissions.contains("search:proxy") else {
+            return
+        }
         installed[index].permissions.append("search:proxy")
         installed[index].permissions.sort()
         save()
@@ -2366,14 +2950,19 @@ final class Extensions: NSObject, ObservableObject {
         return await ask(
             "“\(name)” wants to record your screen or a window.",
             detail: "macOS will ask what to share. Search remembers your answer for \(name); Settings › Extensions takes it back.",
-            icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Continue", no: "Don't Allow")
+            icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)),
+            yes: "Continue",
+            no: "Don't Allow"
+        )
     }
 
     func ask(_ question: String, detail: String, context: WKWebExtensionContext) async -> Bool {
         await ask(
             "\(context.webExtension.displayName ?? "An extension") \(question)",
-            detail: detail, icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)),
-            yes: "Allow", no: "Don't Allow"
+            detail: detail,
+            icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)),
+            yes: "Allow",
+            no: "Don't Allow"
         )
     }
 
@@ -2390,17 +2979,30 @@ final class Extensions: NSObject, ObservableObject {
     /// run modally would stop the whole browser — pages, downloads, every
     /// other extension — for as long as it waits, and an extension can ask
     /// when nobody is looking.
-    private func ask(_ title: String, detail: String, icon: NSImage?, yes: String, no: String, updating: Bool = false) async -> Bool {
+    private func ask(
+        _ title: String,
+        detail: String,
+        icon: NSImage?,
+        yes: String,
+        no: String,
+        updating: Bool = false
+    ) async -> Bool {
         let before = question
         let task = Task { @MainActor [weak self] () -> Bool in
             _ = await before?.value
             // Only the bench reads it.
-            if Store.testing { self?.asked.append(title) }
-            if Store.testing, let answer = self?.answerForTests { return answer }
+            if Store.testing {
+                self?.asked.append(title)
+            }
+            if Store.testing, let answer = self?.answerForTests {
+                return answer
+            }
             let alert = NSAlert()
             alert.messageText = title
             alert.informativeText = detail
-            if let icon { alert.icon = icon }
+            if let icon {
+                alert.icon = icon
+            }
             let confirm = alert.addButton(withTitle: yes)
             let cancel = alert.addButton(withTitle: no)
             var escape: Any?
@@ -2409,14 +3011,23 @@ final class Extensions: NSObject, ObservableObject {
                 cancel.keyEquivalent = "\r"
                 // Cancel keeps Escape too, as in Ask.sure(returnCancels:).
                 escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                    guard event.window === alert.window, event.keyCode == 53 else { return event }
+                    guard event.window === alert.window, event.keyCode == 53 else {
+                        return event
+                    }
                     cancel.performClick(nil)
                     return nil
                 }
             }
-            defer { if let escape { NSEvent.removeMonitor(escape) } }
-            guard let window = NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
-                guard !updating else { return false }
+            defer {
+                if let escape {
+                    NSEvent.removeMonitor(escape)
+                }
+            }
+            guard let window = NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain })
+            else {
+                guard !updating else {
+                    return false
+                }
                 return alert.runModal() == .alertFirstButtonReturn
             }
             return await withCheckedContinuation { done in
@@ -2470,7 +3081,10 @@ final class Extensions: NSObject, ObservableObject {
     var buttons: [Button] {
         _ = actionsChanged
         return installed.compactMap { item in
-            guard let context = contexts[item.id], let action = context.action(for: activeAdapter(for: context)) else { return nil }
+            guard let context = contexts[item.id],
+                  let action = context.action(for: activeAdapter(for: context)) else {
+                return nil
+            }
             return Button(
                 id: item.id,
                 name: item.name,
@@ -2511,7 +3125,7 @@ final class Extensions: NSObject, ObservableObject {
     weak var pageTouchedView: WKWebView?
     /// What every extension page's view shares, by which a tab knows it
     /// shows one (see ExtensionPageDelegate).
-    static weak var pages: WKUserContentController?
+    weak static var pages: WKUserContentController?
     private weak var pageScripts: WKUserContentController?
     static func ownsPages(_ scripts: WKUserContentController) -> Bool {
         scripts === pages || owners.values.contains { $0.pageScripts === scripts }
@@ -2520,13 +3134,19 @@ final class Extensions: NSObject, ObservableObject {
     private static var touching: Any?
 
     static func watchTouches() {
-        guard touching == nil else { return }
+        guard touching == nil else {
+            return
+        }
         touching = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { event in
             var view: NSView? = event.type == .keyDown
                 ? event.window?.firstResponder as? NSView
                 : event.window?.contentView?.superview?.hitTest(event.locationInWindow)
-            while let found = view, !(found is WKWebView) { view = found.superview }
-            guard let web = view as? WKWebView, let owner = Extensions.owner(of: web) else { return event }
+            while let found = view, !(found is WKWebView) {
+                view = found.superview
+            }
+            guard let web = view as? WKWebView, let owner = Extensions.owner(of: web) else {
+                return event
+            }
             if let url = web.url, let scheme = url.scheme, Browser.extensionScheme(scheme), let id = url.host() {
                 let scope = owner.scoped(id)
                 Extensions.touched[scope] = Date()
@@ -2548,17 +3168,24 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     func press(_ id: String, in targetBrowser: Browser? = nil) {
-        guard let context = contexts[id], !ExtensionPopup.shared.closes(id) else { return }
+        guard let context = contexts[id], !ExtensionPopup.shared.closes(id) else {
+            return
+        }
         Extensions.clicked[scoped(id)] = Date()
         Extensions.pressed[scoped(id)] = Date()
         let activeBrowser = targetBrowser ?? browser
         let tab = activeBrowser.flatMap { activeAdapter(of: $0, for: context) }
         // "Runs on" a click: this tab's site, before the extension hears of it.
-        if let page = tab?.tab { grantClick(context, on: page) }
-        if let tab { context.userGesturePerformed(in: tab) }
+        if let page = tab?.tab {
+            grantClick(context, on: page)
+        }
+        if let tab {
+            context.userGesturePerformed(in: tab)
+        }
         // An extension that asked for its button to open its side panel,
         // with one turned on over this tab.
-        if ExtensionShims.panelOnClick.contains(scoped(id)), context.action(for: tab)?.presentsPopup != true,
+        if ExtensionShims.panelOnClick.contains(scoped(id)),
+           context.action(for: tab)?.presentsPopup != true,
            ExtensionShims.openPanel(context, owner: self) {
             return
         }
@@ -2583,16 +3210,22 @@ final class Extensions: NSObject, ObservableObject {
         let target = targetBrowser ?? browser
         if let key = target.map(ObjectIdentifier.init), let windowAnchors = anchors[key] {
             let own = windowAnchors[id]?.view
-            if let own, Extensions.inSight(own) { return own }
+            if let own, Extensions.inSight(own) {
+                return own
+            }
             if let puzzle = windowAnchors[Extensions.menuAnchor]?.view, Extensions.inSight(puzzle) {
                 return puzzle
             }
         }
         for (_, map) in anchors {
-            if let own = map[id]?.view, Extensions.inSight(own) { return own }
+            if let own = map[id]?.view, Extensions.inSight(own) {
+                return own
+            }
         }
         for (_, map) in anchors {
-            if let puzzle = map[Extensions.menuAnchor]?.view, Extensions.inSight(puzzle) { return puzzle }
+            if let puzzle = map[Extensions.menuAnchor]?.view, Extensions.inSight(puzzle) {
+                return puzzle
+            }
         }
         return nil
     }
@@ -2600,7 +3233,9 @@ final class Extensions: NSObject, ObservableObject {
     /// In a window, not hidden, and within the window's content rather
     /// than slid out past its edge.
     static func inSight(_ view: NSView) -> Bool {
-        guard let content = view.window?.contentView, !view.isHiddenOrHasHiddenAncestor else { return false }
+        guard let content = view.window?.contentView, !view.isHiddenOrHasHiddenAncestor else {
+            return false
+        }
         let spot = view.convert(view.bounds, to: content)
         return content.bounds.contains(NSPoint(x: spot.midX, y: spot.midY))
     }
@@ -2609,8 +3244,15 @@ final class Extensions: NSObject, ObservableObject {
     /// front. False when the button has none.
     func openPopup(for context: WKWebExtensionContext) -> Bool {
         let target = browser
-        guard let url = popupURL(for: context, in: target) else { return false }
-        ExtensionPopup.shared.show(url, for: context, from: anchor(for: context.uniqueIdentifier, in: target), in: target)
+        guard let url = popupURL(for: context, in: target) else {
+            return false
+        }
+        ExtensionPopup.shared.show(
+            url,
+            for: context,
+            from: anchor(for: context.uniqueIdentifier, in: target),
+            in: target
+        )
         return true
     }
 
@@ -2620,8 +3262,12 @@ final class Extensions: NSObject, ObservableObject {
         let set = ExtensionShims.popups[scoped(context.uniqueIdentifier)] ?? [:]
         let active = targetBrowser.flatMap { activeAdapter(of: $0, for: context) } ?? activeAdapter(for: context)
         let path = active?.tab.flatMap { set[$0.id.uuidString] } ?? set["*"]
-        guard let path else { return Extensions.popupURL(for: context) }
-        guard !path.isEmpty else { return nil }
+        guard let path else {
+            return Extensions.popupURL(for: context)
+        }
+        guard !path.isEmpty else {
+            return nil
+        }
         return URL(string: path, relativeTo: context.baseURL)?.absoluteURL
     }
 
@@ -2639,11 +3285,17 @@ final class Extensions: NSObject, ObservableObject {
 @available(macOS 15.4, *)
 extension Extensions: WKWebExtensionControllerDelegate {
     /// Every window, oldest first — the order Security's shim counts on.
-    func webExtensionController(_ controller: WKWebExtensionController, openWindowsFor extensionContext: WKWebExtensionContext) -> [any WKWebExtensionWindow] {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        openWindowsFor extensionContext: WKWebExtensionContext
+    ) -> [any WKWebExtensionWindow] {
         browsers.map(window(of:))
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, focusedWindowFor extensionContext: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        focusedWindowFor extensionContext: WKWebExtensionContext
+    ) -> (any WKWebExtensionWindow)? {
         window
     }
 
@@ -2653,13 +3305,23 @@ extension Extensions: WKWebExtensionControllerDelegate {
     static func mayOpen(_ url: URL) throws {
         let scheme = url.scheme?.lowercased() ?? ""
         guard scheme != "javascript", scheme != "file" else {
-            throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot navigate to a \(scheme): URL."])
+            throw NSError(
+                domain: "Search",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Cannot navigate to a \(scheme): URL."]
+            )
         }
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, openNewTabUsing configuration: WKWebExtension.TabConfiguration, for extensionContext: WKWebExtensionContext) async throws -> (any WKWebExtensionTab)? {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        openNewTabUsing configuration: WKWebExtension.TabConfiguration,
+        for extensionContext: WKWebExtensionContext
+    ) async throws -> (any WKWebExtensionTab)? {
         // In the window asked for, or the one in front.
-        guard var browser = (configuration.window as? ExtensionWindow)?.browser ?? browser else { return nil }
+        guard var browser = (configuration.window as? ExtensionWindow)?.browser ?? browser else {
+            return nil
+        }
         // The private window in front, and an extension not let into private
         // tabs: in the regular window you were last in, as Chrome opens it.
         if browser.privateWindow, !extensionContext.hasAccessToPrivateData {
@@ -2667,7 +3329,10 @@ extension Extensions: WKWebExtensionControllerDelegate {
         }
         // No address is Chrome's New Tab page, ⌘T's blank tab here. Vimium C
         // asks this way when its New tab URL is about:newtab.
-        if configuration.url == nil, configuration.shouldBeActive, !configuration.shouldBePinned, !browser.websitePopup {
+        if configuration.url == nil,
+           configuration.shouldBeActive,
+           !configuration.shouldBePinned,
+           !browser.websitePopup {
             return adapter(for: browser.newTab())
         }
         let url = configuration.url ?? URL(string: "about:blank")!
@@ -2676,7 +3341,9 @@ extension Extensions: WKWebExtensionControllerDelegate {
         // Never a saved pin (idea 1462): see Tab.extensionPinned. In the
         // window the tab went to, which for an extension's own page asked
         // for in the private window is a regular one (Browser.open).
-        if configuration.shouldBePinned { (self.browser(of: tab) ?? browser).pinForExtension(tab) }
+        if configuration.shouldBePinned {
+            (self.browser(of: tab) ?? browser).pinForExtension(tab)
+        }
         return adapter(for: tab)
     }
 
@@ -2684,26 +3351,47 @@ extension Extensions: WKWebExtensionControllerDelegate {
     /// the tabs it was asked to take (`tabId`, macOS 27), in the space of
     /// the window in front, or of the tab it takes (see Windows.swift). A
     /// popup-type window is a window like the others here.
-    func webExtensionController(_ controller: WKWebExtensionController, openNewWindowUsing configuration: WKWebExtension.WindowConfiguration, for extensionContext: WKWebExtensionContext) async throws -> (any WKWebExtensionWindow)? {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        openNewWindowUsing configuration: WKWebExtension.WindowConfiguration,
+        for extensionContext: WKWebExtensionContext
+    ) async throws -> (any WKWebExtensionWindow)? {
         // A private window isn't something an extension can have here: made
         // as a normal one, its pages would land in the normal space's store
         // and History while the extension believed them private. Refused,
         // as Chrome refuses when incognito isn't allowed (Security).
         if configuration.shouldBePrivate {
-            throw NSError(domain: "Search", code: 2, userInfo: [NSLocalizedDescriptionKey: "Private windows can't be opened by extensions."])
+            throw NSError(
+                domain: "Search",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "Private windows can't be opened by extensions."]
+            )
         }
-        for url in configuration.tabURLs { try Extensions.mayOpen(url) }
+        for url in configuration.tabURLs {
+            try Extensions.mayOpen(url)
+        }
         // Tabs to move in, each as moveToWindow takes one: in a window's
         // row, not a pin (pins are in every window already), not a script's
         // bench tab, and all of one profile. Refused whole rather than
         // leaving the extension a window without the tab it asked for.
         var moving: [(tab: Tab, from: Browser)] = []
         for asked in configuration.tabs {
-            guard let tab = (asked as? ExtensionTab)?.tab, seen(tab, for: extensionContext), let from = browser(of: tab) else {
+            guard let tab = (asked as? ExtensionTab)?.tab,
+                  seen(tab, for: extensionContext),
+                  let from = browser(of: tab)
+            else {
                 throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "No tab with that id."])
             }
-            guard tab.pin == nil, !tab.bench, !from.privateWindow, moving.first.map({ $0.from.profileID == from.profileID }) ?? true else {
-                throw NSError(domain: "Search", code: 4, userInfo: [NSLocalizedDescriptionKey: "That tab can't be moved to another window."])
+            guard tab.pin == nil,
+                  !tab.bench,
+                  !from.privateWindow,
+                  moving.first.map({ $0.from.profileID == from.profileID }) ?? true
+            else {
+                throw NSError(
+                    domain: "Search",
+                    code: 4,
+                    userInfo: [NSLocalizedDescriptionKey: "That tab can't be moved to another window."]
+                )
             }
             moving.append((tab, from))
         }
@@ -2721,7 +3409,13 @@ extension Extensions: WKWebExtensionControllerDelegate {
                 let own = [Extensions.scheme, Extensions.formerScheme].contains(scheme)
                     && url.host()?.lowercased() == extensionContext.uniqueIdentifier.lowercased()
                 guard scheme == "https" || scheme == "http" || own || url.absoluteString == "about:blank" else {
-                    throw NSError(domain: "Search", code: 3, userInfo: [NSLocalizedDescriptionKey: "A popup window shows a website or the extension's own page."])
+                    throw NSError(
+                        domain: "Search",
+                        code: 3,
+                        userInfo: [
+                            NSLocalizedDescriptionKey: "A popup window shows a website or the extension's own page.",
+                        ]
+                    )
                 }
             }
         }
@@ -2729,23 +3423,35 @@ extension Extensions: WKWebExtensionControllerDelegate {
         // With no window to take it from: the first space, as before; with
         // separate extensions, this profile's home, never another profile's.
         let fallback: UUID? = Self.separate
-            ? { let home = Spaces.home(of: profile); return Spaces.profile(of: home) == profile ? home : nil }()
+            ? {
+                let home = Spaces.home(of: profile)
+                return Spaces.profile(of: home) == profile ? home : nil
+            }()
             : Space.firstID
-        guard let space = moving.first?.from.spaceID ?? browser?.spaceID ?? fallback else { return nil }
+        guard let space = moving.first?.from.spaceID ?? browser?.spaceID ?? fallback else {
+            return nil
+        }
         let fresh = Browser(record: WindowRecord(space: space))
         // A popup, as a password manager's vault or a sign-in opens: a small
         // window of the page, not another browser window.
         if popup {
-            fresh.extensionPopup = contexts.first { $0.value === extensionContext }?.key ?? extensionContext.uniqueIdentifier
+            fresh.extensionPopup = contexts.first { $0.value === extensionContext }?.key ?? extensionContext
+                .uniqueIdentifier
         }
-        for (tab, from) in moving { from.moveToWindow(tab, fresh) }
+        for (tab, from) in moving {
+            from.moveToWindow(tab, fresh)
+        }
         for (index, url) in configuration.tabURLs.enumerated() {
             fresh.open(url, foreground: index == 0 && moving.isEmpty, atEnd: true)
         }
         // The empty tab a new window starts with goes once there are pages,
         // never a moved one that happens to be empty.
         if !configuration.tabURLs.isEmpty || !moving.isEmpty {
-            for blank in fresh.tabs where blank.isBlank && !blank.bench && !moving.contains(where: { $0.tab === blank }) { fresh.close(blank) }
+            for blank in fresh.tabs
+                where blank.isBlank && !blank.bench && !moving
+                .contains(where: { $0.tab === blank }) {
+                fresh.close(blank)
+            }
         }
         // The frame asked for, when it is one: parts left unset come as
         // numbers that aren't (NaN), and AppKit traps on a frame made of them.
@@ -2753,11 +3459,15 @@ extension Extensions: WKWebExtensionControllerDelegate {
         let usable = !asked.isNull && [asked.minX, asked.minY, asked.width, asked.height].allSatisfy(\.isFinite)
             && asked.width >= 200 && asked.height >= 150
         var frame: NSRect? = usable ? Extensions.onScreen(asked) : nil
-        if frame == nil, fresh.extensionPopup != nil, let screen = (browser?.window?.screen ?? NSScreen.main)?.visibleFrame {
+        if frame == nil,
+           fresh.extensionPopup != nil,
+           let screen = (browser?.window?.screen ?? NSScreen.main)?.visibleFrame {
             frame = Self.popupFrame(asked: asked, on: screen)
         }
         Browsers.open(fresh, frame: frame)
-        if !configuration.shouldBeFocused { Browsers.front?.window?.makeKeyAndOrderFront(nil) }
+        if !configuration.shouldBeFocused {
+            Browsers.front?.window?.makeKeyAndOrderFront(nil)
+        }
         return window(of: fresh)
     }
 
@@ -2770,8 +3480,10 @@ extension Extensions: WKWebExtensionControllerDelegate {
     static func onScreen(_ asked: NSRect) -> NSRect {
         let screens = NSScreen.screens.map(\.visibleFrame)
         guard let home = screens.max(by: { $0.intersection(asked).area < $1.intersection(asked).area })
-                ?? NSScreen.main?.visibleFrame
-        else { return asked }
+            ?? NSScreen.main?.visibleFrame
+        else {
+            return asked
+        }
         var frame = asked
         frame.size.width = min(frame.width, home.width)
         frame.size.height = min(frame.height, home.height)
@@ -2784,22 +3496,46 @@ extension Extensions: WKWebExtensionControllerDelegate {
     }
 
     nonisolated static func popupFrame(asked: CGRect, on screen: CGRect) -> CGRect? {
-        guard !asked.isNull, asked.width.isFinite, asked.height.isFinite, asked.width >= 200, asked.height >= 150 else { return nil }
+        guard !asked.isNull,
+              asked.width.isFinite,
+              asked.height.isFinite,
+              asked.width >= 200,
+              asked.height >= 150 else {
+            return nil
+        }
         let width = min(asked.width, screen.width), height = min(asked.height, screen.height)
         return CGRect(x: screen.midX - width / 2, y: screen.midY - height / 2, width: width, height: height)
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, openOptionsPageFor extensionContext: WKWebExtensionContext) async throws {
-        guard let url = extensionContext.optionsPageURL else { return }
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        openOptionsPageFor extensionContext: WKWebExtensionContext
+    ) async throws {
+        guard let url = extensionContext.optionsPageURL else {
+            return
+        }
         browser?.open(url, foreground: true)
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, promptForPermissions permissions: Set<WKWebExtension.Permission>, in tab: (any WKWebExtensionTab)?, for extensionContext: WKWebExtensionContext) async -> (Set<WKWebExtension.Permission>, Date?) {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        promptForPermissions permissions: Set<WKWebExtension.Permission>,
+        in tab: (any WKWebExtensionTab)?,
+        for extensionContext: WKWebExtensionContext
+    ) async -> (Set<WKWebExtension.Permission>, Date?) {
         let detail = permissions.map(\.rawValue).sorted().joined(separator: ", ")
-        return await ask("asks for more access", detail: detail, context: extensionContext) ? (permissions, nil) : ([], nil)
+        return await ask("asks for more access", detail: detail, context: extensionContext) ? (permissions, nil) : (
+            [],
+            nil
+        )
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, promptForPermissionToAccess urls: Set<URL>, in tab: (any WKWebExtensionTab)?, for extensionContext: WKWebExtensionContext) async -> (Set<URL>, Date?) {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        promptForPermissionToAccess urls: Set<URL>,
+        in tab: (any WKWebExtensionTab)?,
+        for extensionContext: WKWebExtensionContext
+    ) async -> (Set<URL>, Date?) {
         // WebKit asks this the way Safari does: whenever an extension reaches
         // for a page it has no host permission for — listing tabs, running a
         // script in one — often with nobody having touched anything. Chrome
@@ -2808,35 +3544,66 @@ extension Extensions: WKWebExtensionControllerDelegate {
         // through permissions.request. So neither does Search.
         // Only the bench reads it, and this is asked on every reach.
         if Store.testing {
-            asked.append("(refused) \(extensionContext.webExtension.displayName ?? "?") → \(Set(urls.compactMap { $0.host() }).sorted().joined(separator: ", "))")
+            asked
+                .append(
+                    "(refused) \(extensionContext.webExtension.displayName ?? "?") → \(Set(urls.compactMap { $0.host() }).sorted().joined(separator: ", "))"
+                )
         }
         return ([], nil)
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, promptForPermissionMatchPatterns matchPatterns: Set<WKWebExtension.MatchPattern>, in tab: (any WKWebExtensionTab)?, for extensionContext: WKWebExtensionContext) async -> (Set<WKWebExtension.MatchPattern>, Date?) {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        promptForPermissionMatchPatterns matchPatterns: Set<WKWebExtension.MatchPattern>,
+        in tab: (any WKWebExtensionTab)?,
+        for extensionContext: WKWebExtensionContext
+    ) async -> (Set<WKWebExtension.MatchPattern>, Date?) {
         // Extension pages and files are never given, so never asked about.
         let wanted = matchPatterns.filter { !Extensions.withheld($0) }
-        guard !wanted.isEmpty else { return ([], nil) }
+        guard !wanted.isEmpty else {
+            return ([], nil)
+        }
         let all = wanted.contains { $0.matchesAllHosts || $0.matchesAllURLs }
         let what = all ? "every website" : wanted.map(\.string).sorted().joined(separator: ", ")
-        guard await ask("wants to read and change \(what)", detail: "Until you remove the extension.", context: extensionContext) else { return ([], nil) }
+        guard await ask(
+            "wants to read and change \(what)",
+            detail: "Until you remove the extension.",
+            context: extensionContext
+        ) else {
+            return ([], nil)
+        }
         // Given only once this returns: fenced again right after.
         DispatchQueue.main.async { Extensions.fence(extensionContext) }
         return (wanted, nil)
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, didUpdate action: WKWebExtension.Action, forExtensionContext context: WKWebExtensionContext) {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        didUpdate action: WKWebExtension.Action,
+        forExtensionContext context: WKWebExtensionContext
+    ) {
         actionsChanged += 1
     }
 
     /// The popup page, in a popover of the browser's own (ExtensionPopup
     /// says why): WebKit's view is only asked which page it would show.
-    func webExtensionController(_ controller: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action, for context: WKWebExtensionContext) async throws {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        presentActionPopup action: WKWebExtension.Action,
+        for context: WKWebExtensionContext
+    ) async throws {
         let target = self.browser
         let url = action.popupWebView?.url ?? popupURL(for: context, in: target)
         action.closePopup()
-        guard let url else { return }
-        ExtensionPopup.shared.show(url, for: context, from: anchor(for: context.uniqueIdentifier, in: target), in: target)
+        guard let url else {
+            return
+        }
+        ExtensionPopup.shared.show(
+            url,
+            for: context,
+            from: anchor(for: context.uniqueIdentifier, in: target),
+            in: target
+        )
     }
 
     // WebKit supplies this before loading each new background view, including
@@ -2849,7 +3616,12 @@ extension Extensions: WKWebExtensionControllerDelegate {
     /// `runtime.sendNativeMessage`. To "search" — the APIs WebKit doesn't
     /// have, answered by this app. To anything else — a Chrome native
     /// messaging host installed on this Mac, spoken to the way Chrome would.
-    func webExtensionController(_ controller: WKWebExtensionController, sendMessage message: Any, toApplicationWithIdentifier applicationIdentifier: String?, for extensionContext: WKWebExtensionContext) async throws -> Any? {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        sendMessage message: Any,
+        toApplicationWithIdentifier applicationIdentifier: String?,
+        for extensionContext: WKWebExtensionContext
+    ) async throws -> Any? {
         if applicationIdentifier == nil || applicationIdentifier == ExtensionShims.application {
             return try await ExtensionShims.answer(message, from: extensionContext, owner: self)
         }
@@ -2868,12 +3640,18 @@ extension Extensions: WKWebExtensionControllerDelegate {
             // times in a second, so it can't swamp the browser.
             let key = id + "→" + host, now = Date()
             failures[key] = (failures[key] ?? []).filter { now.timeIntervalSince($0) < 1 } + [now]
-            if (failures[key]?.count ?? 0) > 12 { try? await Task.sleep(for: .seconds(1)) }
+            if (failures[key]?.count ?? 0) > 12 {
+                try? await Task.sleep(for: .seconds(1))
+            }
             throw error
         }
     }
 
-    func webExtensionController(_ controller: WKWebExtensionController, connectUsing port: WKWebExtension.MessagePort, for extensionContext: WKWebExtensionContext) async throws {
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        connectUsing port: WKWebExtension.MessagePort,
+        for extensionContext: WKWebExtensionContext
+    ) async throws {
         let id = extensionContext.uniqueIdentifier
         let ports = nativePorts[id] ?? NSHashTable<WKWebExtension.MessagePort>.weakObjects()
         ports.add(port)
@@ -2886,13 +3664,16 @@ extension Extensions: WKWebExtensionControllerDelegate {
             ExtensionSocket.connect(port, from: extensionContext.uniqueIdentifier, profile: profile)
             return
         }
-        if port.applicationIdentifier == ExtensionWatch.groupsPort || port.applicationIdentifier == ExtensionWatch.idlePort {
+        if port.applicationIdentifier == ExtensionWatch.groupsPort || port.applicationIdentifier == ExtensionWatch
+            .idlePort {
             try ExtensionWatch.connect(port, from: extensionContext, owner: self)
             return
         }
         // The port a worker's shim opens only to find what ports share; it
         // lets go at once.
-        if port.applicationIdentifier == ExtensionShims.application { return }
+        if port.applicationIdentifier == ExtensionShims.application {
+            return
+        }
         guard Extensions.asksForNative(extensionContext) else {
             throw ExtensionNative.Refused(why: "Access to native messaging requires the nativeMessaging permission.")
         }
@@ -2905,7 +3686,9 @@ extension Extensions: WKWebExtensionControllerDelegate {
 /// A weak hold on an NSView, for the anchors.
 final class WeakView {
     weak var view: NSView?
-    init(_ view: NSView) { self.view = view }
+    init(_ view: NSView) {
+        self.view = view
+    }
 }
 
 @available(macOS 15.4, *)
@@ -2923,22 +3706,33 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
     }
 
     /// The window this tab is in.
-    private var browser: Browser? { tab.flatMap(owner.browser(of:)) }
+    private var browser: Browser? {
+        tab.flatMap(owner.browser(of:))
+    }
 
     func window(for context: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
         // A peek's or a small window's: in no window, even once kept into
         // one, when this adapter is closed and another one opened — except
         // a peek in front, which is its window's tab in front (shownPeek).
-        if aside { return shownIn.map(owner.window(of:)) }
+        if aside {
+            return shownIn.map(owner.window(of:))
+        }
         // WebKit asks a closed tab for its window after it has left the row,
         // and with none, onRemoved said window -1 and the shim dropped it.
-        if let browser { lastWindow = owner.window(of: browser) }
+        if let browser {
+            lastWindow = owner.window(of: browser)
+        }
         return lastWindow
     }
 
     /// The window this peek is in front of, if it is one in front.
     private var shownIn: Browser? {
-        guard aside, let tab, let browser = owner.peekOwner(of: tab), owner.shownPeek(of: browser)?.id == tab.id else { return nil }
+        guard aside,
+              let tab,
+              let browser = owner.peekOwner(of: tab),
+              owner.shownPeek(of: browser)?.id == tab.id else {
+            return nil
+        }
         return browser
     }
 
@@ -2946,7 +3740,9 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
         if aside, let tab, let browser = shownIn {
             return owner.windowTabs(of: browser, for: context).firstIndex { $0.id == tab.id } ?? NSNotFound
         }
-        guard !aside, let tab, let browser else { return NSNotFound }
+        guard !aside, let tab, let browser else {
+            return NSNotFound
+        }
         return owner.visibleIndex(of: tab, in: browser, for: context)
     }
 
@@ -2954,7 +3750,10 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
     /// it: no view to run a script in, no address, no picture — whatever it
     /// was granted (see Extensions.reachesExtensions).
     private func sealed(_ context: WKWebExtensionContext) -> Bool {
-        hidden(context) || Extensions.othersPage(tab?.built?.url, for: context) || Extensions.othersPage(tab?.address, for: context)
+        hidden(context) || Extensions.othersPage(tab?.built?.url, for: context) || Extensions.othersPage(
+            tab?.address,
+            for: context
+        )
     }
 
     /// A private tab, to an extension not let into private tabs: blank, title
@@ -2970,24 +3769,49 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
         }
     }
 
-    func webView(for context: WKWebExtensionContext) -> WKWebView? { sealed(context) ? nil : tab?.built }
-    func title(for context: WKWebExtensionContext) -> String? { hidden(context) ? nil : tab?.title }
-    func url(for context: WKWebExtensionContext) -> URL? { sealed(context) ? nil : tab?.address }
-    func isLoadingComplete(for context: WKWebExtensionContext) -> Bool { !(tab?.loading ?? false) }
-    func isSelected(for context: WKWebExtensionContext) -> Bool { aside ? shownIn != nil : tab?.id == browser?.activeID }
-    func isPinned(for context: WKWebExtensionContext) -> Bool { tab.map { $0.pin != nil || $0.extensionPinned } ?? false }
-    func isPlayingAudio(for context: WKWebExtensionContext) -> Bool { tab?.noisy ?? false }
-    func zoomFactor(for context: WKWebExtensionContext) -> Double { Double(tab?.built?.pageZoom ?? 1) }
-    func size(for context: WKWebExtensionContext) -> CGSize { tab?.built?.bounds.size ?? .zero }
-    func shouldGrantPermissionsOnUserGesture(for context: WKWebExtensionContext) -> Bool { !hidden(context) }
+    func webView(for context: WKWebExtensionContext) -> WKWebView? {
+        sealed(context) ? nil : tab?.built
+    }
+    func title(for context: WKWebExtensionContext) -> String? {
+        hidden(context) ? nil : tab?.title
+    }
+    func url(for context: WKWebExtensionContext) -> URL? {
+        sealed(context) ? nil : tab?.address
+    }
+    func isLoadingComplete(for context: WKWebExtensionContext) -> Bool {
+        !(tab?.loading ?? false)
+    }
+    func isSelected(for context: WKWebExtensionContext) -> Bool {
+        aside ? shownIn != nil : tab?.id == browser?.activeID
+    }
+    func isPinned(for context: WKWebExtensionContext) -> Bool {
+        tab
+            .map { $0.pin != nil || $0.extensionPinned } ?? false
+    }
+    func isPlayingAudio(for context: WKWebExtensionContext) -> Bool {
+        tab?.noisy ?? false
+    }
+    func zoomFactor(for context: WKWebExtensionContext) -> Double {
+        Double(tab?.built?.pageZoom ?? 1)
+    }
+    func size(for context: WKWebExtensionContext) -> CGSize {
+        tab?.built?.bounds.size ?? .zero
+    }
+    func shouldGrantPermissionsOnUserGesture(for context: WKWebExtensionContext) -> Bool {
+        !hidden(context)
+    }
 
     func setPinned(_ pinned: Bool, for context: WKWebExtensionContext) async throws {
         try checkAccess(context)
-        guard let tab, let browser else { return }
+        guard let tab, let browser else {
+            return
+        }
         // Pinned by an extension, it is pinned for this run only, never
         // one of your pins (idea 1462): see Tab.extensionPinned. Unpinned,
         // that mark goes first; a pin of yours is let go as before.
-        if pinned, tab.pin == nil { browser.pinForExtension(tab) }
+        if pinned, tab.pin == nil {
+            browser.pinForExtension(tab)
+        }
         if !pinned, tab.extensionPinned {
             tab.extensionPinned = false
         } else if !pinned, tab.pin != nil {
@@ -3002,7 +3826,9 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
 
     func loadURL(_ url: URL, for context: WKWebExtensionContext) async throws {
         try checkAccess(context)
-        guard let tab else { return }
+        guard let tab else {
+            return
+        }
         try Extensions.mayOpen(url)
         // A website's tab sent to one of an extension's own pages — 1Password
         // does, once a sign-in in its tab has added the account. The page
@@ -3017,24 +3843,42 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
         }
         tab.go(to: url)
     }
-    func reload(fromOrigin: Bool, for context: WKWebExtensionContext) async throws { try checkAccess(context); tab?.reload(fromOrigin: fromOrigin) }
-    func goBack(for context: WKWebExtensionContext) async throws { try checkAccess(context); tab?.back() }
-    func goForward(for context: WKWebExtensionContext) async throws { try checkAccess(context); tab?.forward() }
+    func reload(fromOrigin: Bool, for context: WKWebExtensionContext) async throws {
+        try checkAccess(context)
+        tab?.reload(fromOrigin: fromOrigin)
+    }
+    func goBack(for context: WKWebExtensionContext) async throws {
+        try checkAccess(context)
+        tab?.back()
+    }
+    func goForward(for context: WKWebExtensionContext) async throws {
+        try checkAccess(context)
+        tab?.forward()
+    }
 
     func activate(for context: WKWebExtensionContext) async throws {
         try checkAccess(context)
-        guard let tab, let browser else { return }
+        guard let tab, let browser else {
+            return
+        }
         browser.activateForExtension(tab)
     }
 
     func close(for context: WKWebExtensionContext) async throws {
         try checkAccess(context)
-        guard let tab else { return }
+        guard let tab else {
+            return
+        }
         browser?.close(tab)
     }
 
-    func takeSnapshot(using configuration: WKSnapshotConfiguration, for context: WKWebExtensionContext) async throws -> NSImage? {
-        guard let web = tab?.built, !sealed(context) else { return nil }
+    func takeSnapshot(
+        using configuration: WKSnapshotConfiguration,
+        for context: WKWebExtensionContext
+    ) async throws -> NSImage? {
+        guard let web = tab?.built, !sealed(context) else {
+            return nil
+        }
         return try await web.takeSnapshot(configuration: configuration)
     }
 }
@@ -3050,10 +3894,14 @@ final class ExtensionWindow: NSObject, WKWebExtensionWindow {
         self.browser = browser
     }
 
-    private var nsWindow: NSWindow? { browser?.window }
+    private var nsWindow: NSWindow? {
+        browser?.window
+    }
 
     func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] {
-        guard let browser else { return [] }
+        guard let browser else {
+            return []
+        }
         return owner.windowTabs(of: browser, for: context).map(owner.adapter(for:))
     }
 
@@ -3072,24 +3920,41 @@ final class ExtensionWindow: NSObject, WKWebExtensionWindow {
     }
 
     func windowState(for context: WKWebExtensionContext) -> WKWebExtension.WindowState {
-        guard let window = nsWindow else { return .normal }
-        if window.isMiniaturized { return .minimized }
-        if window.styleMask.contains(.fullScreen) { return .fullscreen }
+        guard let window = nsWindow else {
+            return .normal
+        }
+        if window.isMiniaturized {
+            return .minimized
+        }
+        if window.styleMask.contains(.fullScreen) {
+            return .fullscreen
+        }
         return window.isZoomed ? .maximized : .normal
     }
 
-    func frame(for context: WKWebExtensionContext) -> CGRect { nsWindow?.frame ?? .null }
-    func screenFrame(for context: WKWebExtensionContext) -> CGRect { nsWindow?.screen?.frame ?? NSScreen.main?.frame ?? .null }
+    func frame(for context: WKWebExtensionContext) -> CGRect {
+        nsWindow?.frame ?? .null
+    }
+    func screenFrame(for context: WKWebExtensionContext) -> CGRect {
+        nsWindow?.screen?.frame ?? NSScreen.main?
+            .frame ?? .null
+    }
 
     func focus(for context: WKWebExtensionContext) async throws {
-        guard let browser else { return }
+        guard let browser else {
+            return
+        }
         Browsers.show(browser)
     }
 
     /// windows.remove.
     func close(for context: WKWebExtensionContext) async throws {
         guard context.hasAccessToPrivateData || browser?.tabs.contains(where: { $0.shy }) != true else {
-            throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "The window contains private tabs this extension cannot access."])
+            throw NSError(
+                domain: "Search",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "The window contains private tabs this extension cannot access."]
+            )
         }
         browser?.window?.performClose(nil)
     }
@@ -3097,11 +3962,17 @@ final class ExtensionWindow: NSObject, WKWebExtensionWindow {
     /// windows.update with a position or size; unset parts come as NaN and
     /// stay as they are, and the window never goes below its smallest size.
     func setFrame(_ frame: CGRect, for context: WKWebExtensionContext) async throws {
-        guard let window = nsWindow else { return }
+        guard let window = nsWindow else {
+            return
+        }
         let now = window.frame
-        func or(_ value: CGFloat, _ current: CGFloat) -> CGFloat { value.isFinite ? value : current }
-        let size = NSSize(width: max(window.minSize.width, or(frame.size.width, now.width)),
-                          height: max(window.minSize.height, or(frame.size.height, now.height)))
+        func or(_ value: CGFloat, _ current: CGFloat) -> CGFloat {
+            value.isFinite ? value : current
+        }
+        let size = NSSize(
+            width: max(window.minSize.width, or(frame.size.width, now.width)),
+            height: max(window.minSize.height, or(frame.size.height, now.height))
+        )
         let origin = NSPoint(x: or(frame.origin.x, now.origin.x), y: or(frame.origin.y, now.origin.y))
         window.setFrame(Extensions.onScreen(NSRect(origin: origin, size: size)), display: true, animate: false)
     }
@@ -3139,8 +4010,16 @@ struct ExtensionSlot: View {
 
     var body: some View {
         if #available(macOS 15.4, *) {
-            ExtensionButtons(browser: browser, extensions: Extensions.of(browser?.profileID ?? Profile.personalID), edge: edge, room: room, puzzle: puzzle, live: live,
-                             vertical: vertical, rows: rows)
+            ExtensionButtons(
+                browser: browser,
+                extensions: Extensions.of(browser?.profileID ?? Profile.personalID),
+                edge: edge,
+                room: room,
+                puzzle: puzzle,
+                live: live,
+                vertical: vertical,
+                rows: rows
+            )
         }
     }
 
@@ -3169,7 +4048,13 @@ struct ExtensionsAtAddress: View {
 
     var body: some View {
         if #available(macOS 15.4, *) {
-            Placed(browser: browser, extensions: Extensions.of(browser?.profileID ?? Profile.personalID), width: width, beside: beside, shown: shown)
+            Placed(
+                browser: browser,
+                extensions: Extensions.of(browser?.profileID ?? Profile.personalID),
+                width: width,
+                beside: beside,
+                shown: shown
+            )
         }
     }
 
@@ -3188,7 +4073,14 @@ struct ExtensionsAtAddress: View {
         let fits = min(most, max(1, Int(((width + gap) / (narrowest + gap)).rounded(.down))))
         return SideBar.pinRows(count, most: fits).enumerated().flatMap { row, n in
             let cell = (width - CGFloat(n - 1) * gap) / CGFloat(n)
-            return (0..<n).map { CGRect(x: CGFloat($0) * (cell + gap), y: CGFloat(row) * (height + gap), width: cell, height: height) }
+            return (0..<n).map {
+                CGRect(
+                    x: CGFloat($0) * (cell + gap),
+                    y: CGFloat(row) * (height + gap),
+                    width: cell,
+                    height: height
+                )
+            }
         }
     }
 
@@ -3205,15 +4097,24 @@ struct ExtensionsAtAddress: View {
             let fit = pinned.count <= ExtensionsAtAddress.beside(width: width)
             if beside, fit, !pinned.isEmpty {
                 // Trailing: the anchors stay put under an open popup.
-                ExtensionButtons.PinnedExtensions(browser: browser, extensions: extensions, buttons: pinned,
-                                                  cells: ExtensionSlot.cells(pinned.count))
-                    .opacity(shown ? 1 : 0)
-                    .frame(width: shown ? nil : 0, alignment: .trailing)
-                    .allowsHitTesting(shown)
+                ExtensionButtons.PinnedExtensions(
+                    browser: browser,
+                    extensions: extensions,
+                    buttons: pinned,
+                    cells: ExtensionSlot.cells(pinned.count)
+                )
+                .opacity(shown ? 1 : 0)
+                .frame(width: shown ? nil : 0, alignment: .trailing)
+                .allowsHitTesting(shown)
             } else if !beside, !fit {
-                ExtensionButtons.PinnedExtensions(browser: browser, extensions: extensions, buttons: pinned,
-                                                  cells: ExtensionsAtAddress.cells(pinned.count, width: width), plated: true)
-                    .padding(.bottom, ExtensionsAtAddress.gap)
+                ExtensionButtons.PinnedExtensions(
+                    browser: browser,
+                    extensions: extensions,
+                    buttons: pinned,
+                    cells: ExtensionsAtAddress.cells(pinned.count, width: width),
+                    plated: true
+                )
+                .padding(.bottom, ExtensionsAtAddress.gap)
             } else if !beside {
                 Color.clear.frame(height: 0)
             }
@@ -3235,7 +4136,9 @@ enum PuzzleList {
     /// The flag after a press on this copy: only the copy in sight opens
     /// or closes it.
     static func pressed(owner: ObjectIdentifier?, key: ObjectIdentifier, live: Bool) -> ObjectIdentifier? {
-        guard live else { return owner }
+        guard live else {
+            return owner
+        }
         return owner == key ? nil : key
     }
     /// The flag after this copy's popover closed on its own (a click
@@ -3265,23 +4168,47 @@ private struct ExtensionButtons: View {
                 // under them in a row no wider. No room at all (the doors
                 // alone fill the row) stays as it was: none shown.
                 let across = vertical ? 0 : (room ?? extensions.pinnedButtons.count)
-                let pinned = Array(extensions.pinnedButtons.prefix(rows > 1 && across > 0 ? across * rows : (room ?? .max)))
+                let pinned = Array(
+                    extensions.pinnedButtons
+                        .prefix(rows > 1 && across > 0 ? across * rows : (room ?? .max))
+                )
                 if !pinned.isEmpty {
-                    PinnedExtensions(browser: browser, extensions: extensions, buttons: pinned,
-                                     cells: rows > 1 && across > 0 ? ExtensionSlot.cells(pinned.count, perRow: across)
-                                          : ExtensionSlot.cells(pinned.count, vertical: vertical))
+                    PinnedExtensions(
+                        browser: browser,
+                        extensions: extensions,
+                        buttons: pinned,
+                        cells: rows > 1 && across > 0 ? ExtensionSlot.cells(pinned.count, perRow: across)
+                            : ExtensionSlot.cells(pinned.count, vertical: vertical)
+                    )
                 }
                 let key = Extensions.menuKey(browser)
-                Door(icon: "puzzlepiece.extension", on: PuzzleList.open(owner: extensions.menuOwner, key: key, live: live),
-                     help: "Extensions", alternate: { extensions.openManager(in: browser) }, nudge: 1) {
+                Door(
+                    icon: "puzzlepiece.extension",
+                    on: PuzzleList.open(owner: extensions.menuOwner, key: key, live: live),
+                    help: "Extensions",
+                    alternate: { extensions.openManager(in: browser) },
+                    nudge: 1
+                ) {
                     extensions.menuOwner = PuzzleList.pressed(owner: extensions.menuOwner, key: key, live: live)
                 }
                 .background(Anchor(id: Extensions.menuAnchor, browser: browser))
                 // This window's list, from the copy in sight only: closing,
                 // it lets go of the flag only if the list was its own.
-                .popover(isPresented: Binding(get: { PuzzleList.open(owner: extensions.menuOwner, key: key, live: live) },
-                                              set: { if !$0 { extensions.menuOwner = PuzzleList.closed(owner: extensions.menuOwner, key: key, live: live) } }),
-                         hangingFrom: edge) {
+                .popover(
+                    isPresented: Binding(
+                        get: { PuzzleList.open(owner: extensions.menuOwner, key: key, live: live) },
+                        set: {
+                            if !$0 {
+                                extensions.menuOwner = PuzzleList.closed(
+                                    owner: extensions.menuOwner,
+                                    key: key,
+                                    live: live
+                                )
+                            }
+                        }
+                    ),
+                    hangingFrom: edge
+                ) {
                     ExtensionMenu(browser: browser, extensions: extensions)
                 }
                 // Hidden, it stays as a point to hang the list and popups
@@ -3303,11 +4230,26 @@ private struct ExtensionButtons: View {
         var body: some View {
             PinGrid(cells: cells) {
                 ForEach(Array(buttons.enumerated()), id: \.element.id) { index, button in
-                    ActionButton(button: button, size: cells.indices.contains(index) ? cells[index].size : CGSize(width: 26, height: 26),
-                                 plated: plated) { extensions.press(button.id, in: browser) }
+                    ActionButton(
+                        button: button,
+                        size: cells.indices.contains(index) ? cells[index].size : CGSize(width: 26, height: 26),
+                        plated: plated
+                    ) { extensions.press(button.id, in: browser) }
                         .background(Anchor(id: button.id, browser: browser))
-                        .contextMenu { ExtensionActions(id: button.id, name: button.name, browser: browser, extensions: extensions) }
-                        .modifier(PinCarried(index: index, cells: cells, button: true) { extensions.movePinned(button.id, to: $0) })
+                        .contextMenu {
+                            ExtensionActions(
+                                id: button.id,
+                                name: button.name,
+                                browser: browser,
+                                extensions: extensions
+                            )
+                        }
+                        .modifier(PinCarried(index: index, cells: cells, button: true) {
+                            extensions.movePinned(
+                                button.id,
+                                to: $0
+                            )
+                        })
                 }
             }
             .coordinateSpace(name: "pins")
@@ -3322,7 +4264,9 @@ private struct ExtensionButtons: View {
         @Environment(\.greys) private var greys
         @State private var hovering = false
 
-        private var corner: CGFloat { plated ? size.height * 9 / 34 : 8 }
+        private var corner: CGFloat {
+            plated ? size.height * 9 / 34 : 8
+        }
         private var ground: Color {
             plated ? (hovering ? greys.tileHover : greys.tile) : hovering ? Palette.hover : .clear
         }
@@ -3448,7 +4392,9 @@ private struct ExtensionActions: View {
         alert.informativeText = "Its settings and data go with it."
         alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { extensions.remove(id) }
+        if alert.runModal() == .alertFirstButtonReturn {
+            extensions.remove(id)
+        }
     }
 }
 
@@ -3463,7 +4409,9 @@ func extensionMenuPicture() -> NSBitmapImageRep? {
     window.appearance = NSApp.effectiveAppearance
     window.contentView = host
     host.layoutSubtreeIfNeeded()
-    guard let picture = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+    guard let picture = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
+        return nil
+    }
     host.cacheDisplay(in: host.bounds, to: picture)
     return picture
 }
@@ -3533,7 +4481,11 @@ private struct ExtensionMenu: View {
                     Tool(symbol: "arrow.clockwise", help: "Reload from its folder") { extensions.reload(button.id) }
                 }
                 if hovering || button.pinned {
-                    Tool(symbol: button.pinned ? "pin.fill" : "pin", help: button.pinned ? "Unpin" : "Pin to toolbar", on: button.pinned) {
+                    Tool(
+                        symbol: button.pinned ? "pin.fill" : "pin",
+                        help: button.pinned ? "Unpin" : "Pin to toolbar",
+                        on: button.pinned
+                    ) {
                         extensions.setPinned(button.id, !button.pinned)
                     }
                 }
@@ -3552,7 +4504,9 @@ private struct ExtensionMenu: View {
             }
             .onHover { hovering = $0 }
             .help(button.label)
-            .contextMenu { ExtensionActions(id: button.id, name: button.name, browser: browser, extensions: extensions) }
+            .contextMenu {
+                ExtensionActions(id: button.id, name: button.name, browser: browser, extensions: extensions)
+            }
         }
     }
 
@@ -3570,7 +4524,10 @@ private struct ExtensionMenu: View {
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(on || hovering ? Palette.ink : Palette.muted)
                     .frame(width: 22, height: 22)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? Palette.hover : .clear))
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(hovering ? Palette.hover : .clear)
+                    )
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -3608,7 +4565,9 @@ private struct ExtensionMenu: View {
 }
 
 private extension CGRect {
-    var area: CGFloat { isNull ? 0 : width * height }
+    var area: CGFloat {
+        isNull ? 0 : width * height
+    }
 }
 
 /// A page nobody sees, loaded for one job.
@@ -3640,7 +4599,13 @@ private final class HiddenPage: NSObject, WKNavigationDelegate {
         loaded = nil
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(true) }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(false) }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(false) }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        finish(true)
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finish(false)
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        finish(false)
+    }
 }

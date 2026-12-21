@@ -11,7 +11,9 @@ struct ExtensionsPage: View {
             Installer(browser: browser, extensions: Extensions.of(browser.profileID))
         } else {
             Card {
-                Line("Chrome extensions", "Need macOS 15.4 or later — the version whose WebKit can run them.") { EmptyView() }
+                Line("Chrome extensions", "Need macOS 15.4 or later — the version whose WebKit can run them.") {
+                    EmptyView()
+                }
             }
         }
     }
@@ -75,12 +77,18 @@ struct ExtensionsPage: View {
                 }
 
                 if extensions.profile != Profile.personalID {
-                    FromPersonal(personal: .shared, extensions: extensions,
-                                 name: profiles.profile(Profile.personalID).name)
+                    FromPersonal(
+                        personal: .shared,
+                        extensions: extensions,
+                        name: profiles.profile(Profile.personalID).name
+                    )
                 }
 
                 Card {
-                    Line("From another browser", "What Chrome, Arc, Brave and the others added from the Chrome Web Store — installed fresh from the store, you say yes to each one") {
+                    Line(
+                        "From another browser",
+                        "What Chrome, Arc, Brave and the others added from the Chrome Web Store — installed fresh from the store, you say yes to each one"
+                    ) {
                         Pill("Bring them over…") {
                             browser.bringingExtensions = true
                             browser.lead(to: InternalPage(.importing))
@@ -93,20 +101,27 @@ struct ExtensionsPage: View {
                 } else {
                     Card {
                         ForEach(Array(extensions.installed.enumerated()), id: \.element.id) { index, item in
-                            if index > 0 { Rule() }
+                            if index > 0 {
+                                Rule()
+                            }
                             Row(item: item, extensions: extensions)
                         }
                     }
-                    Text("Each extension stays out of private tabs until you allow it in its … menu. One you allow can tell which tabs are private, but may still keep what you visit in them.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(
+                        "Each extension stays out of private tabs until you allow it in its … menu. One you allow can tell which tabs are private, but may still keep what you visit in them."
+                    )
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Recorders(extensions: extensions)
 
                 Card {
-                    Line("Load an unpacked extension", "A folder with a manifest.json — your own, or one exported from another browser. Reload picks up what you've changed in it since.") {
+                    Line(
+                        "Load an unpacked extension",
+                        "A folder with a manifest.json — your own, or one exported from another browser. Reload picks up what you've changed in it since."
+                    ) {
                         Pill("Choose…") { extensions.installFolder() }
                     }
                 }
@@ -128,7 +143,9 @@ struct ExtensionsPage: View {
         }
 
         private func add() {
-            guard Crx.id(in: link) != nil else { return }
+            guard Crx.id(in: link) != nil else {
+                return
+            }
             extensions.install(from: link)
             link = ""
         }
@@ -148,7 +165,10 @@ struct ExtensionsPage: View {
         var body: some View {
             Card {
                 VStack(spacing: 0) {
-                    Line("From Safari apps", "Safari extensions that came inside apps in Applications, added as unpacked extensions. Only their JavaScript runs: the app's own part doesn't, so anything that needs it (native messaging, content blockers) won't work.") {
+                    Line(
+                        "From Safari apps",
+                        "Safari extensions that came inside apps in Applications, added as unpacked extensions. Only their JavaScript runs: the app's own part doesn't, so anything that needs it (native messaging, content blockers) won't work."
+                    ) {
                         Switch(on: $on)
                     }
                     if on {
@@ -156,7 +176,11 @@ struct ExtensionsPage: View {
                             Rule()
                             Nothing("No Safari extensions in your apps.")
                         } else {
-                            ExtensionImportProfile(profiles: profiles, current: extensions.profile, choice: $destination)
+                            ExtensionImportProfile(
+                                profiles: profiles,
+                                current: extensions.profile,
+                                choice: $destination
+                            )
                             if let target = Extensions.importTarget(destination, from: extensions.profile) {
                                 SafariChoices(extensions: target, found: found)
                             }
@@ -164,10 +188,18 @@ struct ExtensionsPage: View {
                     }
                 }
             }
-            .onAppear { if on { look() } }
+            .onAppear {
+                if on {
+                    look()
+                }
+            }
             .onChange(of: on) { _, now in
                 Store.settings.set(now, forKey: SafariApps.key)
-                if now { look() } else { found = [] }
+                if now {
+                    look()
+                } else {
+                    found = []
+                }
             }
         }
 
@@ -250,8 +282,13 @@ struct ExtensionsPage: View {
                 Card {
                     VStack(spacing: 0) {
                         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                            if index > 0 { Rule() }
-                            Line(Browser.extensionName(id), "Can record your screen — macOS asks what to share each time") {
+                            if index > 0 {
+                                Rule()
+                            }
+                            Line(
+                                Browser.extensionName(id),
+                                "Can record your screen — macOS asks what to share each time"
+                            ) {
                                 Pill("Remove") { ExtensionCapture.forget(id, in: extensions) }
                             }
                         }
@@ -374,7 +411,9 @@ struct ExtensionsPage: View {
                         set: { extensions.setPrivate(item.id, $0) }
                     ))
                     .accessibilityLabel("Allow \(item.name) in private tabs")
-                    .help("Private tabs opened before any extension was allowed need reopening. Turned off, a script already running in one stops only when the page reloads.")
+                    .help(
+                        "Private tabs opened before any extension was allowed need reopening. Turned off, a script already running in one stops only when the page reloads."
+                    )
                 }
             }
             Divider()
@@ -389,13 +428,22 @@ struct ExtensionsPage: View {
 
         private func detail(_ context: WKWebExtensionContext?) -> String {
             var parts = ["Version \(item.version)", item.fromStore ? "Chrome Web Store" : folder]
-            if let held = item.heldUpdate { parts.append("update \(held) waiting for your OK") }
-            if item.enabled, context == nil, extensions.notStarted[item.id] == nil { parts.append("couldn't start") }
+            if let held = item.heldUpdate {
+                parts.append("update \(held) waiting for your OK")
+            }
+            if item.enabled, context == nil, extensions.notStarted[item.id] == nil {
+                parts.append("couldn't start")
+            }
             if extensions.newTabPageID == item.id {
                 parts.append("shows in new tabs")
             }
-            if context?.hasAccessToPrivateData == true { parts.append("allowed in private tabs") }
-            if let errors = context.map(Extensions.errors(of:)), !errors.isEmpty { parts.append("\(errors.count) warning\(errors.count == 1 ? "" : "s")") }
+            if context?.hasAccessToPrivateData == true {
+                parts.append("allowed in private tabs")
+            }
+            if let errors = context.map(Extensions.errors(of:)),
+               !errors.isEmpty {
+                parts.append("\(errors.count) warning\(errors.count == 1 ? "" : "s")")
+            }
             return parts.joined(separator: " · ")
         }
     }
@@ -504,7 +552,9 @@ private struct SiteList: View {
     }
 
     private func add() {
-        guard let host = SiteAccess.host(from: typed) else { return }
+        guard let host = SiteAccess.host(from: typed) else {
+            return
+        }
         extensions.setSiteAccess(item.id, extensions.siteAccess(item.id).adding(host))
         typed = ""
     }
@@ -539,8 +589,10 @@ struct StoreOffer: View {
         var body: some View {
             // Only where the page's own "Add to Search" isn't in place — a
             // store that has changed its markup still gets a way in.
-            if let url = tab.address, let id = Crx.storeID(of: url),
-               tab.storePlaced != id, !extensions.installed.contains(where: { $0.id == id }) {
+            if let url = tab.address,
+               let id = Crx.storeID(of: url),
+               tab.storePlaced != id,
+               !extensions.installed.contains(where: { $0.id == id }) {
                 HStack(spacing: 12) {
                     Image(systemName: "puzzlepiece.extension")
                         .font(.system(size: 11, weight: .medium))
@@ -572,7 +624,9 @@ struct StoreOffer: View {
     }
 
     static func isStorePage(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil else { return false }
+        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil else {
+            return false
+        }
         let host = url.host()?.lowercased() ?? ""
         return host == "chromewebstore.google.com"
             || (host == "chrome.google.com" && url.path.hasPrefix("/webstore"))
@@ -645,7 +699,9 @@ struct ExtensionImportProfile: View {
                     get: { choice ?? current },
                     set: { choice = $0 }
                 )) {
-                    if missing { Text("Choose a profile…").tag(choice ?? current) }
+                    if missing {
+                        Text("Choose a profile…").tag(choice ?? current)
+                    }
                     ForEach(profiles.list) { profile in
                         Text(profile.name).tag(profile.id)
                     }

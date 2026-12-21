@@ -17,7 +17,9 @@ enum PerfLog {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
         var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
-        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else { return CFAbsoluteTimeGetCurrent() }
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else {
+            return CFAbsoluteTimeGetCurrent()
+        }
         let t = info.kp_proc.p_starttime
         return Double(t.tv_sec) + Double(t.tv_usec) / 1e6 - kCFAbsoluteTimeIntervalSince1970
     }()
@@ -29,29 +31,51 @@ enum PerfLog {
     private static var woke: CFAbsoluteTime = 0
     private static var installed = false
 
-    static func now() -> Double { ((CFAbsoluteTimeGetCurrent() - started) * 10000).rounded() / 10 }
+    static func now() -> Double {
+        ((CFAbsoluteTimeGetCurrent() - started) * 10000).rounded() / 10
+    }
 
     static func mark(_ name: String) {
-        guard on, marks[name] == nil else { return }
+        guard on, marks[name] == nil else {
+            return
+        }
         marks[name] = now()
     }
 
     static func install() {
-        guard on, !installed else { return }
+        guard on, !installed else {
+            return
+        }
         installed = true
-        let wake = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.afterWaiting.rawValue, true, CFIndex.min) { _, _ in
+        let wake = CFRunLoopObserverCreateWithHandler(
+            nil,
+            CFRunLoopActivity.afterWaiting.rawValue,
+            true,
+            CFIndex.min
+        ) { _, _ in
             woke = CFAbsoluteTimeGetCurrent()
         }
-        let sleep = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { _, _ in
-            guard woke > 0 else { return }
+        let sleep = CFRunLoopObserverCreateWithHandler(
+            nil,
+            CFRunLoopActivity.beforeWaiting.rawValue,
+            true,
+            CFIndex.max
+        ) { _, _ in
+            guard woke > 0 else {
+                return
+            }
             let t = CFAbsoluteTimeGetCurrent()
             let ms = (t - woke) * 1000
             passes += 1
             busy += ms
-            if ms > 16 { long.append([((woke - started) * 1000).rounded(), (ms * 10).rounded() / 10]) }
+            if ms > 16 {
+                long.append([((woke - started) * 1000).rounded(), (ms * 10).rounded() / 10])
+            }
             woke = 0
         }
-        for o in [wake, sleep].compactMap({ $0 }) { CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes) }
+        for o in [wake, sleep].compactMap({ $0 }) {
+            CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes)
+        }
         mark("installed")
     }
 
@@ -71,7 +95,13 @@ enum PerfLog {
     static func summary(_ passes: [[String: Any]]) -> [String: Any] {
         let ms = passes.compactMap { $0["ms"] as? Double }.sorted()
         let rows = passes.compactMap { $0["rows"] as? Int }.reduce(0, +)
-        return ["passes": ms.count, "busyMs": (ms.reduce(0, +) * 10).rounded() / 10, "longestMs": ms.last ?? 0,
-                "over16": ms.filter { $0 > 16 }.count, "over50": ms.filter { $0 > 50 }.count, "rows": rows]
+        return [
+            "passes": ms.count,
+            "busyMs": (ms.reduce(0, +) * 10).rounded() / 10,
+            "longestMs": ms.last ?? 0,
+            "over16": ms.filter { $0 > 16 }.count,
+            "over50": ms.filter { $0 > 50 }.count,
+            "rows": rows,
+        ]
     }
 }

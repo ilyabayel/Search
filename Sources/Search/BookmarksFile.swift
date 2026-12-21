@@ -33,7 +33,9 @@ enum BookmarksFile {
         try control.checkCancellation()
         guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1),
               text.range(of: "<DL", options: .caseInsensitive) != nil
-        else { return nil }
+        else {
+            return nil
+        }
         return try parse(text, control: control, progress: progress, dropped: dropped)
     }
 
@@ -63,12 +65,20 @@ enum BookmarksFile {
         var bar = false
 
         func append(_ node: Bookmark) {
-            if stack.isEmpty { root.append(node) } else { stack[stack.count - 1].nodes.append(node) }
+            if stack.isEmpty {
+                root.append(node)
+            } else {
+                stack[stack.count - 1].nodes.append(node)
+            }
         }
 
         var parsedThrough = 0
         var failure: Error?
-        tagExpression.enumerateMatches(in: text, options: [.reportProgress], range: NSRange(location: 0, length: ns.length)) { match, flags, stop in
+        tagExpression.enumerateMatches(
+            in: text,
+            options: [.reportProgress],
+            range: NSRange(location: 0, length: ns.length)
+        ) { match, flags, stop in
             do {
                 try control.checkCancellation()
             } catch {
@@ -77,7 +87,9 @@ enum BookmarksFile {
                 return
             }
             guard let match else {
-                if flags.contains(.progress) { progress("Parsing bookmarks", parsedThrough, ns.length) }
+                if flags.contains(.progress) {
+                    progress("Parsing bookmarks", parsedThrough, ns.length)
+                }
                 return
             }
             parsedThrough = max(parsedThrough, NSMaxRange(match.range))
@@ -113,34 +125,61 @@ enum BookmarksFile {
                 bar = false
             } else if let list = stack.popLast() {
                 // </DL>
-                if let title = list.title { append(.folder(title, list.nodes)) } else if stack.isEmpty { root += list.nodes } else { stack[stack.count - 1].nodes += list.nodes }
+                if let title = list.title {
+                    append(.folder(title, list.nodes))
+                } else if stack.isEmpty {
+                    root += list.nodes
+                } else {
+                    stack[stack.count - 1].nodes += list.nodes
+                }
             }
             progress("Parsing bookmarks", parsedThrough, ns.length)
         }
-        if let failure { throw failure }
+        if let failure {
+            throw failure
+        }
         try control.checkCancellation()
         progress("Parsing bookmarks", ns.length, ns.length)
         // A file cut short: what was open still counts.
         while let list = stack.popLast() {
             try control.checkCancellation()
-            if let title = list.title { append(.folder(title, list.nodes)) } else if stack.isEmpty { root += list.nodes } else { stack[stack.count - 1].nodes += list.nodes }
+            if let title = list.title {
+                append(.folder(title, list.nodes))
+            } else if stack.isEmpty {
+                root += list.nodes
+            } else {
+                stack[stack.count - 1].nodes += list.nodes
+            }
         }
         return root
     }
 
     /// The scheme is case-insensitive. Keep the path and query as exported.
     private static func webAddress(_ text: String) -> URL? {
-        guard let url = URL(string: text), let scheme = url.scheme else { return nil }
+        guard let url = URL(string: text), let scheme = url.scheme else {
+            return nil
+        }
         let lower = scheme.lowercased()
-        guard lower == "http" || lower == "https" else { return nil }
-        if lower == scheme { return url }
-        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        guard lower == "http" || lower == "https" else {
+            return nil
+        }
+        if lower == scheme {
+            return url
+        }
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
         parts.scheme = lower
         return parts.url
     }
 
     private static let tagExpression = try! NSRegularExpression(
-        pattern: #"<(H3|A)\b([^>]*)>(.*?)</\1\s*>|<(/?)DL\b[^>]*>"#, options: [.caseInsensitive, .dotMatchesLineSeparators])
+        pattern: #"<(H3|A)\b([^>]*)>(.*?)</\1\s*>|<(/?)DL\b[^>]*>"#,
+        options: [
+            .caseInsensitive,
+            .dotMatchesLineSeparators,
+        ]
+    )
     private static let hrefExpression = attributeExpression("HREF")
     private static let toolbarExpression = attributeExpression("PERSONAL_TOOLBAR_FOLDER")
     private static let numberedEntityExpression = try! NSRegularExpression(pattern: #"&#(x?)([0-9a-fA-F]+);"#)
@@ -151,7 +190,10 @@ enum BookmarksFile {
 
     private static func attribute(_ expression: NSRegularExpression, in text: String) -> String? {
         let ns = text as NSString
-        guard let match = expression.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        guard let match = expression.firstMatch(in: text, range: NSRange(location: 0, length: ns.length))
+        else {
+            return nil
+        }
         for group in 2...4 where match.range(at: group).location != NSNotFound {
             return decode(ns.substring(with: match.range(at: group)))
         }
@@ -165,14 +207,24 @@ enum BookmarksFile {
     }
 
     private static func decode(_ text: String) -> String {
-        guard text.contains("&") else { return text }
+        guard text.contains("&") else {
+            return text
+        }
         var out = text
-        for (entity, character) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " ")] {
+        for (entity, character) in [
+            ("&lt;", "<"),
+            ("&gt;", ">"),
+            ("&quot;", "\""),
+            ("&#39;", "'"),
+            ("&apos;", "'"),
+            ("&nbsp;", " "),
+        ] {
             out = out.replacingOccurrences(of: entity, with: character, options: .caseInsensitive)
         }
         // Numbered ones, then the ampersand itself last, so "&amp;lt;" stays "&lt;".
         let ns = out as NSString
-        for match in numberedEntityExpression.matches(in: out, range: NSRange(location: 0, length: ns.length)).reversed() {
+        for match in numberedEntityExpression.matches(in: out, range: NSRange(location: 0, length: ns.length))
+            .reversed() {
             let hex = ns.substring(with: match.range(at: 1)) == "x"
             let digits = ns.substring(with: match.range(at: 2))
             if let code = UInt32(digits, radix: hex ? 16 : 10), let scalar = Unicode.Scalar(code) {
@@ -204,7 +256,9 @@ enum BookmarksFile {
         <DL><p>
 
         """
-        func line(_ depth: Int, _ text: String) { out += String(repeating: "    ", count: depth) + text + "\n" }
+        func line(_ depth: Int, _ text: String) {
+            out += String(repeating: "    ", count: depth) + text + "\n"
+        }
         func write(_ nodes: [Bookmark], _ depth: Int) {
             for node in nodes {
                 if let url = node.url {

@@ -39,7 +39,9 @@ final class AIEngine: ObservableObject {
     }
     static let model = Pin(
         name: "Qwen3 1.7B",
-        url: URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf")!,
+        url: URL(
+            string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf"
+        )!,
         sha256: "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
         size: 1_107_409_472
     )
@@ -66,13 +68,21 @@ final class AIEngine: ObservableObject {
 
     // MARK: - where
 
-    private static var folder: URL { Store.folder.appendingPathComponent("AI", isDirectory: true) }
+    private static var folder: URL {
+        Store.folder.appendingPathComponent("AI", isDirectory: true)
+    }
     private static var models: URL {
-        if Store.testing, let shared = testModels { return shared }
+        if Store.testing, let shared = testModels {
+            return shared
+        }
         return folder.appendingPathComponent("Models", isDirectory: true)
     }
-    private static var modelFile: URL { models.appendingPathComponent("\(model.sha256).gguf") }
-    private static var engines: URL { folder.appendingPathComponent("Engine", isDirectory: true) }
+    private static var modelFile: URL {
+        models.appendingPathComponent("\(model.sha256).gguf")
+    }
+    private static var engines: URL {
+        folder.appendingPathComponent("Engine", isDirectory: true)
+    }
 
     /// A test run's stand-ins: an engine built by engine.sh (signed ad-hoc)
     /// and a folder of models shared between test worlds (bench ai engine).
@@ -81,13 +91,19 @@ final class AIEngine: ObservableObject {
 
     /// The newest engine kept here.
     private var engineFile: URL? {
-        if Store.testing, let test = AIEngine.testEngine { return test }
+        if Store.testing, let test = AIEngine.testEngine {
+            return test
+        }
         let versions = (try? FileManager.default.contentsOfDirectory(atPath: AIEngine.engines.path)) ?? []
-        guard let newest = versions.compactMap(Int.init).max() else { return nil }
+        guard let newest = versions.compactMap(Int.init).max() else {
+            return nil
+        }
         let file = AIEngine.engines.appendingPathComponent("\(newest)/search-ai-engine")
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
-    private var installedVersion: Int? { engineFile.flatMap { Int($0.deletingLastPathComponent().lastPathComponent) } }
+    private var installedVersion: Int? {
+        engineFile.flatMap { Int($0.deletingLastPathComponent().lastPathComponent) }
+    }
 
     /// Whether this Mac can run it: Apple Silicon, and Search running as
     /// itself rather than translated (an Intel copy on Apple Silicon is told
@@ -116,10 +132,15 @@ final class AIEngine: ObservableObject {
     }
 
     func refreshState() {
-        if case .downloading = state { return }
-        if state == .preparing { return }
+        if case .downloading = state {
+            return
+        }
+        if state == .preparing {
+            return
+        }
         let hasModel = FileManager.default.fileExists(atPath: AIEngine.modelFile.path)
-        state = engineFile != nil && hasModel && !(offered.map { $0.version > (installedVersion ?? 0) } ?? false) ? .ready : .absent
+        state = engineFile != nil && hasModel && !(offered.map { $0.version > (installedVersion ?? 0) } ?? false) ?
+            .ready : .absent
     }
 
     // MARK: - installing
@@ -134,7 +155,9 @@ final class AIEngine: ObservableObject {
     }
 
     func install() {
-        guard AI.shipped || Store.testing, installing == nil else { return }
+        guard AI.shipped || Store.testing, installing == nil else {
+            return
+        }
         installing = Task { @MainActor in
             defer { installing = nil }
             do {
@@ -142,10 +165,13 @@ final class AIEngine: ObservableObject {
                 try FileManager.default.createDirectory(at: AIEngine.engines, withIntermediateDirectories: true)
                 if let offer = offered, offer.version > (installedVersion ?? 0) {
                     state = .downloading(0)
-                    let file = try await AIDownload.fetch(offer.url, size: offer.size, sha256: offer.sha256) { [weak self] done in
-                        guard let self, case .downloading = self.state else { return }
-                        self.state = .downloading(done * Double(offer.size) / Double(max(1, self.downloadSize)))
-                    }
+                    let file = try await AIDownload
+                        .fetch(offer.url, size: offer.size, sha256: offer.sha256) { [weak self] done in
+                            guard let self, case .downloading = self.state else {
+                                return
+                            }
+                            self.state = .downloading(done * Double(offer.size) / Double(max(1, self.downloadSize)))
+                        }
                     let place = AIEngine.engines.appendingPathComponent("\(offer.version)", isDirectory: true)
                     try? FileManager.default.removeItem(at: place)
                     try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
@@ -158,7 +184,7 @@ final class AIEngine: ObservableObject {
                     }
                     // Older ones go.
                     for old in (try? FileManager.default.contentsOfDirectory(atPath: AIEngine.engines.path)) ?? []
-                    where Int(old).map({ $0 < offer.version }) ?? true {
+                        where Int(old).map({ $0 < offer.version }) ?? true {
                         try? FileManager.default.removeItem(at: AIEngine.engines.appendingPathComponent(old))
                     }
                 }
@@ -166,10 +192,13 @@ final class AIEngine: ObservableObject {
                     let pin = AIEngine.model
                     let start = Double(downloadSize - pin.size) / Double(max(1, downloadSize))
                     state = .downloading(start)
-                    let file = try await AIDownload.fetch(pin.url, size: pin.size, sha256: pin.sha256) { [weak self] done in
-                        guard let self, case .downloading = self.state else { return }
-                        self.state = .downloading(start + done * (1 - start))
-                    }
+                    let file = try await AIDownload
+                        .fetch(pin.url, size: pin.size, sha256: pin.sha256) { [weak self] done in
+                            guard let self, case .downloading = self.state else {
+                                return
+                            }
+                            self.state = .downloading(start + done * (1 - start))
+                        }
                     try FileManager.default.moveItem(at: file, to: AIEngine.modelFile)
                     var place = AIEngine.modelFile
                     var values = URLResourceValues()
@@ -211,7 +240,9 @@ final class AIEngine: ObservableObject {
     /// sandboxed with nothing added: no network, no file access, no way out.
     nonisolated static func trusted(_ file: URL) -> Bool {
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess, let code else { return false }
+        guard SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess, let code else {
+            return false
+        }
         let requirement: SecRequirement?
         if Store.testing {
             var made: SecRequirement?
@@ -220,15 +251,25 @@ final class AIEngine: ObservableObject {
         } else {
             requirement = Updater.developerID(team: Updater.team, identifier: identifier)
         }
-        guard let requirement else { return false }
+        guard let requirement else {
+            return false
+        }
         let strict = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures)
-        guard SecStaticCodeCheckValidity(code, strict, requirement) == errSecSuccess else { return false }
+        guard SecStaticCodeCheckValidity(code, strict, requirement) == errSecSuccess else {
+            return false
+        }
         var info: CFDictionary?
-        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSRequirementInformation | kSecCSSigningInformation), &info) == errSecSuccess,
+        guard SecCodeCopySigningInformation(
+                  code,
+                  SecCSFlags(rawValue: kSecCSRequirementInformation | kSecCSSigningInformation),
+                  &info
+              ) == errSecSuccess,
               let signing = info as? [String: Any],
               let entitlements = signing[kSecCodeInfoEntitlementsDict as String] as? [String: Any],
               entitlements["com.apple.security.app-sandbox"] as? Bool == true
-        else { return false }
+        else {
+            return false
+        }
         // The sandbox and nothing else.
         return entitlements.keys.allSatisfy { $0 == "com.apple.security.app-sandbox" }
     }
@@ -238,7 +279,9 @@ final class AIEngine: ObservableObject {
     /// pinned one.
     nonisolated static func openModel(_ file: URL) -> Int32? {
         let fd = open(file.path, O_RDONLY | O_CLOEXEC)
-        guard fd >= 0 else { return nil }
+        guard fd >= 0 else {
+            return nil
+        }
         var info = stat()
         guard fstat(fd, &info) == 0, Int64(info.st_size) == model.size, (info.st_mode & S_IFMT) == S_IFREG else {
             close(fd)
@@ -249,8 +292,13 @@ final class AIEngine: ObservableObject {
         var offset: off_t = 0
         while true {
             let count = pread(fd, &buffer, buffer.count, offset)
-            if count < 0 { close(fd); return nil }
-            if count == 0 { break }
+            if count < 0 {
+                close(fd)
+                return nil
+            }
+            if count == 0 {
+                break
+            }
             hasher.update(data: Data(buffer[0..<count]))
             offset += off_t(count)
         }
@@ -276,7 +324,9 @@ final class AIEngine: ObservableObject {
 
     struct Stopped: LocalizedError {
         let why: String
-        var errorDescription: String? { why }
+        var errorDescription: String? {
+            why
+        }
     }
 
     /// One start at a time: a second question while the model is being
@@ -288,10 +338,18 @@ final class AIEngine: ObservableObject {
 
     /// The engine, running and loaded. Started if it isn't.
     private func start() async throws {
-        guard AI.shipped || Store.testing else { throw CancellationError() }
-        if ready, pid != 0 { return }
-        if let starting { return try await starting.value }
-        let task = Task { @MainActor in try await self.launch() }
+        guard AI.shipped || Store.testing else {
+            throw CancellationError()
+        }
+        if ready, pid != 0 {
+            return
+        }
+        if let starting {
+            return try await starting.value
+        }
+        let task = Task { @MainActor in
+            try await self.launch()
+        }
         starting = task
         defer { starting = nil }
         try await task.value
@@ -299,18 +357,26 @@ final class AIEngine: ObservableObject {
 
     private func launch() async throws {
         if pid == 0 {
-            guard let engine = engineFile else { throw Stopped(why: "The engine isn't installed.") }
+            guard let engine = engineFile else {
+                throw Stopped(why: "The engine isn't installed.")
+            }
             let modelURL = AIEngine.modelFile
             // Checked off the main thread: the model is a gigabyte.
             let checked: (Bool, Int32?) = await Task.detached(priority: .userInitiated) {
                 (AIEngine.trusted(engine), AIEngine.openModel(modelURL))
             }.value
             guard checked.0 else {
-                if let fd = checked.1 { close(fd) }
-                throw Stopped(why: "The engine's signature doesn't hold up. Remove it in Settings › AI and download it again.")
+                if let fd = checked.1 {
+                    close(fd)
+                }
+                throw Stopped(
+                    why: "The engine's signature doesn't hold up. Remove it in Settings › AI and download it again."
+                )
             }
             guard let modelFD = checked.1 else {
-                throw Stopped(why: "The model isn't the one Search expects. Remove it in Settings › AI and download it again.")
+                throw Stopped(
+                    why: "The model isn't the one Search expects. Remove it in Settings › AI and download it again."
+                )
             }
             defer { close(modelFD) }
             try spawn(engine, modelFD: modelFD)
@@ -318,18 +384,28 @@ final class AIEngine: ObservableObject {
         // Two minutes to get ready: the first start compiles for this Mac.
         let run = generation
         DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
-            guard let self, self.generation == run, self.pid != 0, !self.ready else { return }
+            guard let self, self.generation == run, self.pid != 0, !self.ready else {
+                return
+            }
             self.ended("The engine didn't start.")
         }
         try await withCheckedThrowingContinuation { (waiter: CheckedContinuation<Void, Error>) in
-            if ready { waiter.resume() } else { readyWaiters.append(waiter) }
+            if ready {
+                waiter.resume()
+            } else {
+                readyWaiters.append(waiter)
+            }
         }
     }
 
     private func spawn(_ engine: URL, modelFD: Int32) throws {
         let toEngine = Pipe(), fromEngine = Pipe()
         let null = open("/dev/null", O_WRONLY)
-        defer { if null >= 0 { close(null) } }
+        defer {
+            if null >= 0 {
+                close(null)
+            }
+        }
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
         posix_spawn_file_actions_init(&actions)
@@ -346,7 +422,9 @@ final class AIEngine: ObservableObject {
         // before its first instruction, to be checked as it is loaded; and
         // answerable for itself, not as Search, with anything macOS asks.
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_START_SUSPENDED))
-        if let disclaim = AIEngine.disclaim { _ = disclaim(&attributes, 1) }
+        if let disclaim = AIEngine.disclaim {
+            _ = disclaim(&attributes, 1)
+        }
         let arguments = [engine.path, "--context", "8192"]
         var argv: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
         defer { argv.forEach { free($0) } }
@@ -355,13 +433,17 @@ final class AIEngine: ObservableObject {
         let status = posix_spawn(&child, engine.path, &actions, &attributes, &argv, &environment)
         toEngine.fileHandleForReading.closeFile()
         fromEngine.fileHandleForWriting.closeFile()
-        guard status == 0 else { throw Stopped(why: "The engine couldn't be started.") }
+        guard status == 0 else {
+            throw Stopped(why: "The engine couldn't be started.")
+        }
         // The process as the system loaded it, before it runs a thing.
         guard AIEngine.trustedRunning(child) else {
             kill(child, SIGKILL)
             var reaped: Int32 = 0
             waitpid(child, &reaped, 0)
-            throw Stopped(why: "The engine's signature doesn't hold up. Remove it in Settings › AI and download it again.")
+            throw Stopped(
+                why: "The engine's signature doesn't hold up. Remove it in Settings › AI and download it again."
+            )
         }
         kill(child, SIGCONT)
         pid = child
@@ -380,44 +462,70 @@ final class AIEngine: ObservableObject {
     }
 
     /// responsibility_spawnattrs_setdisclaim, where the system has it.
-    nonisolated(unsafe) private static let disclaim: (@convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32)? = {
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_spawnattrs_setdisclaim") else { return nil }
-        return unsafeBitCast(symbol, to: (@convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32).self)
+    private nonisolated(unsafe) static let disclaim: (@convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32)
+        -> Int32)? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_spawnattrs_setdisclaim")
+        else {
+            return nil
+        }
+        return unsafeBitCast(
+            symbol,
+            to: (@convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32).self
+        )
     }()
 
     /// The started engine, checked as a running process: the same
     /// requirement and entitlements as the file (see `trusted`).
     nonisolated static func trustedRunning(_ pid: pid_t) -> Bool {
         var code: SecCode?
-        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: pid] as CFDictionary, [], &code) == errSecSuccess,
-              let code
-        else { return false }
+        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: pid] as CFDictionary, [], &code) ==
+            errSecSuccess,
+            let code
+        else {
+            return false
+        }
         var requirement: SecRequirement?
         if Store.testing {
             SecRequirementCreateWithString("identifier \"\(identifier)\"" as CFString, [], &requirement)
         } else {
             requirement = Updater.developerID(team: Updater.team, identifier: identifier)
         }
-        guard let requirement, SecCodeCheckValidity(code, [], requirement) == errSecSuccess else { return false }
+        guard let requirement, SecCodeCheckValidity(code, [], requirement) == errSecSuccess else {
+            return false
+        }
         var staticCode: SecStaticCode?
-        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return false }
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else {
+            return false
+        }
         var info: CFDictionary?
-        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSRequirementInformation | kSecCSSigningInformation), &info) == errSecSuccess,
+        guard SecCodeCopySigningInformation(
+                  staticCode,
+                  SecCSFlags(rawValue: kSecCSRequirementInformation | kSecCSSigningInformation),
+                  &info
+              ) == errSecSuccess,
               let signing = info as? [String: Any],
               let entitlements = signing[kSecCodeInfoEntitlementsDict as String] as? [String: Any],
               entitlements["com.apple.security.app-sandbox"] as? Bool == true
-        else { return false }
+        else {
+            return false
+        }
         return entitlements.keys.allSatisfy { $0 == "com.apple.security.app-sandbox" }
     }
 
     private func heard(_ data: Data, run: Int) {
-        guard run == generation else { return }
-        guard !data.isEmpty else { return ended("The engine stopped.") }
+        guard run == generation else {
+            return
+        }
+        guard !data.isEmpty else {
+            return ended("The engine stopped.")
+        }
         carry.append(data)
         while let end = carry.firstIndex(of: 0x0A) {
             let line = carry[carry.startIndex..<end]
             carry = Data(carry[carry.index(after: end)...])
-            guard let message = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any] else { continue }
+            guard let message = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any] else {
+                continue
+            }
             if message["ready"] as? Bool == true {
                 ready = true
                 readyWaiters.forEach { $0.resume() }
@@ -458,7 +566,9 @@ final class AIEngine: ObservableObject {
 
     func stop() {
         idle?.invalidate()
-        guard pid != 0 else { return }
+        guard pid != 0 else {
+            return
+        }
         ended("Stopped.")
     }
 
@@ -468,7 +578,9 @@ final class AIEngine: ObservableObject {
             let id = nextID
             nextID += 1
             let task = Task { @MainActor [weak self] in
-                guard let self else { return continuation.finish() }
+                guard let self else {
+                    return continuation.finish()
+                }
                 do {
                     try await self.start()
                     self.rest()
@@ -477,7 +589,10 @@ final class AIEngine: ObservableObject {
                     try Task.checkCancellation()
                     self.answering[id] = continuation
                     let request: [String: Any] = [
-                        "id": id, "system": system, "max_tokens": 768, "temperature": 0.2,
+                        "id": id,
+                        "system": system,
+                        "max_tokens": 768,
+                        "temperature": 0.2,
                         "messages": messages.map { ["role": $0.role.rawValue, "content": $0.text] },
                     ]
                     var line = try JSONSerialization.data(withJSONObject: request)
@@ -490,7 +605,9 @@ final class AIEngine: ObservableObject {
             continuation.onTermination = { [weak self] _ in
                 task.cancel()
                 Task { @MainActor in
-                    guard let self, self.answering.removeValue(forKey: id) != nil else { return }
+                    guard let self, self.answering.removeValue(forKey: id) != nil else {
+                        return
+                    }
                     try? self.input?.write(contentsOf: Data("{\"stop\":\(id)}\n".utf8))
                 }
             }
@@ -502,14 +619,18 @@ final class AIEngine: ObservableObject {
         idle?.invalidate()
         idle = Timer.scheduledTimer(withTimeInterval: 300, repeats: false) { _ in
             MainActor.assumeIsolated {
-                guard AIEngine.shared.answering.isEmpty else { return AIEngine.shared.rest() }
+                guard AIEngine.shared.answering.isEmpty else {
+                    return AIEngine.shared.rest()
+                }
                 AIEngine.shared.stop()
             }
         }
     }
 
     /// For the bench: whether the engine is running, and ready.
-    var running: (pid: Int32, ready: Bool) { (pid, ready) }
+    var running: (pid: Int32, ready: Bool) {
+        (pid, ready)
+    }
 }
 
 /// A download of something pinned: its size and SHA-256 known beforehand,
@@ -517,18 +638,32 @@ final class AIEngine: ObservableObject {
 enum AIDownload {
     struct Failure: LocalizedError {
         let why: String
-        init(_ why: String) { self.why = why }
-        var errorDescription: String? { why }
+        init(_ why: String) {
+            self.why = why
+        }
+        var errorDescription: String? {
+            why
+        }
     }
 
     @MainActor
-    static func fetch(_ url: URL, size: Int64, sha256: String, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
-        guard url.scheme?.lowercased() == "https" else { throw Failure("Not a secure address.") }
+    static func fetch(
+        _ url: URL,
+        size: Int64,
+        sha256: String,
+        progress: @escaping @MainActor (Double) -> Void
+    ) async throws -> URL {
+        guard url.scheme?.lowercased() == "https" else {
+            throw Failure("Not a secure address.")
+        }
         let folder = Store.folder.appendingPathComponent("AI/Downloads", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
+        if let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage,
            free < size + size / 10 {
-            throw Failure("There isn't enough free space on this Mac (\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) needed).")
+            throw Failure(
+                "There isn't enough free space on this Mac (\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) needed)."
+            )
         }
         let watcher = Watcher(progress: progress, size: size)
         let configuration = URLSessionConfiguration.ephemeral
@@ -545,7 +680,9 @@ enum AIDownload {
         let file = folder.appendingPathComponent(UUID().uuidString)
         try FileManager.default.moveItem(at: temporary, to: file)
         let matches = await Task.detached(priority: .utility) { () -> Bool in
-            guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+            guard let handle = try? FileHandle(forReadingFrom: file) else {
+                return false
+            }
             defer { try? handle.close() }
             var hasher = SHA256()
             var total: Int64 = 0
@@ -572,16 +709,34 @@ enum AIDownload {
             self.progress = progress
             self.size = size
         }
-        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
-                        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        func urlSession(
+            _ session: URLSession,
+            downloadTask: URLSessionDownloadTask,
+            didWriteData bytesWritten: Int64,
+            totalBytesWritten: Int64,
+            totalBytesExpectedToWrite: Int64
+        ) {
             let done = Double(totalBytesWritten) / Double(max(1, size))
             let report = progress
-            Task { @MainActor in report(min(1, done)) }
-            if totalBytesWritten > size + 1024 { downloadTask.cancel() }
+            Task { @MainActor in
+                report(min(1, done))
+            }
+            if totalBytesWritten > size + 1024 {
+                downloadTask.cancel()
+            }
         }
-        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        func urlSession(
+            _ session: URLSession,
+            downloadTask: URLSessionDownloadTask,
+            didFinishDownloadingTo location: URL
+        ) {}
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest,
+            completionHandler: @escaping (URLRequest?) -> Void
+        ) {
             completionHandler(request.url?.scheme?.lowercased() == "https" ? request : nil)
         }
     }

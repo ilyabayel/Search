@@ -93,7 +93,9 @@ final class MutedTabRestoreTests: XCTestCase {
         let muted = try JSONDecoder().decode(
             Session.Entry.self,
             from: JSONSerialization.data(withJSONObject: [
-                "url": "https://muted-roundtrip.example/", "title": "Muted", "muted": true,
+                "url": "https://muted-roundtrip.example/",
+                "title": "Muted",
+                "muted": true,
             ])
         )
         XCTAssertEqual(try encodedMuted([muted]), [true])
@@ -124,7 +126,9 @@ final class MutedTabRestoreTests: XCTestCase {
     private func waitForSavedMute(_ browser: Browser, address: URL?, _ wanted: Bool) {
         let deadline = Date().addingTimeInterval(4)
         while Date() < deadline {
-            if (try? savedMute(browser, address: address)) == wanted { return }
+            if (try? savedMute(browser, address: address)) == wanted {
+                return
+            }
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
     }

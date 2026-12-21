@@ -47,29 +47,45 @@ struct Toolbar: View {
 
     /// The Sidebar button (Preferences.foldButton), here only while the
     /// column is folded away and so can't show its own.
-    private var foldDoor: Bool { Toolbar.keepsFoldDoor(prefs, folded: browser.folded) }
-    static func keepsFoldDoor(_ prefs: Preferences, folded: Bool) -> Bool { prefs.foldButton && folded }
-    private var right: Bool { prefs.sidePosition == .right }
+    private var foldDoor: Bool {
+        Toolbar.keepsFoldDoor(prefs, folded: browser.folded)
+    }
+    static func keepsFoldDoor(_ prefs: Preferences, folded: Bool) -> Bool {
+        prefs.foldButton && folded
+    }
+    private var right: Bool {
+        prefs.sidePosition == .right
+    }
 
     var body: some View {
         HStack(spacing: 8) {
             // The column folded away (⌘S) takes its Sidebar button with it:
             // the row keeps one at its start to bring it back, as Arc's does.
-            if foldDoor && !right { FoldDoor(browser: browser, right: false) }
-            if prefs.helmDoors > 0 { Helm(browser: browser) }
+            if foldDoor && !right {
+                FoldDoor(browser: browser, right: false)
+            }
+            if prefs.helmDoors > 0 {
+                Helm(browser: browser)
+            }
             AddressLine(browser: browser, height: Toolbar.field, cardAtEnd: Toolbar.cardAtEnd)
                 // Its suggestions hang over the page below.
                 .zIndex(1)
             ExtensionSlot(browser: browser, edge: .bottom, puzzle: !prefs.hidesExtensionsDoor)
-            if foldDoor && right { FoldDoor(browser: browser, right: true) }
+            if foldDoor && right {
+                FoldDoor(browser: browser, right: true)
+            }
         }
         .padding(.horizontal, air)
         .frame(height: ground == .card ? Toolbar.inCard : Toolbar.rowHeight(browser))
         .frame(maxWidth: .infinity)
         // With Show only the site, the page's own colour under the row, as
         // Arc's: over the row's ground and its foot's hairline.
-        .modifier(PageTint(tab: prefs.siteOnlyAddress ? browser.active : nil,
-                           corner: ground == .card ? Metrics.cardRadius : 0))
+        .modifier(
+            PageTint(
+                tab: prefs.siteOnlyAddress ? browser.active : nil,
+                corner: ground == .card ? Metrics.cardRadius : 0
+            )
+        )
         // Title bar above and below the row's controls, as the column's top
         // row is: a press there moves the window and a double-click does
         // what the title bar's does. The band the controls sit in is theirs.
@@ -91,12 +107,16 @@ struct Toolbar: View {
                         ground == .frame ? Palette.frame : Palette.ground
                     }
                     // The space's wash carried on under it, as under the column.
-                    if !browser.glassy { SpaceWash(look: browser.chromeWash, mix: browser.washMix) }
+                    if !browser.glassy {
+                        SpaceWash(look: browser.chromeWash, mix: browser.washMix)
+                    }
                 }
                 // Under the row, not over it: the suggestions hang across
                 // this line and on down over the page. Beside or inside a
                 // card, the card's edge is the line.
-                if ground == .own { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                if ground == .own {
+                    Rectangle().fill(Palette.hairline).frame(height: 1)
+                }
             }
         }
         .environment(\.greys, ground == .frame ? .frame : .white)
@@ -114,8 +134,11 @@ struct CardHead: View {
     let scale: CGFloat
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: Metrics.cardRadius,
-                                           topTrailingRadius: Metrics.cardRadius, style: .continuous)
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: Metrics.cardRadius,
+            topTrailingRadius: Metrics.cardRadius,
+            style: .continuous
+        )
         let line = 1 / max(scale, 1)
         shape
             .fill(Palette.ground)
@@ -140,7 +163,9 @@ struct PageTint: ViewModifier {
         if let tab {
             Tinted(tab: tab, corner: corner) { content }
                 .onChange(of: tab.id, initial: true) { tab.refreshPageColor() }
-        } else { content }
+        } else {
+            content
+        }
     }
 
     private struct Tinted<Row: View>: View {
@@ -164,7 +189,9 @@ struct PageTint: ViewModifier {
 
     /// Dark enough for light ink: under half its luminance.
     static func dark(_ color: NSColor) -> Bool {
-        guard let c = color.usingColorSpace(.sRGB) else { return false }
+        guard let c = color.usingColorSpace(.sRGB) else {
+            return false
+        }
         return 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent < 0.5
     }
 }

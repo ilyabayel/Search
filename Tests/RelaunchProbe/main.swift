@@ -8,7 +8,9 @@ let log = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PROBE_LOG"] 
 func note(_ line: String) {
     let data = Data("pid=\(getpid()) \(line)\n".utf8)
     if let handle = try? FileHandle(forWritingTo: log) {
-        handle.seekToEndOfFile(); handle.write(data); try? handle.close()
+        handle.seekToEndOfFile()
+        handle.write(data)
+        try? handle.close()
     } else {
         try? data.write(to: log)
     }
@@ -39,13 +41,21 @@ final class Probe: NSObject, NSApplicationDelegate {
         var open = Relaunch.open(bundle: bundle.path, environment: ProcessInfo.processInfo.environment)
         open.insert(contentsOf: ["--env", "PROBE_LOG=\(log.path)"], at: 1)
         waiter.arguments = Relaunch.arguments(pid: getpid(), bundleIdentifier: Bundle.main.bundleIdentifier, open: open)
-        do { try waiter.run() } catch { note("waiter failed: \(error)") }
+        do {
+            try waiter.run()
+        } catch {
+            note("waiter failed: \(error)")
+        }
         NSApp.terminate(nil)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         let bundle = Bundle.main.bundleURL
-        try? FileManager.default.removeItem(at: bundle.deletingLastPathComponent().appendingPathComponent(bundle.lastPathComponent + ".old"))
+        try? FileManager.default
+            .removeItem(
+                at: bundle.deletingLastPathComponent()
+                    .appendingPathComponent(bundle.lastPathComponent + ".old")
+            )
     }
 }
 

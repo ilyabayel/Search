@@ -28,9 +28,13 @@ struct FindBar: View {
 
     @FocusState private var focused: Bool
 
-    private var narrow: Bool { availableWidth.map { $0 < 290 } ?? false }
+    private var narrow: Bool {
+        availableWidth.map { $0 < 290 } ?? false
+    }
     private var fieldWidth: CGFloat {
-        guard let availableWidth else { return 150 }
+        guard let availableWidth else {
+            return 150
+        }
         return max(40, min(160, availableWidth - (narrow ? 80 : 130)))
     }
 
@@ -114,8 +118,11 @@ struct FindBar: View {
         .shadow(color: .black.opacity(0.10), radius: 18, y: 5)
         .padding(.top, 12)
         .padding(.trailing, 14)
-        .frame(maxWidth: availableWidth == nil ? nil : .infinity,
-               maxHeight: availableWidth == nil ? nil : .infinity, alignment: .topTrailing)
+        .frame(
+            maxWidth: availableWidth == nil ? nil : .infinity,
+            maxHeight: availableWidth == nil ? nil : .infinity,
+            alignment: .topTrailing
+        )
         .coordinateSpace(name: "find")
         .animation(Motion.quick, value: browser.missed)
         .onAppear(perform: focus)
@@ -136,7 +143,9 @@ struct FindBar: View {
     private func focus() {
         focused = true
         DispatchQueue.main.async {
-            if !focused { focused = true }
+            if !focused {
+                focused = true
+            }
         }
     }
 

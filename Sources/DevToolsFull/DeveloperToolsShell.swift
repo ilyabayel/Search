@@ -18,24 +18,37 @@ enum DeveloperDrawerTool: String, CaseIterable, Identifiable {
     case developerResources = "Developer resources"
     case quickSource = "Quick source"
 
-    var id: Self { self }
+    var id: Self {
+        self
+    }
 
     /// The name shown. Chrome renamed Network request blocking to Request
     /// conditions when it added per-pattern throttling; the raw value
     /// stays because saved drawer tabs are stored by it.
-    var title: String { self == .requestBlocking ? "Request conditions" : rawValue }
+    var title: String {
+        self == .requestBlocking ? "Request conditions" : rawValue
+    }
 
     var icon: String {
         switch self {
-        case .console: "apple.terminal"
-        case .search: "magnifyingglass"
-        case .networkConditions: "wifi"
-        case .requestBlocking: "hand.raised"
-        case .coverage: "chart.bar.doc.horizontal"
-        case .cssOverview: "paintpalette"
-        case .issues: "exclamationmark.bubble"
-        case .developerResources: "doc.on.doc"
-        case .quickSource: "doc.plaintext"
+        case .console:
+            "apple.terminal"
+        case .search:
+            "magnifyingglass"
+        case .networkConditions:
+            "wifi"
+        case .requestBlocking:
+            "hand.raised"
+        case .coverage:
+            "chart.bar.doc.horizontal"
+        case .cssOverview:
+            "paintpalette"
+        case .issues:
+            "exclamationmark.bubble"
+        case .developerResources:
+            "doc.on.doc"
+        case .quickSource:
+            "doc.plaintext"
         }
     }
 }
@@ -48,15 +61,18 @@ enum DeveloperDrawerItem: Hashable, Identifiable {
 
     var id: String {
         switch self {
-        case .tool(let tool): "tool:" + tool.rawValue
-        case .panel(let panel): "panel:" + panel.rawValue
+        case .tool(let tool):
+            "tool:" + tool.rawValue
+        case .panel(let panel):
+            "panel:" + panel.rawValue
         }
     }
 
     init?(id: String) {
         if id.hasPrefix("tool:"), let tool = DeveloperDrawerTool(rawValue: String(id.dropFirst(5))) {
             self = .tool(tool)
-        } else if id.hasPrefix("panel:"), let panel = DeveloperPanel(rawValue: String(id.dropFirst(6))),
+        } else if id.hasPrefix("panel:"),
+                  let panel = DeveloperPanel(rawValue: String(id.dropFirst(6))),
                   panel.drawerTool == nil {
             self = .panel(panel)
         } else {
@@ -66,15 +82,19 @@ enum DeveloperDrawerItem: Hashable, Identifiable {
 
     var title: String {
         switch self {
-        case .tool(let tool): tool.title
-        case .panel(let panel): panel.rawValue
+        case .tool(let tool):
+            tool.title
+        case .panel(let panel):
+            panel.rawValue
         }
     }
 
     var icon: String {
         switch self {
-        case .tool(let tool): tool.icon
-        case .panel(let panel): panel.icon
+        case .tool(let tool):
+            tool.icon
+        case .panel(let panel):
+            panel.icon
         }
     }
 }
@@ -82,15 +102,28 @@ enum DeveloperDrawerItem: Hashable, Identifiable {
 extension DeveloperPanel {
     /// A drawer tool rather than a panel: none since the device toolbar
     /// took Rendering and Sensors.
-    var drawerTool: DeveloperDrawerTool? { nil }
+    var drawerTool: DeveloperDrawerTool? {
+        nil
+    }
 
     /// The main strip's panels in Chrome's order.
-    static let strip: [DeveloperPanel] = [.elements, .console, .sources, .network, .performance, .memory, .storage,
-                                          .lighthouse, .recorder]
+    static let strip: [DeveloperPanel] = [
+        .elements,
+        .console,
+        .sources,
+        .network,
+        .performance,
+        .memory,
+        .storage,
+        .lighthouse,
+        .recorder,
+    ]
 
     /// Chrome's permanent panels (Elements, Console, Sources, Network) can't
     /// be closed or moved to the drawer; the others can.
-    var closeable: Bool { ![.elements, .console, .sources, .network].contains(self) }
+    var closeable: Bool {
+        ![.elements, .console, .sources, .network].contains(self)
+    }
 }
 
 /// The main strip: which panels it shows, in the order dragged to.
@@ -101,14 +134,18 @@ struct DeveloperPanelLayout: Equatable {
     /// Panels moved to the drawer.
     var inDrawer = Set<DeveloperPanel>()
 
-    var shown: [DeveloperPanel] { order.filter { !closed.contains($0) && !inDrawer.contains($0) } }
+    var shown: [DeveloperPanel] {
+        order.filter { !closed.contains($0) && !inDrawer.contains($0) }
+    }
 
     /// The saved order, with unknown names dropped and panels added since
     /// put back where Chrome's order has them.
     static func normalized(_ names: [String]) -> [DeveloperPanel] {
         var order: [DeveloperPanel] = []
         for name in names {
-            if let panel = DeveloperPanel(rawValue: name), DeveloperPanel.strip.contains(panel), !order.contains(panel) {
+            if let panel = DeveloperPanel(rawValue: name),
+               DeveloperPanel.strip.contains(panel),
+               !order.contains(panel) {
                 order.append(panel)
             }
         }
@@ -123,7 +160,11 @@ struct DeveloperPanelLayout: Equatable {
 
     /// A tab dropped on another takes its place, as dragging a tab does in Chrome.
     mutating func move(_ panel: DeveloperPanel, to target: DeveloperPanel) {
-        guard panel != target, let from = order.firstIndex(of: panel), let to = order.firstIndex(of: target) else { return }
+        guard panel != target,
+              let from = order.firstIndex(of: panel),
+              let to = order.firstIndex(of: target) else {
+            return
+        }
         order.remove(at: from)
         order.insert(panel, at: to)
     }
@@ -134,8 +175,12 @@ enum DeveloperTabStrip {
     /// The tab before or after the current one, wrapping round, as ⌘[ and
     /// ⌘] step through the panels in Chrome. No current tab starts at the first.
     static func step<Item: Equatable>(_ tabs: [Item], from current: Item?, by offset: Int) -> Item? {
-        guard !tabs.isEmpty else { return nil }
-        guard let current, let index = tabs.firstIndex(of: current) else { return tabs.first }
+        guard !tabs.isEmpty else {
+            return nil
+        }
+        guard let current, let index = tabs.firstIndex(of: current) else {
+            return tabs.first
+        }
         let count = tabs.count
         return tabs[((index + offset) % count + count) % count]
     }
@@ -143,17 +188,26 @@ enum DeveloperTabStrip {
     /// Which tabs fit in the strip and which go under », as in Chrome's
     /// TabbedPane: tabs in order until the room runs out, and the selected
     /// tab always shown, in place of the last one that fit if need be.
-    static func overflow(widths: [CGFloat], available: CGFloat, selected: Int?, chevron: CGFloat,
-                         spacing: CGFloat = 2) -> (shown: [Int], hidden: [Int]) {
+    static func overflow(
+        widths: [CGFloat],
+        available: CGFloat,
+        selected: Int?,
+        chevron: CGFloat,
+        spacing: CGFloat = 2
+    ) -> (shown: [Int], hidden: [Int]) {
         let all = Array(widths.indices)
         let total = widths.reduce(0, +) + spacing * CGFloat(max(0, widths.count - 1))
-        if total <= available { return (all, []) }
+        if total <= available {
+            return (all, [])
+        }
         let room = max(0, available - chevron - spacing)
         var shown: [Int] = []
         var used: CGFloat = 0
         for index in all {
             let width = widths[index] + (shown.isEmpty ? 0 : spacing)
-            guard used + width <= room else { break }
+            guard used + width <= room else {
+                break
+            }
             shown.append(index)
             used += width
         }
@@ -189,9 +243,12 @@ enum DeveloperIssueCounts {
         var errors = 0, warnings = 0
         for line in lines {
             switch line.level {
-            case "error": errors += max(1, line.repeatCount)
-            case "warning": warnings += max(1, line.repeatCount)
-            default: break
+            case "error":
+                errors += max(1, line.repeatCount)
+            case "warning":
+                warnings += max(1, line.repeatCount)
+            default:
+                break
             }
         }
         return (errors, warnings)
@@ -205,7 +262,9 @@ enum DeveloperToolsZoom {
 
     /// The next level in, or out, from the one nearest `scale`; 0 is 100%.
     static func zoomed(_ scale: CGFloat, by step: Int) -> CGFloat {
-        guard step != 0 else { return 1 }
+        guard step != 0 else {
+            return 1
+        }
         let nearest = levels.indices.min { abs(levels[$0] - scale) < abs(levels[$1] - scale) } ?? 5
         let index = min(max(0, nearest + (step > 0 ? 1 : -1)), levels.count - 1)
         return levels[index]
@@ -238,12 +297,14 @@ final class DeveloperToolsShell: ObservableObject {
     }
     /// The drawer's tabs, Console first, as Chrome opens it.
     @Published private(set) var drawerTabs: [DeveloperDrawerItem] = {
-        let saved = (DevDefaults.store.stringArray(forKey: DeveloperToolsShell.drawerTabsKey) ?? []).compactMap(DeveloperDrawerItem.init(id:))
+        let saved = (DevDefaults.store.stringArray(forKey: DeveloperToolsShell.drawerTabsKey) ?? [])
+            .compactMap(DeveloperDrawerItem.init(id:))
         return saved.contains(.tool(.console)) ? saved : [.tool(.console)] + saved
     }() {
         didSet { DevDefaults.store.set(drawerTabs.map(\.id), forKey: Self.drawerTabsKey) }
     }
-    @Published var drawerSelection: DeveloperDrawerItem = DevDefaults.store.string(forKey: DeveloperToolsShell.drawerSelectionKey)
+    @Published var drawerSelection: DeveloperDrawerItem = DevDefaults.store
+        .string(forKey: DeveloperToolsShell.drawerSelectionKey)
         .flatMap(DeveloperDrawerItem.init(id:)) ?? .tool(.console) {
         didSet { DevDefaults.store.set(drawerSelection.id, forKey: Self.drawerSelectionKey) }
     }
@@ -260,9 +321,16 @@ final class DeveloperToolsShell: ObservableObject {
         didSet { DevDefaults.store.set(Double(scale), forKey: Self.scaleKey) }
     }
     @Published var panels = DeveloperPanelLayout(
-        order: DeveloperPanelLayout.normalized(DevDefaults.store.stringArray(forKey: DeveloperToolsShell.orderKey) ?? []),
-        closed: Set((DevDefaults.store.stringArray(forKey: DeveloperToolsShell.closedKey) ?? []).compactMap(DeveloperPanel.init).filter(\.closeable)),
-        inDrawer: Set((DevDefaults.store.stringArray(forKey: DeveloperToolsShell.inDrawerKey) ?? []).compactMap(DeveloperPanel.init).filter(\.closeable))
+        order: DeveloperPanelLayout
+            .normalized(DevDefaults.store.stringArray(forKey: DeveloperToolsShell.orderKey) ?? []),
+        closed: Set(
+            (DevDefaults.store.stringArray(forKey: DeveloperToolsShell.closedKey) ?? [])
+                .compactMap(DeveloperPanel.init).filter(\.closeable)
+        ),
+        inDrawer: Set(
+            (DevDefaults.store.stringArray(forKey: DeveloperToolsShell.inDrawerKey) ?? [])
+                .compactMap(DeveloperPanel.init).filter(\.closeable)
+        )
     ) {
         didSet {
             DevDefaults.store.set(panels.order.map(\.rawValue), forKey: Self.orderKey)
@@ -294,11 +362,15 @@ final class DeveloperToolsShell: ObservableObject {
     // MARK: Drawer
 
     /// Esc: the drawer up, or put away.
-    func toggleDrawer() { drawerOpen.toggle() }
+    func toggleDrawer() {
+        drawerOpen.toggle()
+    }
 
     /// Opens the drawer at a tab, adding it after the others if new.
     func showDrawer(_ item: DeveloperDrawerItem) {
-        if !drawerTabs.contains(item) { drawerTabs.append(item) }
+        if !drawerTabs.contains(item) {
+            drawerTabs.append(item)
+        }
         drawerSelection = item
         drawerOpen = true
     }
@@ -306,10 +378,16 @@ final class DeveloperToolsShell: ObservableObject {
     /// A drawer tab's ×. The Console stays, as in Chrome; a panel goes back
     /// to the main strip.
     func closeDrawerTab(_ item: DeveloperDrawerItem) {
-        guard item != .tool(.console), let index = drawerTabs.firstIndex(of: item) else { return }
+        guard item != .tool(.console), let index = drawerTabs.firstIndex(of: item) else {
+            return
+        }
         drawerTabs.remove(at: index)
-        if case .panel(let panel) = item { panels.inDrawer.remove(panel) }
-        if drawerSelection == item { drawerSelection = drawerTabs[max(0, index - 1)] }
+        if case .panel(let panel) = item {
+            panels.inDrawer.remove(panel)
+        }
+        if drawerSelection == item {
+            drawerSelection = drawerTabs[max(0, index - 1)]
+        }
     }
 
     // MARK: Panels
@@ -326,19 +404,25 @@ final class DeveloperToolsShell: ObservableObject {
             showDrawer(.panel(panel))
             return true
         }
-        if panels.closed.contains(panel) { panels.closed.remove(panel) }
+        if panels.closed.contains(panel) {
+            panels.closed.remove(panel)
+        }
         return false
     }
 
     /// A tab's context menu › Close.
     func closePanel(_ panel: DeveloperPanel) {
-        guard panel.closeable else { return }
+        guard panel.closeable else {
+            return
+        }
         panels.closed.insert(panel)
     }
 
     /// A tab's context menu › Move to bottom.
     func movePanelToDrawer(_ panel: DeveloperPanel) {
-        guard panel.closeable else { return }
+        guard panel.closeable else {
+            return
+        }
         panels.inDrawer.insert(panel)
         panels.closed.remove(panel)
         showDrawer(.panel(panel))
@@ -350,13 +434,17 @@ final class DeveloperToolsShell: ObservableObject {
         panels.closed.remove(panel)
         if let index = drawerTabs.firstIndex(of: .panel(panel)) {
             drawerTabs.remove(at: index)
-            if drawerSelection == .panel(panel) { drawerSelection = drawerTabs[max(0, index - 1)] }
+            if drawerSelection == .panel(panel) {
+                drawerSelection = drawerTabs[max(0, index - 1)]
+            }
         }
     }
 
     // MARK: Zoom
 
-    func zoom(by step: Int) { scale = DeveloperToolsZoom.zoomed(scale, by: step) }
+    func zoom(by step: Int) {
+        scale = DeveloperToolsZoom.zoomed(scale, by: step)
+    }
 
     // MARK: Command menu
 

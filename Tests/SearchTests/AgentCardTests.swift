@@ -20,8 +20,13 @@ final class AgentCardTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        for window in windows { window.contentView = nil; window.close() }
-        for browser in browsers { browser.closeAll() }
+        for window in windows {
+            window.contentView = nil
+            window.close()
+        }
+        for browser in browsers {
+            browser.closeAll()
+        }
         restore?()
         AgentControl.shared.showForTest(nil)
         Updater.shared.setStageForTest(.none)
@@ -37,7 +42,8 @@ final class AgentCardTests: XCTestCase {
     /// it too (ViewThatFits). Narrower, the icon alone stands for it, never
     /// a cut name, and still fits beside Stop at the least.
     func testTheNameIsNeverCut() {
-        let stop = ("Stop" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium)]).width + 14
+        let stop = ("Stop" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium)])
+            .width + 14
         for size in [CGFloat(12.5), 14] {
             let name = ("Claude Code" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width
             let room = 176 - 20 - 10 - 6 - 8 - stop
@@ -50,11 +56,25 @@ final class AgentCardTests: XCTestCase {
     func testDrawn() async throws {
         _ = NSApplication.shared
         let prefs = Shared.prefs
-        let before = (prefs.sidebar, prefs.glass, prefs.showsUpdateReady, prefs.updateHiddenBuild, prefs.sideHides,
-                      prefs.sidePosition, prefs.sideWidth)
+        let before = (
+            prefs.sidebar,
+            prefs.glass,
+            prefs.showsUpdateReady,
+            prefs.updateHiddenBuild,
+            prefs.sideHides,
+            prefs.sidePosition,
+            prefs.sideWidth
+        )
         restore = {
-            (prefs.sidebar, prefs.glass, prefs.showsUpdateReady, prefs.updateHiddenBuild, prefs.sideHides,
-             prefs.sidePosition, prefs.sideWidth) = before
+            (
+                prefs.sidebar,
+                prefs.glass,
+                prefs.showsUpdateReady,
+                prefs.updateHiddenBuild,
+                prefs.sideHides,
+                prefs.sidePosition,
+                prefs.sideWidth
+            ) = before
         }
         prefs.sideHides = false
         prefs.sidePosition = .left
@@ -99,7 +119,12 @@ final class AgentCardTests: XCTestCase {
                 }
 
                 prefs.sidebar = false
-                let strip = try show(Strip(browser: browser, prefs: prefs), width: 900, height: Metrics.strip, dark: dark)
+                let strip = try show(
+                    Strip(browser: browser, prefs: prefs),
+                    width: 900,
+                    height: Metrics.strip,
+                    dark: dark
+                )
                 updater.setStageForTest(.none)
                 agents.showForTest(nil)
                 let top = try await picture(strip, nil)
@@ -119,8 +144,15 @@ final class AgentCardTests: XCTestCase {
     // MARK: - drawing
 
     private func release(_ build: Int) -> Updater.Release {
-        Updater.Release(version: "9.\(build)", build: build, archive: URL(fileURLWithPath: "/dev/null"),
-                        dmg: URL(fileURLWithPath: "/dev/null"), sha256: nil, notes: nil, minimumSystemVersion: nil)
+        Updater.Release(
+            version: "9.\(build)",
+            build: build,
+            archive: URL(fileURLWithPath: "/dev/null"),
+            dmg: URL(fileURLWithPath: "/dev/null"),
+            sha256: nil,
+            notes: nil,
+            minimumSystemVersion: nil
+        )
     }
 
     private struct Column: View {
@@ -128,7 +160,9 @@ final class AgentCardTests: XCTestCase {
         @ObservedObject var prefs: Preferences
         var body: some View {
             ZStack {
-                if prefs.glass { GlassGround(prefs: prefs, look: nil) }
+                if prefs.glass {
+                    GlassGround(prefs: prefs, look: nil)
+                }
                 SideBar(browser: browser, prefs: prefs, onDrag: { _ in })
             }
         }
@@ -139,7 +173,11 @@ final class AgentCardTests: XCTestCase {
         @ObservedObject var prefs: Preferences
         var body: some View {
             ZStack {
-                if prefs.glass { GlassGround(prefs: prefs, look: nil) } else { Palette.ground }
+                if prefs.glass {
+                    GlassGround(prefs: prefs, look: nil)
+                } else {
+                    Palette.ground
+                }
                 TabBar(browser: browser)
             }
         }
@@ -149,8 +187,12 @@ final class AgentCardTests: XCTestCase {
 
     private func show<V: View>(_ view: V, width: CGFloat, height: CGFloat, dark: Bool) throws -> NSHostingView<V> {
         let host = NSHostingView(rootView: view)
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host
@@ -160,7 +202,9 @@ final class AgentCardTests: XCTestCase {
     }
 
     private func close(_ host: NSView) {
-        guard let window = host.window else { return }
+        guard let window = host.window else {
+            return
+        }
         window.contentView = nil
         window.close()
         windows.removeAll { $0 === window }
@@ -179,16 +223,23 @@ final class AgentCardTests: XCTestCase {
     }
 
     private func differs(_ a: Picture, _ b: Picture, rows: Range<Int>? = nil) -> Int {
-        guard a.rep.pixelsWide == b.rep.pixelsWide, a.rep.pixelsHigh == b.rep.pixelsHigh else { return Int.max }
+        guard a.rep.pixelsWide == b.rep.pixelsWide, a.rep.pixelsHigh == b.rep.pixelsHigh else {
+            return Int.max
+        }
         let scale = Int(a.rep.pixelsWide) / max(1, Int(a.rep.size.width))
-        let ys = rows.map { max(0, $0.lowerBound * scale)..<min(a.rep.pixelsHigh, $0.upperBound * scale) } ?? 0..<a.rep.pixelsHigh
+        let ys = rows.map { max(0, $0.lowerBound * scale)..<min(a.rep.pixelsHigh, $0.upperBound * scale) } ?? 0..<a.rep
+            .pixelsHigh
         var count = 0
         for y in stride(from: ys.lowerBound, to: ys.upperBound, by: 1) {
             for x in 0..<a.rep.pixelsWide {
                 guard let p = a.rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-                      let q = b.rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                      let q = b.rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else {
+                    continue
+                }
                 if abs(p.redComponent - q.redComponent) + abs(p.greenComponent - q.greenComponent)
-                    + abs(p.blueComponent - q.blueComponent) > 0.06 { count += 1 }
+                    + abs(p.blueComponent - q.blueComponent) > 0.06 {
+                    count += 1
+                }
             }
         }
         return count

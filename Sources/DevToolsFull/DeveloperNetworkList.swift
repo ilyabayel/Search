@@ -12,23 +12,33 @@ enum DeveloperNetworkKeyboard {
     /// one at `index` (nil when none is chosen); `page` rows make a page.
     /// Nil when there is nothing to choose.
     static func index(after move: Move, from index: Int?, count: Int, page: Int) -> Int? {
-        guard count > 0 else { return nil }
+        guard count > 0 else {
+            return nil
+        }
         let page = max(1, page)
         let last = count - 1
         guard let index, index >= 0, index <= last else {
             // Nothing chosen yet: the keys start at the end they point to.
             switch move {
-            case .up, .pageUp, .end: return last
-            case .down, .pageDown, .home: return 0
+            case .up, .pageUp, .end:
+                return last
+            case .down, .pageDown, .home:
+                return 0
             }
         }
         switch move {
-        case .up: return max(0, index - 1)
-        case .down: return min(last, index + 1)
-        case .pageUp: return max(0, index - page)
-        case .pageDown: return min(last, index + page)
-        case .home: return 0
-        case .end: return last
+        case .up:
+            return max(0, index - 1)
+        case .down:
+            return min(last, index + 1)
+        case .pageUp:
+            return max(0, index - page)
+        case .pageDown:
+            return min(last, index + page)
+        case .home:
+            return 0
+        case .end:
+            return last
         }
     }
 }
@@ -41,8 +51,11 @@ enum DeveloperNetworkInitiators {
     static let depth = 10
 
     /// The addresses that led to `request`, the first page first.
-    static func ancestors(of request: DeveloperToolsSession.Request, initiator: String? = nil,
-                          in all: [DeveloperToolsSession.Request]) -> [String] {
+    static func ancestors(
+        of request: DeveloperToolsSession.Request,
+        initiator: String? = nil,
+        in all: [DeveloperToolsSession.Request]
+    ) -> [String] {
         let parents = parentsByURL(all)
         var ancestors: [String] = []
         var next = initiator ?? request.initiatorURL
@@ -55,8 +68,11 @@ enum DeveloperNetworkInitiators {
 
     /// As Chrome's Initiator tab draws it: the requests that led here, this
     /// one, then the requests it started.
-    static func chain(for request: DeveloperToolsSession.Request, initiator: String? = nil,
-                      in all: [DeveloperToolsSession.Request]) -> [(url: String, depth: Int, current: Bool)] {
+    static func chain(
+        for request: DeveloperToolsSession.Request,
+        initiator: String? = nil,
+        in all: [DeveloperToolsSession.Request]
+    ) -> [(url: String, depth: Int, current: Bool)] {
         let ancestors = ancestors(of: request, initiator: initiator, in: all)
         var chain = ancestors.enumerated().map { (url: $1, depth: $0, current: false) }
         chain.append((url: request.url, depth: ancestors.count, current: true))
@@ -68,14 +84,18 @@ enum DeveloperNetworkInitiators {
     /// Shift-hover in Chrome's list: the requests on `request`'s initiator
     /// chain (green), and every request it led to, directly or through
     /// others (red). The request itself is in neither.
-    static func graph(for request: DeveloperToolsSession.Request,
-                      in all: [DeveloperToolsSession.Request]) -> (initiators: Set<String>, initiated: Set<String>) {
+    static func graph(
+        for request: DeveloperToolsSession.Request,
+        in all: [DeveloperToolsSession.Request]
+    ) -> (initiators: Set<String>, initiated: Set<String>) {
         let parents = parentsByURL(all)
         let up = Set(ancestors(of: request, in: all))
         var initiators = Set<String>()
         var initiated = Set<String>()
         for other in all where other.id != request.id {
-            if up.contains(other.url) { initiators.insert(other.id) }
+            if up.contains(other.url) {
+                initiators.insert(other.id)
+            }
             // Up from the other request: does its chain pass through this one?
             var next = other.initiatorURL
             var seen = Set<String>()

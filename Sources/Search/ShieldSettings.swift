@@ -57,23 +57,31 @@ struct ShieldSettings: View {
                     .frame(height: 100)
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
                     .accessibilityLabel("My filters")
-                Text("Enter one filter per line. Exceptions apply to custom filters only. Use Sites it's off for to turn off all Shield blocking for a site.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Enter one filter per line. Exceptions apply to custom filters only. Use Sites it's off for to turn off all Shield blocking for a site."
+                )
+                .font(.system(size: 11.5))
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .onAppear { draft = custom.myFilters }
             .onChange(of: custom.myFilters) { old, new in
-                if draft == old { draft = new }
+                if draft == old {
+                    draft = new
+                }
             }
             Rule()
             Line("Filter subscriptions", "Add an HTTPS filter list URL.") {
                 HStack(spacing: 8) {
-                    TextField("Filter list URL", text: $listURL, prompt: Text(verbatim: "https://example.com/filters.txt"))
-                        .frame(maxWidth: 160)
-                        .onSubmit(addList)
+                    TextField(
+                        "Filter list URL",
+                        text: $listURL,
+                        prompt: Text(verbatim: "https://example.com/filters.txt")
+                    )
+                    .frame(maxWidth: 160)
+                    .onSubmit(addList)
                     Pill("Add", action: addList)
                         .fixedSize(horizontal: true, vertical: false)
                         .disabled(newList == nil)
@@ -87,9 +95,11 @@ struct ShieldSettings: View {
                 }
             }
             Rule()
-            Line("\(custom.ruleCount) rules, \(custom.skippedCount) skipped",
-                 custom.trouble ?? (custom.refreshing ? "Updating subscriptions…"
-                    : (custom.compiling ? "Preparing filters, this can take a few minutes…" : nil))) {
+            Line(
+                "\(custom.ruleCount) rules, \(custom.skippedCount) skipped",
+                custom.trouble ?? (custom.refreshing ? "Updating subscriptions…"
+                    : (custom.compiling ? "Preparing filters, this can take a few minutes…" : nil))
+            ) {
                 Pill("Update now") { custom.updateNow() }
                     .disabled(custom.lists.isEmpty || custom.refreshing)
             }
@@ -97,13 +107,17 @@ struct ShieldSettings: View {
     }
 
     private func addSite() {
-        guard let host = newSite else { return }
+        guard let host = newSite else {
+            return
+        }
         shield.pause(host, true)
         site = ""
     }
 
     private func addList() {
-        guard let url = newList else { return }
+        guard let url = newList else {
+            return
+        }
         custom.add(url)
         listURL = ""
     }
@@ -111,7 +125,9 @@ struct ShieldSettings: View {
     private func listStatus(_ list: String) -> String? {
         let date = custom.lastUpdated[list]?.formatted(date: .abbreviated, time: .shortened)
         if let trouble = custom.listTrouble[list] {
-            if let date { return "\(trouble). Last updated \(date)" }
+            if let date {
+                return "\(trouble). Last updated \(date)"
+            }
             return trouble
         }
         return date.map { "Last updated \($0)" }

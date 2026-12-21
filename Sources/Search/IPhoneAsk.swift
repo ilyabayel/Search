@@ -46,9 +46,12 @@ enum IPhoneAsk {
 
         var source: OptIn.Source {
             switch self {
-            case .about: return .about
-            case .help: return .help
-            case .newTab: return .newTab
+            case .about:
+                return .about
+            case .help:
+                return .help
+            case .newTab:
+                return .newTab
             }
         }
     }
@@ -66,14 +69,20 @@ enum IPhoneAsk {
     /// Whether a blank tab offers it now: while open, and for the first
     /// `newTabDays` days after a blank tab first showed it.
     static func onNewTab(_ store: UserDefaults = Store.settings, now: Date = Date()) -> Bool {
-        guard open(store) else { return false }
-        guard let since = store.object(forKey: newTabSinceKey) as? Date else { return true }
+        guard open(store) else {
+            return false
+        }
+        guard let since = store.object(forKey: newTabSinceKey) as? Date else {
+            return true
+        }
         return now.timeIntervalSince(since) < TimeInterval(newTabDays) * 86_400
     }
 
     /// The first time a blank tab shows it: the days count from here.
     static func seenOnNewTab(_ store: UserDefaults = Store.settings, now: Date = Date()) {
-        if store.object(forKey: newTabSinceKey) == nil { store.set(now, forKey: newTabSinceKey) }
+        if store.object(forKey: newTabSinceKey) == nil {
+            store.set(now, forKey: newTabSinceKey)
+        }
     }
 
     /// Whether this window's blank tab draws the line: the tab in front is
@@ -115,7 +124,13 @@ struct IPhoneAskLine: View {
                                 .multilineTextAlignment(centred ? .center : .leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        OptInForm(source: spot.source, betaOnly: true, button: "Join", offersBeta: false, compact: true) { _ in
+                        OptInForm(
+                            source: spot.source,
+                            betaOnly: true,
+                            button: "Join",
+                            offersBeta: false,
+                            compact: true
+                        ) { _ in
                             thanked = true
                         }
                     }
@@ -146,19 +161,19 @@ struct IPhoneAskLine: View {
     /// "Get the beta · Not now".
     private var choices: some View {
         HStack(spacing: 6) {
-                        Button { asking = true } label: {
-                            Text(IPhoneAsk.action).underline()
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.ink)
-                        Text(verbatim: "·").font(.system(size: 11.5)).foregroundStyle(Palette.faint)
-                        Button { IPhoneAsk.dismiss() } label: {
-                            Text(IPhoneAsk.notNow)
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.faint)
+            Button { asking = true } label: {
+                Text(IPhoneAsk.action).underline()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11.5))
+            .foregroundStyle(Palette.ink)
+            Text(verbatim: "·").font(.system(size: 11.5)).foregroundStyle(Palette.faint)
+            Button { IPhoneAsk.dismiss() } label: {
+                Text(IPhoneAsk.notNow)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11.5))
+            .foregroundStyle(Palette.faint)
         }
         .lineLimit(1)
         .fixedSize()
@@ -225,10 +240,16 @@ struct IPhoneAskCard: View {
     private var watching: NSObjectProtocol?
 
     private init() {
-        watching = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+        watching = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
             MainActor.assumeIsolated {
                 let now = IPhoneAsk.open()
-                if IPhoneAskWatch.shared.open != now { IPhoneAskWatch.shared.open = now }
+                if IPhoneAskWatch.shared.open != now {
+                    IPhoneAskWatch.shared.open = now
+                }
             }
         }
     }

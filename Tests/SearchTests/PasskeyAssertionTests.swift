@@ -35,8 +35,12 @@ final class PasskeyAssertionTests: XCTestCase {
     private func reply(from got: ASAuthorizationPublicKeyCredentialAssertion) -> [String: Any] {
         // Exercise the native protocol's implicitly unwrapped userID, as the delegate does.
         Passkeys.assertionReply(
-            id: got.credentialID, clientData: got.rawClientDataJSON, authenticatorData: got.rawAuthenticatorData,
-            signature: got.signature, user: got.userID, attachment: "cross-platform"
+            id: got.credentialID,
+            clientData: got.rawClientDataJSON,
+            authenticatorData: got.rawAuthenticatorData,
+            signature: got.signature,
+            user: got.userID,
+            attachment: "cross-platform"
         )
     }
 }
@@ -48,9 +52,17 @@ private final class Assertion: NSObject, ASAuthorizationPublicKeyCredentialAsser
     var rawAuthenticatorData: Data! = Data([3])
     var signature: Data! = Data([4])
     var userID: Data!
-    static var supportsSecureCoding: Bool { true }
-    override init() { super.init() }
-    required init?(coder: NSCoder) { nil }
+    static var supportsSecureCoding: Bool {
+        true
+    }
+    override init() {
+        super.init()
+    }
+    required init?(coder: NSCoder) {
+        nil
+    }
     func encode(with coder: NSCoder) {}
-    func copy(with zone: NSZone? = nil) -> Any { self }
+    func copy(with zone: NSZone? = nil) -> Any {
+        self
+    }
 }

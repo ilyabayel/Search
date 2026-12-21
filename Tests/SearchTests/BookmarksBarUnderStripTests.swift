@@ -14,9 +14,14 @@ import XCTest
 /// the bar stays at the top. A window off every screen: nothing is seen.
 @MainActor
 final class BookmarksBarUnderStripTests: XCTestCase {
-    override class func setUp() { TestWorld.enter(); super.setUp() }
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(300)) }
+    private func settle() async throws {
+        try await Task.sleep(for: .milliseconds(300))
+    }
 
     private struct Case {
         var sidebar = false
@@ -34,11 +39,20 @@ final class BookmarksBarUnderStripTests: XCTestCase {
 
     /// The bar's bookmarks as laid out in a window, each from the window's
     /// top, with the strip's height and what the menu bar pushed down.
-    private func laidOut(_ setup: Case) async throws -> (tops: [CGFloat], strip: CGFloat, push: CGFloat, page: CGFloat) {
+    private func laidOut(_ setup: Case) async throws
+        -> (tops: [CGFloat], strip: CGFloat, push: CGFloat, page: CGFloat) {
         _ = NSApplication.shared
         let prefs = Shared.prefs
-        let saved = (prefs.sidebar, prefs.bookmarksBar, prefs.bookmarksNewTabOnly, prefs.bookmarksIconsOnly,
-                     prefs.addressLine, prefs.showsAddress, prefs.compactStrip, prefs.lightsInFullScreen)
+        let saved = (
+            prefs.sidebar,
+            prefs.bookmarksBar,
+            prefs.bookmarksNewTabOnly,
+            prefs.bookmarksIconsOnly,
+            prefs.addressLine,
+            prefs.showsAddress,
+            prefs.compactStrip,
+            prefs.lightsInFullScreen
+        )
         let savedRow = (prefs.addressPlace, prefs.sideHides, prefs.cards, prefs.welcomed)
         prefs.sidebar = setup.sidebar
         prefs.bookmarksBar = true
@@ -47,7 +61,9 @@ final class BookmarksBarUnderStripTests: XCTestCase {
         // As reported: no address above the page, nor in the strip.
         prefs.addressLine = setup.toolbar
         prefs.showsAddress = false
-        if setup.toolbar { prefs.addressPlace = .page }
+        if setup.toolbar {
+            prefs.addressPlace = .page
+        }
         prefs.sideHides = setup.sideHides
         prefs.cards = setup.cards
         prefs.welcomed = true
@@ -62,8 +78,12 @@ final class BookmarksBarUnderStripTests: XCTestCase {
         }
         XCTAssertEqual(marks.count, 3)
         browser.tabs.first?.restore(url: URL(string: "about:blank#bar")!, title: "Tab")
-        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 1000, height: 640),
-                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 1000, height: 640),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: ContentView(browser: browser))
         window.orderFrontRegardless()
@@ -71,15 +91,27 @@ final class BookmarksBarUnderStripTests: XCTestCase {
             ContentView.forget(browser)
             window.contentView = nil
             window.close()
-            for mark in marks { browser.bookmarks.remove(mark.id) }
+            for mark in marks {
+                browser.bookmarks.remove(mark.id)
+            }
             browser.revealInset = 0
             browser.fullScreen = false
             browser.closeAll()
-            (prefs.sidebar, prefs.bookmarksBar, prefs.bookmarksNewTabOnly, prefs.bookmarksIconsOnly,
-             prefs.addressLine, prefs.showsAddress, prefs.compactStrip, prefs.lightsInFullScreen) = saved
+            (
+                prefs.sidebar,
+                prefs.bookmarksBar,
+                prefs.bookmarksNewTabOnly,
+                prefs.bookmarksIconsOnly,
+                prefs.addressLine,
+                prefs.showsAddress,
+                prefs.compactStrip,
+                prefs.lightsInFullScreen
+            ) = saved
             (prefs.addressPlace, prefs.sideHides, prefs.cards, prefs.welcomed) = savedRow
         }
-        for mark in marks { Bench.barFrames[mark.id] = nil }
+        for mark in marks {
+            Bench.barFrames[mark.id] = nil
+        }
         try await settle()
         window.contentView?.layoutSubtreeIfNeeded()
         try await settle()
@@ -92,8 +124,14 @@ final class BookmarksBarUnderStripTests: XCTestCase {
     }
 
     private static func stage(in view: NSView) -> NSView? {
-        if view is PaneStage || view is StageView { return view }
-        for sub in view.subviews { if let found = stage(in: sub) { return found } }
+        if view is PaneStage || view is StageView {
+            return view
+        }
+        for sub in view.subviews {
+            if let found = stage(in: sub) {
+                return found
+            }
+        }
         return nil
     }
 
@@ -101,8 +139,16 @@ final class BookmarksBarUnderStripTests: XCTestCase {
         let (tops, strip, push, _) = try await laidOut(setup)
         XCTAssertGreaterThan(strip, BookmarksBar.height / 2, "\(what): the strip has a height to go under")
         for top in tops {
-            XCTAssertGreaterThanOrEqual(top, push + strip - 0.5, "\(what): a bookmark on the bar starts below the tabs' strip, not over it")
-            XCTAssertLessThan(top, push + strip + BookmarksBar.height, "\(what): and within the bar's own height under it")
+            XCTAssertGreaterThanOrEqual(
+                top,
+                push + strip - 0.5,
+                "\(what): a bookmark on the bar starts below the tabs' strip, not over it"
+            )
+            XCTAssertLessThan(
+                top,
+                push + strip + BookmarksBar.height,
+                "\(what): and within the bar's own height under it"
+            )
         }
     }
 
@@ -119,12 +165,17 @@ final class BookmarksBarUnderStripTests: XCTestCase {
     }
 
     func testUnderTheStripWithTheWindowButtonsBesideTheTabsInFullScreen() async throws {
-        try await assertUnderTheStrip(Case(fullScreen: true, lightsInFullScreen: true), "full screen, buttons beside the tabs")
+        try await assertUnderTheStrip(
+            Case(fullScreen: true, lightsInFullScreen: true),
+            "full screen, buttons beside the tabs"
+        )
     }
 
     func testUnderTheStripWithTheMenuBarDownInFullScreen() async throws {
-        try await assertUnderTheStrip(Case(fullScreen: true, lightsInFullScreen: true, reveal: 24),
-                                      "full screen, menu bar down")
+        try await assertUnderTheStrip(
+            Case(fullScreen: true, lightsInFullScreen: true, reveal: 24),
+            "full screen, menu bar down"
+        )
     }
 
     func testBesideTheColumnTheBarStaysAtTheTop() async throws {
@@ -152,13 +203,17 @@ final class BookmarksBarUnderStripTests: XCTestCase {
     }
 
     func testUnderTheAddressRowWithTheColumnHidden() async throws {
-        try await assertUnderTheAddressRow(Case(sidebar: true, toolbar: true, folded: true, sideHides: true, cards: false),
-                                           "column hidden, page edge to edge")
+        try await assertUnderTheAddressRow(
+            Case(sidebar: true, toolbar: true, folded: true, sideHides: true, cards: false),
+            "column hidden, page edge to edge"
+        )
     }
 
     func testUnderTheAddressRowWithTheColumnHiddenAsACard() async throws {
-        try await assertUnderTheAddressRow(Case(sidebar: true, toolbar: true, folded: true, sideHides: true),
-                                           "column hidden, page as a card")
+        try await assertUnderTheAddressRow(
+            Case(sidebar: true, toolbar: true, folded: true, sideHides: true),
+            "column hidden, page as a card"
+        )
     }
 
     func testUnderTheAddressRowWithTheColumnFolded() async throws {
@@ -167,6 +222,9 @@ final class BookmarksBarUnderStripTests: XCTestCase {
 
     func testUnderTheAddressRowBesideTheColumn() async throws {
         try await assertUnderTheAddressRow(Case(sidebar: true, toolbar: true), "beside the column, as a card")
-        try await assertUnderTheAddressRow(Case(sidebar: true, toolbar: true, cards: false), "beside the column, edge to edge")
+        try await assertUnderTheAddressRow(
+            Case(sidebar: true, toolbar: true, cards: false),
+            "beside the column, edge to edge"
+        )
     }
 }
