@@ -1,4 +1,4 @@
-# Advisory review thresholds. Swift Quality uses .swiftlint.yml independently.
+# Advisory review thresholds. The strict check uses .swiftlint.yml independently.
 excluded:
   - .build
   - .swiftpm

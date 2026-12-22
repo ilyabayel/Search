@@ -31,8 +31,8 @@ Fixes and things every browser is expected to do (Tab moving between a form's fi
 
 ## Swift code quality
 
-From the repository root, install the same SwiftLint and SwiftFormat releases
-as CI into `.build/swift-tools` (no extra Swift package dependencies):
+From the repository root, install the pinned SwiftLint and SwiftFormat releases
+into `.build/swift-tools` (no extra Swift package dependencies):
 
 ```sh
 scripts/install-swift-tools
@@ -45,11 +45,13 @@ swiftformat --lint .            # check formatting without modifying files
 swiftformat Sources/Search/Fold.swift  # format a file you are editing
 ```
 
-Both checks run on pull requests and pushes to `main` and `develop`. Formatting uses four spaces,
+SwiftFormat also runs on pull requests and pushes to `main` and `develop`. No
+hosted job runs SwiftLint's strict check, so run it yourself before opening a
+pull request. Formatting uses four spaces,
 same-line opening braces, a 120-column wrapping target, and an explicit list
 of layout rules. SwiftLint checks unsafe optional access, delegate ownership,
 notification observers, collection operations and function complexity, among
-other rules. CI treats lint warnings as errors. See the [Swift API Design
+other rules. It treats warnings as errors. See the [Swift API Design
 Guidelines](https://www.swift.org/documentation/api-design-guidelines/) and
 [Airbnb Swift Style Guide](https://swift.airbnb.tech/) for the underlying
 principles.
@@ -59,7 +61,7 @@ existing complex functions and fixture or implementation invariants that
 need more targeted refactoring. SwiftLint flags new violations. Remove
 resolved baseline entries when cleaning up a file, and review baseline
 changes together with updates to the lint rules or tool versions. Avoid
-adding new suppressions simply to make CI pass.
+adding new suppressions simply to make the check pass.
 
 The informational `complexity-report` job identifies code worth reviewing
 against lower maintainability thresholds. Run

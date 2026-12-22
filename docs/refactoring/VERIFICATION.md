@@ -2,8 +2,15 @@
 
 The `Search Verification / search-verification` job runs for pull requests
 into and pushes to `main` and `develop`. The upstream repository uses `main`
-and the development fork also uses `develop`. Swift Quality continues to run
-independently on the same branches.
+and the development fork also uses `develop`. The Swift Format workflow runs
+independently on the same branches. Its `swift-format` job checks formatting
+and its `complexity-report` job publishes an advisory report.
+
+No hosted job runs strict SwiftLint. `074f3c1d` removed that step on 2026-12-20
+and renamed the Swift Quality workflow to Swift Format. Run
+`swiftlint lint --quiet` locally and record the result with each change.
+Dated evidence in these documents that names Swift Quality describes the
+checks of its time.
 
 ## Toolchain and timeout
 
@@ -18,7 +25,9 @@ The slowest measured clean build took 92.58 s, the separate test build
 211 s. The initial 20-minute job timeout allows over five times that for
 a smaller hosted machine, runner setup, compilation and separate test
 processes. This is provisional until the first hosted run supplies timings.
-Reassess the timeout on that host before making the check required.
+Reassess the timeout on that host before making the check required. As of
+2026-12-22 GitHub had not [assigned a machine](phases/02-address-session.md#hosted-runner)
+to this job, so do not require it yet.
 
 ## Reproduce locally
 
@@ -58,7 +67,7 @@ separate extension owners in a fresh process. Run it after building the tests:
 rtk proxy env SEARCH_TEST_SEPARATE_EXTENSIONS=1 swift test --skip-build --filter EngineSuggestTests/testTwoWindowsRequestThroughTheirExtensionProxyOwners
 ```
 
-To reproduce Swift Quality independently, follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
+To run SwiftFormat and strict SwiftLint, follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Dependency boundaries (F02)
 
@@ -100,17 +109,17 @@ string literals and excluded sources. The workflow also parsed as YAML.
 The hosted workflow run is pending.
 
 F02 is independently reversible by reverting the checker, fixtures and
-dependency-check workflow steps. The F01 build and focused tests and Swift
-Quality remain in place. No application source, user data or release packaging
+dependency-check workflow steps. The F01 build and focused tests and the
+Swift Format workflow remain in place. No application source, user data or release packaging
 changes are involved.
 
 ## Advisory complexity report (F03)
 
-The `Swift Quality / complexity-report` job publishes a Markdown report to
+The `Swift Format / complexity-report` job publishes a Markdown report to
 the job summary and as the `complexity-report` downloadable artifact. The
 findings are informational, including those above the strict rule thresholds.
-The existing `swift-quality` job still runs its strict SwiftLint baseline and
-SwiftFormat checks independently. Keep `complexity-report` optional in branch
+It does not enforce the strict SwiftLint configuration, which runs only
+locally. The `swift-format` job checks formatting independently. Keep `complexity-report` optional in branch
 protection. A failed report job or missing artifact is visible in Actions.
 
 The pinned SwiftLint 0.65.1 measures both the working tree and a detached
@@ -167,10 +176,10 @@ new findings locally. Both existing Swift Quality commands passed. A hosted
 PR run is pending.
 
 To remove F03 independently, remove the `complexity-report` job from
-`.github/workflows/swift-quality.yml` and revert its advisory configuration,
-script, fixtures and documentation. The existing Swift Quality and Search
-Verification jobs, their required-check settings and the strict baseline stay
-in place.
+`.github/workflows/swift-format.yml` and revert its advisory configuration,
+script, fixtures and documentation. The `swift-format` and
+`search-verification` jobs, their required-check settings and the strict
+baseline stay in place.
 
 ## Local verification · 2026-12-21 UTC
 
@@ -235,9 +244,9 @@ stabilization.
 Adding a workflow produces a check result. A maintainer must separately
 configure branch protection or a ruleset for each intended merge branch.
 After a successful hosted PR run, require the `search-verification` and
-`swift-quality` job checks, selecting the GitHub Actions source if offered.
+`swift-format` job checks, selecting the GitHub Actions source if offered.
 Neither job uses path filters. Verify an ordinary PR can receive both checks.
 
 Rollback the new gate by removing its required check in branch protection
-and reverting F01, while retaining the existing Swift Quality check. No
+and reverting F01, while retaining the `swift-format` check. No
 application data, package dependencies or release configuration is changed.

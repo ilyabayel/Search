@@ -191,11 +191,11 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded. A00's hosted runner check and lint correction remain, and no application code has changed. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded. The [hosted runner](#hosted-runner) is short of capacity, and no application code has changed. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
-**Hosted checks.** The phase closes after `search-verification` and `swift-format` pass on its final revision. On 2026-12-22 `swift-format` passed on `0f5fda5f`, while `search-verification` never started because no hosted runner accepted its `xcode-27` label. Runner capacity does not block a task. A00 finds out whether the fork can use that runner. If it cannot, the maintainer chooses another runner or accepts recorded local evidence before A07. No hosted job runs strict SwiftLint, although VERIFICATION.md and ARCHITECTURE.md describe one, so lint evidence is local.
+**Hosted checks.** The phase closes after `search-verification` and `swift-format` pass on its final revision. On 2026-12-22 `swift-format` passed on `0f5fda5f`, while `search-verification` has never started. GitHub had no machine for it in five attempts, which is [a capacity shortage](#hosted-runner) rather than a restriction on the fork. That does not block a task. If the job still cannot start by A07, the maintainer chooses another runner or accepts recorded local evidence. No hosted job runs strict SwiftLint, so lint evidence is local.
 
 ### A00 · Prepare the ground
 
@@ -329,6 +329,22 @@ PYTHON
 ```
 
 The tolerance for later tasks is the F00 baseline's span of **0.501 ms**. Phase 01 ended at 1.997 ms (1.757–2.160), so this is within tolerance of that record. Compare revisions side by side on this Mac, as the baseline requires, rather than against this table alone.
+
+##### Hosted runner
+
+Checked on 2026-12-22. **Nothing found bars the fork from `xcode-27`, but no job has yet been given one.** The fork is public with Actions enabled, and GitHub [lists the label](https://github.com/actions/runner-images#available-images) as a standard arm64 runner. Its image has Xcode 27.2 (27B52), the toolchain used here, on macOS 27.0.1.
+
+| Requested (UTC) | `xcode-27` | `macos-15`, same push |
+| --- | --- | --- |
+| 12:49 | Never acquired | Neither job acquired |
+| 13:34 | Never acquired | One of two acquired |
+| 13:50 | Never acquired | Not acquired |
+| 14:49 | Never acquired | Acquired after 10 minutes |
+| 17:23 | Never acquired | Not requested |
+
+Each failure ended after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". The first row is [run 51061609893](https://github.com/ilyabayel/Search/actions/runs/51061609893), the others are attempts of [run 51070763128](https://github.com/ilyabayel/Search/actions/runs/51070763128). GitHub attributes this to [a shortage of macOS arm64 machines](https://github.com/actions/runner-images/issues/15291) and says that repeating a job does not reliably help. Whether the job passes on that image, and within its 20 minutes, is therefore still unknown.
+
+`macos-26` is no substitute. It offers Xcode 26.6 at most, and GitHub reports the same shortage there. Retry with `rtk proxy gh run rerun 51070763128 -R ilyabayel/Search --failed`, or read the result of the next push.
 
 ### A01 · Capture current behavior
 
