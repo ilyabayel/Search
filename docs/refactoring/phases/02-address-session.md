@@ -1,0 +1,305 @@
+# Phase 02 · Address session
+
+## Problem Statement
+
+One [address field](../../../GLOSSARY.md) serves ⌘T, ⌘L and ⌘K. It appears as a floating field, in the address bar or on an empty tab. Browser decides what each key does, changes tabs and clears the field in the same functions. The field's mode is spread over flags that can disagree, and assigning text recalculates the rows, so the order of assignments matters without the code saying so. A contributor cannot test where Return goes without building a window.
+
+## Solution
+
+Give each window one AddressSession that owns the field's mode, text, rows, selection, completion and new tab draft. It interprets input and returns a decision. The window carries the decision out and keeps tabs, focus and page navigation.
+
+## User Stories
+
+1. As a keyboard user, I want Return, ⌘Return and ⇧Return to go where they go today, apart from the [listed defects](#suspected-defects), so that my habits survive the change.
+2. As a pointer user, I want a clicked row to go where Return would take it, so that both ways of choosing agree.
+3. As a peek user, I want an address chosen over a peek to change the peek, so that the tab underneath stays as it was.
+4. As a ⌘K user, I want my tab search forgotten once I pick a tab, so that it never returns as a draft.
+5. As someone opening a tab in a group, I want the new tab to join that group, so that my row stays organized.
+6. As someone interrupted while typing, I want the words in ⌘T and in each empty tab kept separately, so that I can resume either.
+7. As a private tab user, I want words typed over a private page to stay private, so that they never appear in a regular tab or reach a suggestion provider.
+8. As a multi-window user, I want typing, shortcuts and Escape to affect only the window I am using.
+9. As a user of a large window, I want each key to redraw only the field and its list, so that typing stays quick.
+10. As a contributor, I want to test a submission rule without a window, so that I can change it locally.
+
+## Implementation Decisions
+
+### Boundaries
+
+- One session per window, for the address field only. The tab editor and the launcher keep their own state and owners.
+- Code lives in `Sources/Search/Features/AddressField`. Suggestion depends on AddressCommand, which depends on Browser, so a separate target waits for the phase audit. Until then, tests that construct the session without Browser guard the boundary.
+- `placeOffers` stays on Browser in this phase. The session receives it as an operation. The other two fields keep calling it unchanged.
+- `destination(for:)` also serves Paste and Go, small windows, the launcher and the tab editor. It reads the site in the field today. Pass the site as an argument, and pass none from the other callers unless A01 shows that they rely on it.
+- SuggestionSession moves under AddressSession without changes to its rules.
+
+| Owner | State |
+| --- | --- |
+| AddressSession | Mode, site in the field, text, rows, completion, offered site, and the new tab draft with its space and privacy |
+| AddressSession, as one selection | The picked row and whether typing picked it (`pickedByTyping`), which decides whether Return takes the row and whether the field shows it |
+| Browser, beside `placeOffers` | `pastSearches`. The other fields reach it through `placeOffers`, so it stays for this phase. |
+| Browser, shared by several fields | `refusals`. The tab editor and Paste and Go raise it too, and tab rows read it. |
+| Window | Focus requests, keys held until the field has focus, active tab, `ownBoxWatch`, `tilesHaveFocus`, carrying out decisions |
+| Tab | Its own draft |
+
+### Mode
+
+Replace the independent flags with one value. The names are provisional.
+
+| Mode | Carries |
+| --- | --- |
+| Closed | Nothing |
+| Page address (⌘L) | Whether it appears as the floating field or in the address bar, whether it edits a peek, and whether it covers an extension's new tab page |
+| New tab (⌘T) | The group the tab will join, if any |
+| Tab search (⌘K) | Two separate facts: whether ⌘ has been held since the field was raised (`summonHeld`), and whether the list has been walked (`cycling`). Releasing ⌘ submits only after a walk. |
+
+An empty tab shows the field while the mode is closed. Only the window knows the active tab, so it derives `fieldShowing` and `fieldMode` from the mode and that tab. Text can therefore exist while the mode is closed.
+
+Most of these transitions start outside the field's own keys. The table describes the behavior after the [listed defects](#suspected-defects) are fixed:
+
+| Event | Mode afterwards | Text and rows |
+| --- | --- | --- |
+| Space switch | Closed, with no group carried over | ⌘T words become the draft of the space being left. An arriving empty tab restores its own draft. |
+| New or added split page | Closed, because the new page is empty and shows its own field | Empty |
+| Page or link opens a tab in front | Closed | An empty tab being left keeps its words. ⌘K words are dropped. |
+| Extension's new tab page | Page address covering that page, or Closed if the page focuses its own box | Empty |
+| The edited peek goes away | Closed | Cleared |
+| ⌘K dismissed on an empty tab | Closed | Words stay in the field. Rows are recalculated for an address. |
+
+Today `editing` is true on an empty split page and after a switch to a space with an empty tab in front. A01c must confirm that mapping both to Closed changes nothing visible before A03 relies on it.
+
+### Commands
+
+Callers use commands such as opening a mode with its text, typing, walking, clearing the selection and closing. Opening sets the mode and text together and calculates the rows once. Text, rows and mode are read-only outside the session. Tests that assign them move to the same commands in the task that removes the setter.
+
+### Decisions
+
+1. The session computes a decision without changing any state. The decision carries every fact the window needs, including the group and whether an address was typed or guessed.
+2. The window carries it out.
+3. The field is cleared according to the path taken.
+
+Window operations read the field and write it. `open` uses the new tab mode and group, then closes and empties the field. `show` reuses an empty tab only when no text is typed, and may call `dismiss`. `select` may save the draft of the tab being left and load the draft of the tab arriving. `fill` empties the field. A change of tab or split can also close a peek's field through `followPeek`.
+
+An unconditional clear after step 2 could therefore erase the arriving tab's draft. Each path states whether its operation has already cleared or refilled the field. Test every path against a destination tab that holds a draft. Preserve each path's order until its operation takes these facts as arguments.
+
+### Observation
+
+Follow [ADR 0002](../../adr/0002-state-ownership.md) and use `@Observable`. Browser stays an ObservableObject. Change the mechanism in A04, before the owner changes in A05, so that each can be reverted alone.
+
+A probe on 2026-12-22, built for macOS 14 and run on macOS 27.3, placed an `@Observable` session behind computed properties of an ObservableObject window. Text changes updated only the AppKit field and the views that read the text. Mode changes updated only the views that read the mode. The probe is not in the repository, and behavior on macOS 14 itself is unverified.
+
+Two risks remain. Some views may refresh today only because an unrelated `editing` change redraws the window. Menus follow Browser through `Front`, which will no longer hear mode changes. No menu item that reads the mode was found, so A04 confirms this.
+
+## Suspected Defects
+
+Two independent reviews and a further reading of the code found these on 2026-12-22. None has been reproduced in the application. A01 reproduces or rules out each one. Confirmed defects are fixed one per PR before A02, starting with D01.
+
+| ID | Suspected behavior today | Intended behavior |
+| --- | --- | --- |
+| D01 | `dismiss` keeps ⌘T words typed over a private page. The next ⌘T over a regular page restores them, where eligible words can reach the suggestion provider. | A private draft returns only in a private context. A draft returns only in the space where it was typed. |
+| D02 | Leaving an empty tab loses its words through `focusPane`, a space switch, `open` in front (including `arrive`), `reopen` and a window opened by a page | Leaving an empty tab always keeps its words, and returning restores them. ⌘K words are not kept. |
+| D03 | Over a peek, a clicked row, ⇧Return, and Return in ⌘L raised after words in ⌘K all change the page underneath | Every choice made in the peek's field changes the peek |
+| D04 | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
+| D05 | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
+| D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
+
+Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
+
+## Testing Decisions
+
+Drive isolated tests through commands and decisions. Use synthetic text and local fixtures. Keep the existing window suites, including AddressLineLaunchTests, FloatingAddressCommandTests, SummonHeldTests, PeekAddressTests, ReturnTakesTopTests and EngineSuggestTests.
+
+| Case | Expected evidence |
+| --- | --- |
+| Return, ⌘Return, ⇧⌘Return, ⇧Return and click in every mode, with and without a peek | Destination, tab, foreground state and group match A01, apart from fixed defects |
+| Picked row, completion, command, internal page, other application's link, refused text | One decision for each, with no state change |
+| ⌘T, ⌘L and ⌘K pressed over each other | Typed words are carried. An address supplied by ⌘L is not. |
+| ⌘K pressed once and released, pressed again while ⌘ is held, and raised from the menu | Only a walk submits on release |
+| Escape and closing, with a site, an empty split page and an empty tab | The same steps in the same order |
+| Every way of leaving an empty tab with words, then returning | The words are back, and the destination tab's own draft is intact |
+| ⌘T over a private page, Escape, then ⌘T over a regular page and in another space | No words restored and no suggestion request |
+| Two windows | Mode, text, selection, drafts and focus stay independent |
+| Private tab, private window, separate spaces | No suggestion requests and no history from another space |
+
+Tests in SearchTests use XCTest, because `verify-search` disables Swift Testing for that target. Use Swift Testing if the rules later get their own target. Every task adds its new suites to `SUITES` in `scripts/verify-search`, so that local and hosted checks run them. Review the hosted job's 20-minute timeout when the list grows.
+
+Cover ⌘T, ⌘L, ⌘K, Escape and Return in a hidden debug build. A person checks real key focus after A05 and again in A07, because hidden scenarios cannot. Start an isolated visible copy with `SEARCH_PROBE=address ./fresh.sh`, open two windows, and in each try ⌘T, ⌘L, ⌘K, typing straight after the key, Escape and Return while the other window holds different words. Record the macOS version and result.
+
+## Regression Gate
+
+Every task that changes application code, including a defect fix, starts with this gate. Production code changes only after it passes. The tests land first, in their own commit.
+
+1. **Trace the calls.** Start from each function, property and type the task will touch. Follow callers up to a key, menu, click, script message or timer, and follow callees down to a saved file, history, network request, web view or another window. Include property observers, `didSet`, Combine subscriptions, closures, notifications, delayed work and SwiftUI bodies. Text search alone misses indirect calls, so read each branch.
+2. **Record the map.** For each path note the state read, the state written, the order and the visible result. Mark a path dangerous if a mistake could lose words or tabs, open the wrong place, expose private data, cross a window, space or profile, or leave the keyboard without a target.
+3. **Find the existing tests.** Name the XCTest, Swift Testing or `Tests/*.py` case that protects each path. Read its assertions. A test that merely runs the code does not count, and neither does one that fails in the [A00](#a00--prepare-the-ground) run.
+4. **Fill the gaps.** Write a test for every dangerous path without one and for each branch the task will change. Assert what a person or a caller can observe, so the test survives the refactor. Use a hidden debug build for key routing that XCTest cannot reach.
+5. **Prove the tests.** They pass on unchanged application code. Then break each dangerous path on purpose in a disposable worktree and confirm that a test fails. One worktree may be reused if the source is restored between breaks. Never break the working copy.
+6. **Refactor.** Do not edit the assertions from this gate in the same task. Moving a test to a new interface may change how it calls the code, not what it expects.
+7. **Repeat.** Run the gate's tests, the affected suites and scenarios, and `verify-search`. Trace again and account for every caller found in step 1.
+
+**Limits.** Stop tracing where a call leaves the address field's state and enters code the task does not change. A path found outside the task goes into the map for the task that owns it.
+
+**Defect fixes.** The surrounding tests pass before the change, as in step 5. One named test for the defect fails before the fix and passes after it. That expected failure does not stop the work. Commit it with the fix, so that every revision passes.
+
+**Seams.** A dangerous path that cannot be tested may need a small opening for tests. Make it a separate change with no effect on behavior, protected by the existing suites and `verify-search`, before the task that needs it. If a seam is impractical, ask the maintainer to accept a manual check.
+
+Stop and report before refactoring when any other new test fails on unchanged code, or a dangerous path has neither a test nor an agreed manual check. Compare failures with the list from A00 and rerun new ones in a fresh process before calling them unrelated.
+
+Put this table in the task's evidence section:
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+
+### Starting map
+
+Traced by reading on 2026-12-22 at `0f5fda5f` and corrected after two reviews. It is a starting point for step 1, not a replacement. Confirm the coverage in step 3.
+
+| Dangerous path | What can break | Known coverage | Task |
+| --- | --- | --- | --- |
+| `submit` → `goFromField` → `open(loose:)` → `launchGroup` | The new tab lands in the wrong group or place | `new_tab_in_group.py` | A01a |
+| `take` → `open` or `Tab.go`, without `goFromField` | A clicked row skips the peek and the typed address facts | EmptyHalfOpenTabsTests in part | A01a |
+| `submit`, `take` → `fill` | An empty split page is replaced by the wrong tab | EmptyHalfOpenTabsTests | A01a |
+| `edit`, `submit`, `take`, `submitToShiftEngine` → peek | The page under a peek is replaced | PeekAddressTests and `peek_cmd_l.py`. No clicked row or ⇧Return. | A01a |
+| `submitToShiftEngine` | Words reach the wrong engine or replace the page | `shift_return.py`, no XCTest | A01a |
+| `goFromField` → `typedAddress`, `dnsRetry`, `httpsGuess` → history | A typed address is remembered or retried wrongly | DNSRetryTests, TypedAddressHistoryTests | A01a |
+| `submit(address:)` from Paste and Go in the field | The address opens in the wrong tab | TypedAddressHistoryTests, for history only | A01a |
+| `landSummon` when ⌘ is released | A tab opens without a walk, or a walk does not submit | SummonHeldTests, `field_keys.py` | A01a |
+| `dismiss` → `launchDraft` → `launch`, `launchPrivate` → `guess` | Private words appear in a regular tab and can be sent | None found | A01b-2 |
+| `newTab`, `addBlankPrivateTab` → `holdsWords` | An empty tab with typed words is reused and the words are lost | NewTabAndEscapeTests, `new_tab_escape.py` | A01b-1 |
+| `dropIdleBlanks`, `launchPrivate` → `isIdleBlank` → `close` | A tab with a draft is closed | NewTabsPrivateTests, without a draft | A01b-1 |
+| `activeID.didSet` → floating placeholder → delayed removal | A tab is removed after its text is cleared too early | LastTabNewTabTests, including a draft | A01b-1 |
+| `select`, `keepDraft` → `Tab.draft` | Words move to the wrong tab, or ⌘K words are kept | NewTabAndEscapeTests, LastTabNewTabTests in part | A01b-1 |
+| `focusPane` | Words are lost. Text is set before the active tab changes, so rows are calculated for the tab being left. | None found | A01b-1 |
+| `Spaces.enter` | Words are lost and the mode survives the switch | None found | A01b-2 |
+| `arrive`, `open` in front, `reopen`, `webView(_:createWebViewWith:)` | A new tab opens and the words in the empty one are lost | MarkdownRoutingTests and PeekStackTests, without typed words | A01b-1 |
+| `openTile`, `openBookmark`, `visit` | Words are lost, or the page opens in the wrong tab | HomeTilesTests and TilePinTests in part | A01b-1 |
+| `show(InternalPage)` → `typed`, `launching`, `dismiss` | Settings replaces a tab holding words, or its command stays as a draft | None found | A01b-2 |
+| `bookmarkCurrent` → `launching`, `typed`, `launchDraft` | The page under the field is bookmarked instead of the typed address | BookmarkFolderMemoryTests covers an address typed in ⌘T | A01b-2 |
+| `copiedFieldAddress`, `addressForField` | A name and password in an address are shown or copied | AddressLineLaunchTests in part | A01b-2 |
+| `typed` → `guess` → SuggestionSession, `searchedBefore`, `recentPlaces` | Private text is sent, or another space's history appears | EngineSuggestTests, `engine_suggestions.py` | A01b-2 |
+| `typed` → `warmBlank` → `Tab.web` | A web view is created twice, early or not at all | None found | A01b-1 |
+| `App.take` Escape chain → direct writes, `dismiss`, `select`, `close` | Escape closes the wrong thing or a tab with words. On an empty tab it clears ⌘K's words without leaving ⌘K. | NewTabAndEscapeTests, `escape_stops.py`, `new_tab_escape.py` | A01c |
+| `closeFront` | ⌘W closes the page instead of the field | CloseKeysTests, `field_close.py` | A01c |
+| `lockSiteOffer` and removing the site | Tab or Delete loses words or searches the wrong site | EngineSuggestTests and AddressTests in part | A01c |
+| `focusRequest`, `holdKey`, `fieldFocused` | First letters go to the page or disappear | NewTabFieldFocusTests, which has a recorded failure, and `field_keeps_keys.py`. No XCTest calls `holdKey`. | A01c |
+| `coverExtensionNewTab`, `watchOwnBox` | The field opens or closes late over an extension's page | None confirmed | A01c |
+| `startSplit`, `addPaneToSplit` | The field appears in the wrong half | EmptyHalfOpenTabsTests in part | A01c |
+| `followPeek` → `putAwayPeekField` | The field closes in the middle of another change | PeekAddressTests in part | A01c |
+| `finishMove`, `Browsers.rehost`, Twins → `editing`, `activeID` | A field closes or keeps words in the wrong window | None found. Reviewed only in part. | A01c |
+
+## Out of Scope
+
+Moving the tab editor or the launcher into the session, extracting `placeOffers`, a new SwiftPM target, converting Browser to Observation, changing ranking or network policy, and redesigning the field.
+
+## Further Notes
+
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. Implementation has not started. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+
+Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
+
+**Hosted checks.** The phase closes after `search-verification` and `swift-format` pass on its final revision. On 2026-12-22 `swift-format` passed on `0f5fda5f`, while `search-verification` never started because no hosted runner accepted its `xcode-27` label. Runner capacity does not block a task. A00 finds out whether the fork can use that runner. If it cannot, the maintainer chooses another runner or accepts recorded local evidence before A07. No hosted job runs strict SwiftLint, although VERIFICATION.md and ARCHITECTURE.md describe one, so lint evidence is local.
+
+### A00 · Prepare the ground
+
+**Depends on** — Phase 01.
+
+**Change** — Record the starting revision and the evidence later tasks compare with. No application code changes.
+
+- Run the complete test inventory. Record every failing case by name and rerun each in a fresh process. The Phase 01 record names no complete list, and Sources and Tests changed in 98 files after it.
+- Record redraw counts for ten typed letters and for ⌘T, ⌘L and ⌘K, using the test-only `bodies` command, which reads and clears the `Bench.count` counters. Include `content`, `window`, `sidebar`, `tabbar` and `row`. The `passes` command and SpeedBenchTests count `browser.objectWillChange`, which will miss `@Observable` changes, so they cannot stand in for this.
+- Record field time per key with the [baseline](../BASELINE.md) procedure.
+- Check whether the fork can use the `xcode-27` runner.
+- Correct the hosted lint description in VERIFICATION.md and ARCHITECTURE.md.
+
+**Verify and accept** — Failures, counts, commands, host and toolchain are recorded here.
+
+**Rollback** — Revert the documents.
+
+### A01 · Capture current behavior
+
+**Depends on** — A00.
+
+**Change** — Complete steps 1–5 of the regression gate for the [starting map](#starting-map) and the test matrix, and record the result here. Reproduce or rule out the [suspected defects](#suspected-defects). Limit the work to the listed rows and leave newly found paths to the task that touches them. Submit four PRs, which may proceed in any order:
+
+| PR | Area | Defects |
+| --- | --- | --- |
+| A01a | Return, ⌘Return, ⇧⌘Return, ⇧Return, click, commands, groups and peeks | D03, D04 |
+| A01b-1 | Drafts, leaving and reusing empty tabs | D02 apart from the space switch, and D05 for picked tabs |
+| A01b-2 | Privacy, spaces, commands and internal pages | D01, the space switch in D02 and D06, and D05 for commands |
+| A01c | Escape, ⌘W, site, focus, splits, extension pages and two windows, with the order of steps in `dismiss`, `summon`, `edit` and `launch` | The rest of D06 |
+
+**Verify and accept** — The new cases pass on unchanged application sources and run in `verify-search`. Each dangerous path has a test shown to fail when that path is broken. Report a reproduced defect instead of recording it as expected behavior.
+
+Fix each confirmed defect in its own PR before A02, D01 first. These fixes change what a person sees, so each PR states the behavior before and after.
+
+**Rollback** — Revert the tests. Revert each fix independently.
+
+### A02 · Return a decision
+
+**Depends on** — A01 and every confirmed fix.
+
+**Protect first** — Trace both `submit` functions, `submitToShiftEngine`, `take`, `goFromField` and everything they call in the window. Cover every branch in each mode, including the group, foreground state, typed address facts, and the drafts left behind.
+
+**Change** — Extract a value-based decision for Return, ⌘Return, ⇧⌘Return, ⇧Return and a clicked row. Browser supplies the facts, carries out the result and clears the field as each path does today. Give `destination(for:)` its site argument. Correct the architecture map, which assigns the execution of address commands to AddressSession.
+
+**Verify and accept** — Decision tests run without Browser. Computing a decision changes nothing. No path erases the arriving tab's draft. A01 passes unchanged.
+
+**Rollback** — Restore the original submission functions. Keep A01.
+
+### A03 · Give the field one mode
+
+**Depends on** — A02.
+
+**Protect first** — Trace every read and write of `editing`, `launching`, `summoning`, `summonHeld`, `cycling`, `inlineEdit`, `editingPeek`, `launchGroup` and the site in the field, in all files. Cover each `didSet` effect, each row of the transition table, new window tabs, moves between windows, peeks, splits, space switches and the Escape and ⌘W order.
+
+**Change** — Introduce the mode and commands inside Browser. Keep the old flags as read-only computed properties while callers migrate. Replace direct writes, including those in Spaces.swift and Peek.swift, with commands. Move the tests that assign these flags, such as those in CloseKeysTests, FindStageTests and AddressLineLaunchTests, to the same commands.
+
+**Verify and accept** — Invalid combinations cannot be expressed. Every row of the transition table has a test. Opening a mode gives the same rows and selection as in A01. If a contradictory combination remains reachable after D06, document its visible effect before removing it.
+
+**Rollback** — Restore the flags and their writers together.
+
+### A04 · Observe field state by property
+
+**Depends on** — A03.
+
+**Protect first** — Trace every view, menu and AppKit update that reads the field, directly or through a computed property. Cover what must refresh for each property, including values that publish nothing today, and what must stay still while typing. Include `Front` and the menus.
+
+**Change** — Convert FieldState to `@Observable` and move the mode and site into it. Update its six direct observers. Browser remains the owner.
+
+**Verify and accept** — Check the floating field, address bar, peek, split view, home tiles, column and menus. Repeat A00's measurements on the same host for the revisions before and after this task. Typing adds no `content`, `window`, `sidebar`, `tabbar` or `row` draws, and ⌘T, ⌘L and ⌘K draw no more than before. Field time per key stays within the baseline tolerance.
+
+**Rollback** — Restore ObservableObject and the published mode without changing A03's commands.
+
+### A05 · Introduce AddressSession
+
+**Depends on** — A04.
+
+**Protect first** — Trace text and drafts through tab creation, reuse, selection, closing, reopening, private tabs, window moves, shared tabs and session saving. Prove that no path loses words or closes a tab holding them, beyond behavior the maintainer accepted in A01. Words cross into another window only through the deliberate move to a private tab. Private words are neither saved nor restored in a regular context.
+
+**Change** — Give the window-scoped AddressSession the whole FieldState and the new tab draft with its space and privacy. Until A06, Browser still calculates rows and writes them through one temporary session operation. A change of text or site reaches Browser through one injected callback, which recalculates rows and warms the empty tab. Browser passes words between the session and each tab's draft. Handing words to a private tab in another window goes through that window's session as an explicit command.
+
+**Verify and accept** — Two-window and draft cases pass. Construct the session without Browser in its tests, and count calls to the injected callback to confirm that opening a mode with its text calculates rows once. Complete the first manual focus check.
+
+**Rollback** — Return FieldState and the draft to Browser. Keep the mode and decisions.
+
+### A06 · Move rows and completion
+
+**Depends on** — A05.
+
+**Protect first** — Trace each keystroke to its rows and requests, and every reader of rows, selection and completion. Cover each preference that changes the list, history from separate spaces, private tabs, shortcuts, site search, home tiles and late replies.
+
+**Change** — Move the calculation of rows, selection and completion, the offered site and SuggestionSession under AddressSession. Remove A05's temporary row operation and callback for rows. Pass in history, open tabs, `placeOffers`, past searches and preferences as values or narrow operations. `pastSearches` stays with `placeOffers` on Browser.
+
+**Verify and accept** — Phase 01 privacy, cancellation and selection cases pass in both presentations. Each fact has one owner.
+
+**Rollback** — Return the calculation and SuggestionSession wiring to Browser together. Never run two sessions for one field.
+
+### A07 · Retire temporary entry points and audit
+
+**Depends on** — A06.
+
+**Protect first** — Trace each entry point due for removal and list its remaining callers, including Bench, scripts and tests. Remove none while a caller remains. Compare the final call map with the one from A01.
+
+**Change** — Remove the computed flags and forwarding. Move remaining callers, Bench and tests to the final interface. Complete the architecture map.
+
+**Verify and accept** — Repeat the [baseline](../BASELINE.md), A00's redraw counts and the second manual focus check. Apply the [module checklist](../DEFINITION-OF-DONE.md) and the hosted check rule above. Decide whether the rules should become a target, whether `placeOffers` and `pastSearches` need their own owner and whether macOS 14 can be exercised directly. Record the Phase 03 handoff.
+
+**Rollback** — Revert cleanup first, then A06 to A02 in reverse order, keeping the characterization tests and defect fixes.

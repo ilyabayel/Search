@@ -2,13 +2,13 @@
 
 [Specification](SPEC.md) · [Measurements](BASELINE.md) · [Acceptance](DEFINITION-OF-DONE.md)
 
-Phase 01 is complete locally, and its hosted checks are pending. Later stages are planned. Each row may take multiple independently reversible PRs. Follow this order initially. At each stage review the remaining dependencies and record any change of sequence here.
+Phase 01 is complete locally, and its hosted checks are pending. The Phase 02 design is agreed. Later stages are planned. Each row may take multiple independently reversible PRs. Follow this order initially. At each stage review the remaining dependencies and record any change of sequence here.
 
 | Phase | Work | Exit evidence |
 | --- | --- | --- |
 | 00 | [Foundations](phases/00-foundations.md) | Repeatable measurements, build and test checks, verified dependency rules |
 | 01 | [Suggestions](phases/01-suggestions.md) | SearchSuggestions works in isolation and both field presentations retain behavior |
-| 02 | AddressSession | Field state, completion and command handling have one owner. Focus and shortcuts work across windows. |
+| 02 | [AddressSession](phases/02-address-session.md) | Field state, completion and command handling have one owner. Focus and shortcuts work across windows. |
 | 03 | Preferences | Toolbar availability and reasons agree. Live reload checks approved key paths independently of formatting. |
 | 04 | ScriptRegistry | Installation and removal agree across content worlds. Shared extension controllers retain their handlers. |
 | 05 | PageSession | Sleep and wake preserve tab identity. Stale page events are ignored. |
@@ -26,4 +26,4 @@ Phase 01 is complete locally, and its hosted checks are pending. Later stages ar
 3. Attach test results, measured changes and a rollback procedure to the PR. If rollback spans dependent changes, revert consumers first.
 4. At the phase review, repeat the [baseline](BASELINE.md), inspect ownership and apply the [checklist](DEFINITION-OF-DONE.md). Record unresolved risks and detail the next phase using what the migration revealed.
 
-Only phases 00 and 01 are broken down into tasks. The [Phase 02 handoff](phases/01-suggestions.md#phase-02-handoff) records whether FieldState can remain the sole source of displayed results and which address commands still require window access. The order of the remaining phases is unchanged.
+Only phases 00, 01 and 02 are broken down into tasks. The [Phase 02 handoff](phases/01-suggestions.md#phase-02-handoff) records whether FieldState can remain the sole source of displayed results and which address commands still require window access. The order of the remaining phases is unchanged.
