@@ -4455,9 +4455,9 @@ final class Bench {
                     "ending": browser.ending ?? "",
                     // ⌘K's line when it has no page to offer.
                     "note": browser.switcherNote ?? "",
-                    "asked": browser.suggester.asked,
-                    "cancelled": browser.suggester.cancelled,
-                    "tooSlow": browser.suggester.tooSlow,
+                    "asked": browser.suggestionDiagnostics.asked,
+                    "cancelled": browser.suggestionDiagnostics.cancelled,
+                    "tooSlow": browser.suggestionDiagnostics.tooSlow,
                     "on": browser.prefs.engineSuggests,
                     "shy": browser.active?.shy ?? false,
                     "address": browser.active?.address?.absoluteString ?? "",

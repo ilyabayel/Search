@@ -12,6 +12,11 @@ final class EngineSuggestTests: XCTestCase {
 
     override class func setUp() {
         TestWorld.enter()
+        // The separate-owner route is exercised in a fresh test process,
+        // before Extensions.separate reads this launch-time setting.
+        if ProcessInfo.processInfo.environment["SEARCH_TEST_SEPARATE_EXTENSIONS"] == "1" {
+            Store.settings.set(true, forKey: "profiles.extensions")
+        }
         super.setUp()
     }
 

@@ -7,10 +7,8 @@ import Foundation
 /// looks like an address, a file, an email or a key: those are sent nowhere,
 /// whatever the switch says.
 enum EngineSuggest {
-    /// How long typing has to pause before a question goes out.
-    static let pause: Duration = .milliseconds(120)
     /// An answer later than this is no use to someone typing.
-    static let patience: TimeInterval = 0.8
+    static let patience = SuggestionSession.timeoutInterval
 
     /// Where each engine answers, OpenSearch's JSON ["words", ["…", …]],
     /// each checked with a real request on 20 Oct 2026. A custom engine has
@@ -177,66 +175,40 @@ enum EngineSuggest {
     }
 }
 
-/// One question at a time: each new one waits out the pause and cancels
-/// the one before, so an answer to "coff" never lands on "coffee".
+/// Profile-aware network transport for a window's suggestion session.
 @MainActor
-final class EngineSuggester {
-    private var task: Task<Void, Never>?
-    /// Which question is the latest, so one that finished late doesn't
-    /// forget the one after it.
-    private var round = 0
-    /// For a test run's `bench suggest`: questions sent, let go of, too slow.
-    private(set) var asked = 0
-    private(set) var cancelled = 0
-    private(set) var tooSlow = 0
-
-    func ask(_ url: URL, words: String, profile: UUID, then answer: @escaping @MainActor ([String]) -> Void) {
-        stop()
-        round += 1
-        let mine = round
-        task = Task { [weak self] in
-            defer {
-                if let self, self.round == mine {
-                    self.task = nil
-                }
-            }
-            do {
-                try await Task.sleep(for: EngineSuggest.pause)
-            } catch {
+enum EngineSuggester {
+    static func request(
+        _ question: SuggestionSession.Request,
+        then answer: @escaping @MainActor (SuggestionSession.Reply) -> Void
+    ) -> SuggestionSession.Cancel {
+        let task = Task {
+            guard !Task.isCancelled else {
                 return
             }
-            self?.asked += 1
             var request = URLRequest(
-                url: url,
+                url: question.url,
                 cachePolicy: .reloadIgnoringLocalCacheData,
                 timeoutInterval: EngineSuggest.patience
             )
             request.httpShouldHandleCookies = false
             request.setValue("application/json, text/javascript;q=0.9", forHTTPHeaderField: "Accept")
             do {
-                let (data, response) = try await EngineSuggest.session(for: profile).data(for: request)
-                guard !Task.isCancelled, let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                    return
-                }
-                let words = EngineSuggest.parse(data, asked: words)
+                let (data, response) = try await EngineSuggest.session(for: question.profile).data(for: request)
                 guard !Task.isCancelled else {
                     return
                 }
-                answer(words)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                    answer(.failed)
+                    return
+                }
+                answer(.answer(EngineSuggest.parse(data, asked: question.words)))
             } catch let error as URLError where error.code == .timedOut {
-                self?.tooSlow += 1
-            } catch {}
+                answer(.timedOut)
+            } catch {
+                answer(.failed)
+            }
         }
-    }
-
-    /// Nothing is waiting any more: the field emptied, or went away, or what
-    /// is in it isn't to be sent.
-    func stop() {
-        guard let task else {
-            return
-        }
-        task.cancel()
-        cancelled += 1
-        self.task = nil
+        return { task.cancel() }
     }
 }

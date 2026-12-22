@@ -264,6 +264,65 @@ verification. All seven newly observed failing cases passed when rerun
 in fresh processes. No new reproducible test failure was attributed to
 the ranking extraction.
 
+#### S03 ticket 08 · Window-scoped suggestion sessions
+
+Starting revision `a29c701be4ef1e1e84b7261de42085b63637bb16`.
+Each Browser assembles one private SuggestionSession with EngineSuggester
+as its profile-aware request adapter. The session owns the debounce,
+timeout, request identity, compatible cached answer and diagnostics. Browser
+supplies query context, local keys and the latest selection, and converts the
+ranked result to FieldState rows. Eligibility retains its lazy address,
+shortcut and engine configuration checks. Dispatch and delivery both validate
+the current input, and each update gets an identity independent of the text.
+A field ending, a context change or window retirement cancels pending work and
+clears incompatible answers. The transport timeout and the session timeout use
+the same existing 0.8 second patience setting, and each timeout is counted once.
+
+Controlled-time tests exercise all six delivery orders of A, B, A, the 119/120
+ms debounce and 799/800 ms timeout boundaries, current context, cache reuse,
+selection, failure, repeated end and two independent profiles. The live field
+tests cover engine changes during a held reply and two profile proxy routes,
+using inline and floating presentations. A separate test process turns on
+separate profile extensions and asserts that the two windows have different
+proxy owners.
+
+S03 introduces no target dependency, global mutable state, saved format or
+release-packaging change. Revert its session and Browser wiring together to
+restore the old request path. The existing QueryPolicy and SuggestionRanking
+remain available for S04, and Browser.engineQuestion remains a pure eligibility
+entry point for the S01 characterization until its planned S05 retirement.
+
+On 2026-12-22 UTC, Xcode 27.2 (27B52), Swift 6.4.2 and arm64, the committed
+implementation typechecked the session and its domain rules in Swift 6 on the
+macOS 14 deployment target. The six focused suites discovered and passed 49
+tests. Incremental Search and test builds took 65.20 s and 69.41 s. The seven
+query-policy, four ranking and six session tests took 0.003 s, 0.001 s and
+0.005 s respectively. The 25 engine tests took 18.171 s with two additional
+loopback tests, compared with 16.508 s for 23 tests in S07. The row and
+transition suites took 0.029 s and 8.204 s. The distinct extension-owner test
+passed again in a separate process (0.375 s). SwiftLint, SwiftFormat and the
+seven-target dependency-boundary check passed. The lint baseline removed the
+resolved guess() length entry and reduced the measurement of follow(). The
+complexity comparison reported 1,333 inherited findings and two new advisory
+findings in EngineSuggestFieldTests (452 file lines and a 52-line two-window
+proxy fixture). The shared fixture keeps the setup and restoration of both
+proxy routes together. No new production advisory findings appeared.
+
+The final full run used `rtk proxy env NSUnbufferedIO=YES swift test --skip-build`.
+Its case results matched all 3,300 discovered tests. SearchTests executed 3,296
+cases with 3,238 passes, 26 skips and 32 failing cases (43 recorded failures,
+2 unexpected). All four DevToolsFullUnitTests passed. Thirty failing cases
+appear in previous S01, S02 or S07 full-run logs. The two newly observed cases,
+GroupPeekTests/testAFoldedGroupsPeek and
+NarrowColumnTests/testInsetsAndLightsAtEveryWidth, passed in fresh processes.
+The full run passed all query policy, ranking, session, engine and row tests.
+OmniboxTransitionTests repeated its known blank-field failure; both transition
+cases passed again in a fresh process. The full run took 3,099 s, including a
+large host elapsed-time jump during the downloads tests, so its elapsed time
+is unsuitable for comparison with the previous baseline. No new reproducible
+failure was attributed to the session extraction. Hidden-application workloads
+remain part of the S05 phase audit.
+
 ### S04 · Enforce isolation with SwiftPM
 
 **Depends on** — S03 and F02.

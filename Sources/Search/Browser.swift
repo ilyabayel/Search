@@ -97,6 +97,7 @@ final class Browser: NSObject, ObservableObject {
             guard oldValue != activeID else {
                 return
             }
+            endSuggestions()
             if let oldValue {
                 tabs.first { $0.id == oldValue }?.built?.clearMessageCodeHint()
             }
@@ -724,6 +725,7 @@ final class Browser: NSObject, ObservableObject {
             }
             if !editing {
                 editingPeek = false
+                endSuggestions()
             }
         }
     }
@@ -776,8 +778,7 @@ final class Browser: NSObject, ObservableObject {
             }
             // What one place suggested, or was searched for, is no answer
             // for another.
-            suggester.stop()
-            engineWords = ("", [])
+            endSuggestions()
             pastSearches = nil
             guess()
         }
@@ -5126,7 +5127,14 @@ final class Browser: NSObject, ObservableObject {
     /// The profile this window is in, for its whole life: its spaces, its
     /// sign-ins, its history and bookmarks.
     let profileID: UUID
-    @Published var spaceID = Space.firstID
+    @Published var spaceID = Space.firstID {
+        didSet {
+            if spaceID != oldValue {
+                endSuggestions()
+                pastSearches = nil
+            }
+        }
+    }
     /// The space on its way in while its rows slide into place, before the
     /// column takes it (SpaceSwipe.bring): drawn in the place beside this one.
     var spaceComing: UUID?
@@ -5296,6 +5304,8 @@ final class Browser: NSObject, ObservableObject {
         didSet {
             if oldValue, !shut {
                 wakeShown()
+            } else if shut {
+                endSuggestions()
             }
         }
     }
@@ -6274,11 +6284,7 @@ final class Browser: NSObject, ObservableObject {
             }
             .store(in: &bag)
 
-        // The window and the menus are drawn from this object; a setting that
-        // changes what they show has to be heard here.
-        prefs.objectWillChange
-            .sink { [weak self] in self?.objectWillChange.send() }
-            .store(in: &bag)
+        followPreferenceChanges()
 
         // Settings › Auto-play: every tab's next page view follows.
         prefs.$waitsForPlay.dropFirst().map { _ in () }
@@ -7224,6 +7230,7 @@ final class Browser: NSObject, ObservableObject {
         // Before it stops being one of the windows listing the same tabs.
         handOffLivePages()
         retired = true
+        endSuggestions()
         stopAwayWatch()
         dozing?.invalidate()
         dozing = nil
@@ -14082,8 +14089,7 @@ final class Browser: NSObject, ObservableObject {
     private func guess() {
         // ⌘K asks nobody (see askEngine, at the end).
         if summoning || typed.trimmingCharacters(in: .whitespaces).isEmpty {
-            suggester.stop()
-            engineWords = ("", [])
+            endSuggestions()
             // A field emptied starts again from the history as it is now.
             if siteChip == nil {
                 pastSearches = nil
@@ -14105,20 +14111,8 @@ final class Browser: NSObject, ObservableObject {
             return
         }
 
-        // A site in the field: its search for what is typed after it, what
-        // you searched it for before, and your engine's suggestions when the
-        // site is your engine (see engineQuestion).
         if let site = siteChip {
-            siteOffer = nil
-            ending = nil
-            picked = nil
-            let words = typed.trimmingCharacters(in: .whitespaces)
-            let search = site.url(for: words)
-                .map { [Suggestion(key: words, title: site.name, url: $0, kind: .search)] } ?? []
-            offers = search + searchedOffers(for: words, on: site)
-            if !words.isEmpty {
-                askEngine()
-            }
+            guess(on: site)
             return
         }
 
@@ -14174,6 +14168,20 @@ final class Browser: NSObject, ObservableObject {
             pickTop()
         }
         askEngine()
+    }
+
+    /// A site in the field: its search, history and eligible engine suggestions.
+    private func guess(on site: SearchSite) {
+        siteOffer = nil
+        ending = nil
+        picked = nil
+        let words = typed.trimmingCharacters(in: .whitespaces)
+        let search = site.url(for: words)
+            .map { [Suggestion(key: words, title: site.name, url: $0, kind: .search)] } ?? []
+        offers = search + searchedOffers(for: words, on: site)
+        if !words.isEmpty {
+            askEngine()
+        }
     }
 
     /// Settings › Browsing › Return takes the top suggestion (#1556): the
@@ -14288,45 +14296,77 @@ final class Browser: NSObject, ObservableObject {
 
     // MARK: - the engine's suggestions
 
-    /// Asks the engine for the words it would suggest, when Settings ›
-    /// General › Suggestions from your search engine is on and these words
-    /// may leave the Mac (EngineSuggest.sendable). What it said for the
-    /// words before stays, those that still fit, until it answers these:
-    /// rows that came and went with every key would be a list nobody could
-    /// read.
-    let suggester = EngineSuggester()
-    /// The engine's last words, and what they answered.
-    private var engineWords: (asked: String, words: [String]) = ("", [])
+    private let suggestionSession = SuggestionSession(request: EngineSuggester.request)
+    var suggestionDiagnostics: SuggestionSession.Diagnostics {
+        suggestionSession.diagnostics
+    }
 
-    /// The question this field may ask the engine, or nil when it may not:
-    /// the switch off, a private tab, ⌘K, a site or a shortcut in charge,
-    /// or words that look like anything but a search.
-    func engineQuestion(for typed: String) -> URL? {
-        QueryPolicy(
-            typed: typed,
-            enabled: prefs.engineSuggests,
-            isPrivate: active?.shy == true,
-            isTabSwitcher: summoning,
-            siteHost: siteChip?.host
-        ).question(
-            isAddress: Address.url(from: typed) != nil,
-            matchesShortcut: Keyword.match(typed, in: prefs.keywords) != nil,
-            engineHost: Engine.bareHost(of: prefs.engine.template(custom: prefs.customEngine)),
-            endpoint: EngineSuggest.requestEndpoint(
-                for: prefs.engine,
-                custom: prefs.customSuggest,
-                test: EngineSuggest.testEndpoint
-            )
+    private func followPreferenceChanges() {
+        // The window and the menus are drawn from this object; a setting that
+        // changes what they show has to be heard here.
+        prefs.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &bag)
+
+        // A provider or eligibility change invalidates even a pending query
+        // whose text stays the same. Published values arrive before storage.
+        prefs.$engine.removeDuplicates().dropFirst().map { _ in () }
+            .merge(with: prefs.$customEngine.removeDuplicates().dropFirst().map { _ in () })
+            .merge(with: prefs.$customSuggest.removeDuplicates().dropFirst().map { _ in () })
+            .merge(with: prefs.$engineSuggests.removeDuplicates().dropFirst().map { _ in () })
+            .merge(with: prefs.$keywords.removeDuplicates().dropFirst().map { _ in () })
+            .sink { [weak self] in self?.endSuggestions() }
+            .store(in: &bag)
+    }
+
+    private func suggestionInput(for text: String) -> SuggestionSession.Input {
+        SuggestionSession.Input(
+            policy: QueryPolicy(
+                typed: text,
+                enabled: prefs.engineSuggests,
+                isPrivate: privateWindow || active?.shy == true,
+                isTabSwitcher: summoning,
+                siteHost: siteChip?.host
+            ),
+            context: SuggestionSession.Context(
+                profile: profileID,
+                space: spaceID,
+                engine: prefs.engine.rawValue,
+                engineTemplate: prefs.engine.template(custom: prefs.customEngine),
+                endpoint: EngineSuggest.requestEndpoint(
+                    for: prefs.engine,
+                    custom: prefs.customSuggest,
+                    test: EngineSuggest.testEndpoint
+                ),
+                siteHost: siteChip?.host,
+                siteTemplate: siteChip?.template
+            ),
+            isAddress: Address.url(from: text) != nil,
+            matchesShortcut: Keyword.match(text, in: prefs.keywords) != nil
         )
     }
 
-    /// Where a suggestion taken from the list goes: the site in the field,
-    /// or the engine.
-    private func suggestionURL(for words: String) -> URL? {
-        if let site = siteChip {
-            return site.url(for: words)
+    /// Kept for the existing eligibility characterization tests.
+    func engineQuestion(for typed: String) -> URL? {
+        suggestionInput(for: typed).question
+    }
+
+    private func suggestionField() -> SuggestionSession.Field {
+        SuggestionSession.Field(
+            input: suggestionInput(for: typed),
+            localKeys: offers.filter { $0.kind != .suggested }.map(\.key),
+            picked: picked
+        )
+    }
+
+    private func endSuggestions() {
+        suggestionSession.end()
+        if offers.contains(where: { $0.kind == .suggested }) {
+            if let picked, offers.indices.contains(picked), offers[picked].kind == .suggested {
+                self.picked = nil
+            }
+            offers.removeAll { $0.kind == .suggested }
         }
-        return searchURL(for: words)
     }
 
     /// Rows for what a site was searched for before: the last few before a
@@ -14360,45 +14400,30 @@ final class Browser: NSObject, ObservableObject {
     private var pastSearches: (template: String, words: [String])?
 
     private func askEngine() {
-        guard let question = engineQuestion(for: typed) else {
-            suggester.stop()
-            engineWords = ("", [])
+        guard !retired, !shut else {
             return
         }
-        let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Until the answer: last time's words that still begin with these.
-        let still = SuggestionRanking(localKeys: offers.map(\.key)).retainedWords(
-            for: words,
-            previous: engineWords.words
-        )
-        if !still.isEmpty {
-            offers += engineOffers(still)
-        }
-        suggester.ask(question, words: words, profile: profileID) { [weak self] answer in
+        let still = suggestionSession.update(suggestionField()) { [weak self] in
+            guard let self, fieldShowing, !retired, !shut else {
+                return nil
+            }
+            return suggestionField()
+        } replace: { [weak self] words in
             guard let self else {
                 return
             }
-            // Typed on since, or the field gone: nothing to answer.
-            guard self.typed.trimmingCharacters(in: .whitespacesAndNewlines) == words,
-                  self.fieldShowing,
-                  self.engineQuestion(for: self.typed) != nil
-            else {
-                return
-            }
-            let mine = self.offers.filter { $0.kind != .suggested }
-            // A row of the engine's that the arrow keys are on stays put.
-            let ranking = SuggestionRanking(localKeys: mine.map(\.key))
-            guard let replacement = ranking.replacementWords(from: answer, picked: self.picked) else {
-                return
-            }
-            self.engineWords = (words, answer)
-            self.offers = mine + self.engineOffers(replacement)
+            offers = offers.filter { $0.kind != .suggested } + engineOffers(words)
+        }
+        if !still.isEmpty {
+            offers += engineOffers(still)
         }
     }
 
     private func engineOffers(_ words: [String]) -> [Suggestion] {
-        words.compactMap { word in
-            suggestionURL(for: word).map { Suggestion(key: word, title: "", url: $0, kind: .suggested) }
+        let template = siteChip?.template ?? prefs.engine.template(custom: prefs.customEngine)
+        return words.compactMap { word in
+            Engine.url(for: word, template: template)
+                .map { Suggestion(key: word, title: "", url: $0, kind: .suggested) }
         }
     }
 

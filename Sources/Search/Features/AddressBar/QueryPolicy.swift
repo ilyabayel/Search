@@ -36,7 +36,7 @@ struct QueryPolicy {
 
     /// The configured suggestions destination, with permission for HTTP
     /// loopback supplied explicitly by the test adapter.
-    struct Endpoint {
+    struct Endpoint: Equatable {
         let template: String
         let allowsLoopbackHTTP: Bool
 

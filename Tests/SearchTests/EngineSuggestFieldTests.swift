@@ -8,12 +8,12 @@ extension EngineSuggestTests {
     func testFieldDoesNotSendIneligibleText() async throws {
         let server = try LocalPageServer([:])
         try await withSuggestionFields(server) { browser in
-            let sent = browser.suggester.asked
+            let sent = browser.suggestionDiagnostics.asked
             let paths = server.requests
             @MainActor func withheld(_ words: String) async throws {
                 browser.typed = words
                 try await Task.sleep(for: .milliseconds(250))
-                XCTAssertEqual(browser.suggester.asked, sent, words)
+                XCTAssertEqual(browser.suggestionDiagnostics.asked, sent, words)
                 XCTAssertEqual(server.requests, paths, words)
                 XCTAssertFalse(browser.offers.contains { $0.kind == .suggested }, words)
             }
@@ -76,8 +76,8 @@ extension EngineSuggestTests {
             XCTAssertEqual(engineRows(browser), ranking.retainedWords(for: "violet f", previous: expected))
             XCTAssertNil(browser.picked)
             try await waitFor { server.requests.last == "/violet f" }
-            let cancelled = browser.suggester.cancelled
-            let timeouts = browser.suggester.tooSlow
+            let cancelled = browser.suggestionDiagnostics.cancelled
+            let timeouts = browser.suggestionDiagnostics.tooSlow
             browser.walk(1)
             browser.walk(1)
             XCTAssertEqual(browser.picked, 1)
@@ -89,10 +89,39 @@ extension EngineSuggestTests {
             XCTAssertEqual(browser.typing.offers, displayed, "a selected engine row stays in place")
             XCTAssertEqual(browser.typing.picked, 1)
             browser.submit()
-            XCTAssertEqual(browser.suggester.cancelled, cancelled, "the reply finished before submitting")
-            XCTAssertEqual(browser.suggester.tooSlow, timeouts)
+            XCTAssertEqual(
+                browser.suggestionDiagnostics.cancelled,
+                cancelled,
+                "the reply finished before submitting"
+            )
+            XCTAssertEqual(browser.suggestionDiagnostics.tooSlow, timeouts)
             XCTAssertEqual(browser.active?.address, server.url("/search/violet%20fern"))
             XCTAssertTrue(engineRows(browser).isEmpty)
+        }
+    }
+
+    func testChangingEngineWhileAReplyIsPendingDiscardsTheCachedRows() async throws {
+        let pending = DispatchSemaphore(value: 0)
+        defer { pending.signal() }
+        let server = try LocalPageServer([
+            "/violet": answer(#"["violet",["violet fern"]]"#),
+            "/violet f": answer(#"["violet f",["violet flower"]]"#, gate: pending),
+        ])
+        try await withSuggestionFields(server) { browser in
+            browser.typed = "violet"
+            try await waitFor { engineRows(browser) == ["violet fern"] }
+            let before = server.requests.count
+            browser.typed = "violet f"
+            XCTAssertEqual(engineRows(browser), ["violet fern"])
+            try await waitFor { server.requests.count == before + 1 }
+            let cancelled = browser.suggestionDiagnostics.cancelled
+            browser.prefs.engine = .bing
+            browser.prefs.engine = .google
+            XCTAssertTrue(engineRows(browser).isEmpty)
+            XCTAssertEqual(browser.suggestionDiagnostics.cancelled, cancelled + 1)
+            pending.signal()
+            try await Task.sleep(for: .milliseconds(250))
+            XCTAssertEqual(browser.offers.map(\.key), ["violet f"])
         }
     }
 
@@ -177,12 +206,12 @@ extension EngineSuggestTests {
             browser.prefs.customEngine = template(server, prefix: "/search/")
             Store.settings.removeObject(forKey: "suggest.testURL")
             let before = server.requests
-            let asked = browser.suggester.asked
+            let asked = browser.suggestionDiagnostics.asked
             for invalid in ["", "http://unrelated.example/?q=%s", "https://unrelated.example/"] {
                 browser.prefs.customSuggest = invalid
                 browser.typed = "violet"
                 try await Task.sleep(for: .milliseconds(250))
-                XCTAssertEqual(browser.suggester.asked, asked)
+                XCTAssertEqual(browser.suggestionDiagnostics.asked, asked)
                 XCTAssertEqual(server.requests, before)
             }
             browser.prefs.customSuggest = template(server)
@@ -204,13 +233,7 @@ extension EngineSuggestTests {
             guard proxy.value.mode == .system, proxy.names[owner] == nil else {
                 return
             }
-            let rules = [
-                "mode": "fixed_servers",
-                "rules": ["singleProxy": ["host": "127.0.0.1", "port": Int(server.port)]],
-            ] as NSDictionary
-            proxy.follow("suggestion-fixture", named: "Suggestion fixture", set: rules, private: false, in: owner) {
-                XCTFail($0)
-            }
+            followSuggestionProxy(server, owner: owner)
             defer { proxy.follow(nil, named: nil, set: nil, private: false, in: owner) { _ in } }
             let session = EngineSuggest.session(for: browser.profileID)
             XCTAssertEqual(session.configuration.proxyConfigurations.count, 1)
@@ -235,6 +258,61 @@ extension EngineSuggestTests {
         }
     }
 
+    func testTwoWindowsRequestThroughTheirExtensionProxyOwners() async throws {
+        let firstProxy = try LocalPageServer([:])
+        let secondProxy = try LocalPageServer([:])
+        try await withSuggestionField(firstProxy, inline: true) { first in
+            try await withSuggestionField(secondProxy, inline: false) { second in
+                let firstOwner = BrowserProxy.owner(of: first.profileID)
+                let secondOwner = BrowserProxy.owner(of: second.profileID)
+                let proxy = BrowserProxy.shared
+                XCTAssertEqual(proxy.value.mode, .system)
+                XCTAssertNil(proxy.names[firstOwner])
+                XCTAssertNil(proxy.names[secondOwner])
+                guard proxy.value.mode == .system,
+                      proxy.names[firstOwner] == nil,
+                      proxy.names[secondOwner] == nil else {
+                    return
+                }
+                followSuggestionProxy(firstProxy, owner: firstOwner)
+                if firstOwner != secondOwner {
+                    followSuggestionProxy(secondProxy, owner: secondOwner)
+                }
+                defer {
+                    for owner in Set([firstOwner, secondOwner]) {
+                        proxy.follow(nil, named: nil, set: nil, private: false, in: owner) { _ in }
+                    }
+                }
+                let firstSession = EngineSuggest.session(for: first.profileID)
+                let secondSession = EngineSuggest.session(for: second.profileID)
+                XCTAssertEqual(firstSession === secondSession, firstOwner == secondOwner)
+                XCTAssertNotEqual(first.profileID, second.profileID)
+                if ProcessInfo.processInfo.environment["SEARCH_TEST_SEPARATE_EXTENSIONS"] == "1" {
+                    XCTAssertNotEqual(firstOwner, secondOwner)
+                }
+                Store.settings.set("https://first-suggestion.invalid/?q=%s", forKey: "suggest.testURL")
+                first.typed = "violet"
+                try await waitFor {
+                    firstProxy.requests
+                        .contains { firstProxy.header("Host", of: $0)?.contains("first-suggestion.invalid") == true }
+                }
+                Store.settings.set("https://second-suggestion.invalid/?q=%s", forKey: "suggest.testURL")
+                second.typed = "violet"
+                let route = firstOwner == secondOwner ? firstProxy : secondProxy
+                try await waitFor {
+                    route.requests
+                        .contains { route.header("Host", of: $0)?.contains("second-suggestion.invalid") == true }
+                }
+                XCTAssertFalse(
+                    secondProxy.requests
+                        .contains { secondProxy.header("Host", of: $0)?.contains("first-suggestion.invalid") == true }
+                )
+                XCTAssertEqual(first.offers.first?.key, "violet")
+                XCTAssertEqual(second.offers.first?.key, "violet")
+            }
+        }
+    }
+
     func testFieldKeepsLocalRowsAfterMalformedTimeoutAndRedirectReplies() async throws {
         let blocked = DispatchSemaphore(value: 0)
         defer { blocked.signal() }
@@ -247,13 +325,13 @@ extension EngineSuggestTests {
         try await withSuggestionFields(server) { browser in
             for words in ["malformed", "slow", "redirect"] {
                 let before = server.requests.count
-                let timeouts = browser.suggester.tooSlow
+                let timeouts = browser.suggestionDiagnostics.tooSlow
                 browser.typed = words
                 let local = browser.offers
                 XCTAssertEqual(local.first?.kind, .search)
                 try await waitFor { server.requests.count > before }
                 if words == "slow" {
-                    try await waitFor { browser.suggester.tooSlow == timeouts + 1 }
+                    try await waitFor { browser.suggestionDiagnostics.tooSlow == timeouts + 1 }
                     blocked.signal()
                 } else {
                     try await Task.sleep(for: .milliseconds(300))
@@ -280,6 +358,22 @@ extension EngineSuggestTests {
             XCTAssertFalse(browser.fieldShowing)
             XCTAssertTrue(browser.typed.isEmpty)
             XCTAssertTrue(browser.offers.isEmpty)
+        }
+    }
+
+    private func followSuggestionProxy(_ server: LocalPageServer, owner: UUID) {
+        let rules = [
+            "mode": "fixed_servers",
+            "rules": ["singleProxy": ["host": "127.0.0.1", "port": Int(server.port)]],
+        ] as NSDictionary
+        BrowserProxy.shared.follow(
+            "suggestion-fixture",
+            named: "Suggestion fixture",
+            set: rules,
+            private: false,
+            in: owner
+        ) {
+            XCTFail($0)
         }
     }
 

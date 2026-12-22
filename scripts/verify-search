@@ -5,7 +5,7 @@ import re
 import subprocess
 
 
-SUITES = ("QueryPolicyTests", "SuggestionRankingTests", "EngineSuggestTests", "SuggestionRowWordsTests", "OmniboxTransitionTests")
+SUITES = ("QueryPolicyTests", "SuggestionRankingTests", "SuggestionSessionTests", "EngineSuggestTests", "SuggestionRowWordsTests", "OmniboxTransitionTests")
 
 
 def main():
