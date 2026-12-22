@@ -90,7 +90,7 @@ Two risks remain. Some views may refresh today only because an unrelated `editin
 
 ## Suspected Defects
 
-Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. The others have not been reproduced. A01 reproduces or rules out each one. Confirmed defects are fixed one per PR before A02, starting with D01.
+Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. A01b-1 [reproduced D02 and D05](#a01b-1-evidence) in its area and found D08a–D08f. The others have not been reproduced. A01 reproduces or rules out each one. Confirmed defects are fixed one per PR before A02, starting with D01.
 
 | ID | Suspected behavior today | Intended behavior |
 | --- | --- | --- |
@@ -101,6 +101,12 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D05 | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
 | D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
 | D07 | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
+| D08a | With tab groups on, the empty tab that the last closed page leaves in floating mode drops out of the row when any tab is added, taking its words. If it stays in front, Return sends the first tab, such as a pin, to the typed address. | The tab stays in the row, its words with it, and Return fills it. Not yet confirmed. |
+| D08b | Moving a tab to a window that holds nothing else but pins and empty tabs closes the empty ones, words included | An empty tab holding words stays. Not yet confirmed. |
+| D08c | Going back to the empty half of a pair from its other page restores the words without the open tabs that match them | The rows are those of the half gone to. Not yet confirmed. |
+| D08d | Words in an empty tab, ⌘K, then ⌘T: the tab is used again and the words are lost | For the maintainer: keep the words, or treat them as ⌘K's |
+| D08e | Words in ⌘T's floating field are lost when another tab is selected or a link arrives | For the maintainer: keep them for the next ⌘T, or accept the loss |
+| D08f | A bookmark, or an extension's search, replaces an empty tab that holds words. A link from another app opens beside it. | For the maintainer: open beside it, or accept the loss |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -422,6 +428,73 @@ These hold today and are now protected. Some may surprise whoever writes A02:
 - `shift_return.py`, `new_tab_in_group.py`, `newtab_floating_group.py`, `peek_cmd_l.py` and `field_keys.py` passed in a hidden debug build.
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
 - A full SearchTests run in A00's groups had 17 failures. The five that fail alone are the same five. Eleven others were on A00's list and passed alone. The last, `ShortcutTests/testReboundArrowsMoveCaretInWebInputWithoutNavigating`, passed alone. Its group, which holds none of the suites changed here, failed again when repeated, so it depends on which older classes share a process. After that run only these tests changed, and the full run was not repeated.
+
+**Rollback** — Revert the commit. No application code depends on it.
+
+#### A01b-1 evidence
+
+Recorded on 2026-12-22 on the application sources of `42ecd071`, with the [A00](#a00-evidence) host and toolchain. No application code changed.
+
+**D02 is confirmed for every way of leaving it names, and D05 for tabs picked in ⌘K from an empty tab. D08a–D08f are new.** The space switch in D02 and the commands in D05 belong to A01b-2. No committed test asserts a defect. Each fix brings its own.
+
+##### Leaving an empty tab that holds words
+
+| Way of leaving | Words on return | |
+| --- | --- | --- |
+| Its row, ⌘1–9, previous or next tab, ⌃Tab, Previous Visited Tab | Back | |
+| ⌘T, New Private Tab | Back | |
+| Reopening tabs closed together, when the one that was in front returns there | Back | |
+| `focusPane` to the other page of a pair | **Lost** | D02 |
+| `open` in front, `arrive`, a bookmark's Open in Private Tab (`openShy`) | **Lost** | D02, which does not list `openShy` |
+| `reopen` of one closed tab | **Lost** | D02 |
+| A window opened by a page, at the end of the row or beside its page | **Lost.** Until another change clears it, the closed field still holds them over the new page. | D02 |
+| New Tab in Group | **Lost** | D02, not listed there |
+| Opening History, one of Search's own pages | **Lost** | D02, not listed there. The path belongs to A01b-2. |
+| A bookmark or `visit` | The page replaces the empty tab and its words | D08f |
+| A tile | Not reachable, because tiles hide once a word is typed. A pinned page's tile leaves the empty tab, any other fills it. | |
+| A page opened behind | Never left. The words stay in the field. | |
+
+Where the words are lost, words the tab kept from an earlier visit come back in their place.
+
+D05: from an empty tab, a tab picked in ⌘K by Return, ⌘Return, a click or letting go of ⌘ leaves the search as that tab's draft. `submit` and `take` leave ⌘K before `select` decides what to keep. Over a page, picking a tab leaves nothing for ⌘T, which rules D05 out there.
+
+##### Map
+
+Callers found: rows, tab keys and the switcher through `select`; clicks and keys in a pair through `focusPane`; other applications' links through `arrive`; the bookmarks bar, menus and lists through `openBookmark` and `pickBookmark`; tiles through `openTile`; extensions through `visit`; ⇧⌘T and History through `reopen`; ⌘T, ⇧⌘N, menus and closing the last tab through `newTab`, `launchPrivate` and `addBlankPrivateTab`; WebKit through `createWebViewWith`. TDT is short for TabDraftTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `newTab`, `addBlankPrivateTab` → `holdsWords` | A tab with words is used again | NewTabAndEscapeTests, regular tab in front only | TDT `testATabHoldingWordsIsNotUsedAgain`, `testAnEmptyHalfIsNeitherUsedAgainNorClosed` | Yes |
+| `beginPrivate` → `dropIdleBlanks` → `isIdleBlank` → `close` | A tab with a draft is closed | NewTabsPrivateTests, without a draft | TDT `testOnlyATabWithoutWordsMakesWayForAPrivateOne` | Yes |
+| `launchPrivate` → `isIdleBlank` → `close` | The words go with the tab it replaces | NewTabsPrivateTests, words from ⌘L only | TDT `testAPrivateNewTabLosesNoWords` | Yes |
+| `reopen(batch:)` → `close` | Undoing Clear closes a tab typed in since | None | TDT `testUndoingClearKeepsAnEmptyTabWithWords` | Yes |
+| `activeID.didSet` → placeholder → delayed removal | The tab is removed with its words, or after it is in front again | LastTabNewTabTests | TDT `testThePlaceholder…`, `testAPageOpenedOverThePlaceholdersWordsLeavesItsTab` | Yes, apart from D08a |
+| `select`, `keepDraft` → `Tab.draft` | Words move to another tab, or ⌘K's are kept | NewTabAndEscapeTests, LastTabNewTabTests in part | TDT `testWordsWaitInTheirTabAndComeBack`, `testEachEmptyTabKeepsItsOwnWords`, `testClosingTheTabInFrontLandsOnTheWaitingWords`, `testWordsGivenToTabSearchAreNotKept`, `testATabPickedOverAPageLeavesNoWords` | Yes, apart from D05 |
+| `focusPane` | The arriving half loses its draft | None | TDT `testAnEmptyHalfGetsItsOwnWordsBack` | Yes, apart from D02 and D08c |
+| `arrive`, `open`, `reopen`, `openShy` | An empty tab with words is replaced, or another tab's draft is lost | MarkdownRoutingTests, without words | TDT `testWaitingWordsOutlastWhateverOpensElsewhere`, `testAnotherAppsLinkTakesOnlyATabWithoutWords`, `testAPageOpenedInFrontTakesNoWordsAlong`, `testAPageOpenedBehindLeavesTheWordsInTheField` | Yes, apart from D02 |
+| `createWebViewWith` → `activeID` | As above | PeekStackTests, for a peek | TDT `testAWindowOpenedByAPageLeavesTheOtherTabs` | Yes, apart from D02 |
+| `openTile`, `openBookmark`, `visit` | The page opens in the wrong tab | HomeTilesTests and TilePinTests in part | TDT `testABookmarkOrTile…`, `testATileOfAPinnedPageLeavesTheEmptyTab` | Yes, apart from D08f |
+| `typed` → `warmBlank` → `Tab.web` | A web view is made early, late or for another tab | None | TDT `testAnEmptyTabsPageIsMadeOnceAtTheFirstLetter`, `testWordsElsewhereMakeNoPageForAnEmptyTab` | Yes |
+| `moveToWindow` → `receive` → `close` | The other window's words are closed (D08b) | None | None | Belongs to A01c with the other window moves |
+
+**Breaks.** 40 single faults in the functions above were built into a disposable worktree and switched on one at a time. Each made at least one test in TabDraftTests fail. The same build with none switched on passed all 49 cases of TabDraftTests, NewTabAndEscapeTests, LastTabNewTabTests, NewTabsPrivateTests and TilePinTests.
+
+**Not reached by XCTest.** The bookmark and tile paths read ⌘ from the current event, which a test cannot set, so the tests cover ⌘ through `pickBookmark(inNewTab:)` only. `dropIdleBlanks` also runs when ⇧⌘N brings back a closed window. That call is not tested, but the function is the one tested through `beginPrivate`.
+
+##### Current behavior worth knowing
+
+- Dismissing ⌘K on an empty tab leaves its words in the field, and they then become that tab's draft.
+- Words typed in an empty tab before ⌘K go with ⌘K's. Picking a tab from its row afterwards forgets both.
+- With New tabs are private on, ⌘T moves the words of the empty tab in front to the private tab and closes the empty one. If that tab was left and returned to before, its draft keeps it open and the words are in both.
+- An empty tab closed by hand or by Clear takes its words with it, and ⇧⌘T does not bring it back.
+
+##### Results
+
+- `rtk proxy python3 scripts/verify-search` passed 17 module tests and 144 XCTest cases. It now runs TabDraftTests (26 cases), and NewTabAndEscapeTests, LastTabNewTabTests and NewTabsPrivateTests, which the map relies on. The four take under 2 s of test time in all.
+- `new_tab_escape.py`, `new_tabs_private.py`, `close_blank_beside_pins.py`, `new_tab_grouped_blank.py`, `field_keys.py` and `home_tiles.py` passed in a hidden debug build.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
+- LastTabNewTabTests leaves tabs in the saved session. Two NewTabsPrivateTests cases fail after it in one process, with or without this change. `verify-search` gives each suite its own process.
+- A full SearchTests run in A00's groups had 16 failures, 3,420 passes and 25 skips. The five that fail alone are the same five. Ten others were on A00's list and passed alone. The last, `TabJumpsBrowserTests/testPreviousVisitedTabWalksBackOneTabEachPress`, passed alone. Its new group holds only older classes and failed both times it was repeated, while the group it had before this suite was added passed.
 
 **Rollback** — Revert the commit. No application code depends on it.
 
