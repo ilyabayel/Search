@@ -94,6 +94,19 @@ public import AppKit
                    "Rules/Nested/Query.swift:5", "AppKit", "Rules/Nested/Query.swift:7", "WebKit",
                    "Move")
 
+    def test_domain_cannot_import_the_executable(self):
+        # An undeclared import can still compile when Search's module is
+        # already in the build directory, so the graph check alone misses it.
+        self.fixture(['.target(name: "SearchSuggestions")', '.executableTarget(name: "Search")'], {
+            "Sources/Search/main.swift": "print(1)\n",
+            "Sources/SearchSuggestions/Rules.swift": "import Foundation\n@testable import Search\n",
+        })
+        self.check(1, "Rules.swift:2", "SearchSuggestions imports Search")
+
+    def test_repository_checks_its_domain_target(self):
+        self.package = CHECKER.parents[1]
+        self.check(0, "domain: SearchSuggestions")
+
     def test_comments_strings_and_excluded_sources_are_allowed(self):
         self.fixture(['.target(name: "SearchSuggestions", exclude: ["Excluded.swift"])'], {
             "Sources/SearchSuggestions/Rules.swift": '''// import AppKit

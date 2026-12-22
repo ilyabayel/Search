@@ -1,11 +1,15 @@
 /// Ranks the engine's parsed words against the field's local rows.
-struct SuggestionRanking {
-    static let engineLimit = 6
+package struct SuggestionRanking {
+    package static let engineLimit = 6
 
     let localKeys: [String]
 
+    package init(localKeys: [String]) {
+        self.localKeys = localKeys
+    }
+
     /// Keep the cached words that still fit the query while awaiting a reply.
-    func retainedWords(for query: String, previous: [String]) -> [String] {
+    package func retainedWords(for query: String, previous: [String]) -> [String] {
         let prefix = query.lowercased()
         return eligibleWords(previous.filter {
             let word = $0.lowercased()
@@ -15,7 +19,7 @@ struct SuggestionRanking {
 
     /// Nil preserves the displayed list when an engine row is highlighted.
     /// An empty array replaces the old engine rows with none.
-    func replacementWords(from answer: [String], picked: Int?) -> [String]? {
+    package func replacementWords(from answer: [String], picked: Int?) -> [String]? {
         if let picked, picked >= localKeys.count {
             return nil
         }

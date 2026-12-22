@@ -1,7 +1,10 @@
 import Foundation
 
 /// The field's decision to ask an engine, shared by dispatch and reply validation.
-struct QueryPolicy {
+package struct QueryPolicy {
+    /// Search's rule for putting words into a template, giving the URL to ask.
+    package typealias Expand = (_ words: String, _ template: String) -> URL?
+
     /// Longer than this, it is a paragraph or a paste, not a search.
     private static let longest = 80
 
@@ -11,13 +14,22 @@ struct QueryPolicy {
     let isTabSwitcher: Bool
     let siteHost: String?
 
+    package init(typed: String, enabled: Bool, isPrivate: Bool, isTabSwitcher: Bool, siteHost: String?) {
+        self.typed = typed
+        self.enabled = enabled
+        self.isPrivate = isPrivate
+        self.isTabSwitcher = isTabSwitcher
+        self.siteHost = siteHost
+    }
+
     /// Derive the remaining facts only when needed, preserving short-circuiting
     /// on every keystroke. These expressions are evaluated synchronously.
-    func question(
+    package func question(
         isAddress: @autoclosure () -> Bool,
         matchesShortcut: @autoclosure () -> Bool,
         engineHost: @autoclosure () -> String?,
-        endpoint: @autoclosure () -> Endpoint?
+        endpoint: @autoclosure () -> Endpoint?,
+        expand: Expand
     ) -> URL? {
         guard enabled, !isTabSwitcher, !isPrivate, Self.sendable(typed, isAddress: isAddress()) else {
             return nil
@@ -31,17 +43,22 @@ struct QueryPolicy {
         } else if matchesShortcut() {
             return nil
         }
-        return endpoint()?.url(for: typed)
+        return endpoint()?.url(for: typed, expand: expand)
     }
 
     /// The configured suggestions destination, with permission for HTTP
     /// loopback supplied explicitly by the test adapter.
-    struct Endpoint: Equatable {
+    package struct Endpoint: Equatable {
         let template: String
         let allowsLoopbackHTTP: Bool
 
-        func url(for words: String) -> URL? {
-            guard let url = Engine.url(for: words, template: template),
+        package init(template: String, allowsLoopbackHTTP: Bool) {
+            self.template = template
+            self.allowsLoopbackHTTP = allowsLoopbackHTTP
+        }
+
+        package func url(for words: String, expand: Expand) -> URL? {
+            guard let url = expand(words, template),
                   let scheme = url.scheme?.lowercased()
             else {
                 return nil
@@ -55,7 +72,7 @@ struct QueryPolicy {
             return nil
         }
 
-        static func isTestHost(_ host: String) -> Bool {
+        package static func isTestHost(_ host: String) -> Bool {
             ["127.0.0.1", "localhost"].contains(host)
         }
     }
@@ -63,7 +80,7 @@ struct QueryPolicy {
     /// Whether these words may leave the Mac at all. Only plain words do:
     /// nothing with a scheme, nothing shaped like a host, a path or an
     /// email, nothing long, and nothing that reads like a password or a key.
-    static func sendable(_ typed: String, isAddress: @autoclosure () -> Bool) -> Bool {
+    package static func sendable(_ typed: String, isAddress: @autoclosure () -> Bool) -> Bool {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= longest else {
             return false

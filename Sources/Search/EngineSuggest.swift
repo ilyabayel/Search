@@ -1,4 +1,5 @@
 import Foundation
+import SearchSuggestions
 
 /// Settings › General › Suggestions from your search engine (idea 347): the
 /// words your engine thinks you are typing, under the field's own rows.
@@ -64,7 +65,7 @@ enum EngineSuggest {
     /// (`suggest.testURL`, or a custom engine's own address, in the test
     /// world's settings).
     static func url(for words: String, engine: Engine, custom: String = "", test: String? = nil) -> URL? {
-        requestEndpoint(for: engine, custom: custom, test: test)?.url(for: words)
+        requestEndpoint(for: engine, custom: custom, test: test)?.url(for: words, expand: Engine.url(for:template:))
     }
 
     static func requestEndpoint(for engine: Engine, custom: String, test: String?) -> QueryPolicy.Endpoint? {

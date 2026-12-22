@@ -1,4 +1,5 @@
 import Combine
+import SearchSuggestions
 import Security
 import SwiftUI
 import UniformTypeIdentifiers
@@ -14296,7 +14297,7 @@ final class Browser: NSObject, ObservableObject {
 
     // MARK: - the engine's suggestions
 
-    private let suggestionSession = SuggestionSession(request: EngineSuggester.request)
+    private let suggestionSession = SuggestionSession(request: { EngineSuggester.request($0, then: $1) })
     var suggestionDiagnostics: SuggestionSession.Diagnostics {
         suggestionSession.diagnostics
     }
@@ -14342,7 +14343,9 @@ final class Browser: NSObject, ObservableObject {
                 siteTemplate: siteChip?.template
             ),
             isAddress: Address.url(from: text) != nil,
-            matchesShortcut: Keyword.match(text, in: prefs.keywords) != nil
+            matchesShortcut: Keyword.match(text, in: prefs.keywords) != nil,
+            host: Engine.bareHost(of:),
+            expand: Engine.url(for:template:)
         )
     }
 

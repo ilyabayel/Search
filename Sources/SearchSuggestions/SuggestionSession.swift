@@ -3,12 +3,12 @@ import Foundation
 /// One window's suggestion requests. The field supplies snapshots of its
 /// current input and selection and remains responsible for the visible rows.
 @MainActor
-final class SuggestionSession {
+package final class SuggestionSession {
     static let debounce: Duration = .milliseconds(120)
-    nonisolated static let timeoutInterval: TimeInterval = 0.8
+    package nonisolated static let timeoutInterval: TimeInterval = 0.8
     static let timeout: Duration = .seconds(timeoutInterval)
 
-    struct Context: Equatable {
+    package struct Context: Equatable {
         let profile: UUID
         let space: UUID
         let engine: String
@@ -16,18 +16,38 @@ final class SuggestionSession {
         let endpoint: QueryPolicy.Endpoint?
         let siteHost: String?
         let siteTemplate: String?
+
+        package init(
+            profile: UUID,
+            space: UUID,
+            engine: String,
+            engineTemplate: String,
+            endpoint: QueryPolicy.Endpoint?,
+            siteHost: String?,
+            siteTemplate: String?
+        ) {
+            self.profile = profile
+            self.space = space
+            self.engine = engine
+            self.engineTemplate = engineTemplate
+            self.endpoint = endpoint
+            self.siteHost = siteHost
+            self.siteTemplate = siteTemplate
+        }
     }
 
-    struct Input: Equatable {
+    package struct Input: Equatable {
         let text: String
         let context: Context?
-        let question: URL?
+        package let question: URL?
 
-        init(
+        package init(
             policy: QueryPolicy,
             context: @autoclosure () -> Context,
             isAddress: @autoclosure () -> Bool,
-            matchesShortcut: @autoclosure () -> Bool
+            matchesShortcut: @autoclosure () -> Bool,
+            host: (_ template: String) -> String?,
+            expand: QueryPolicy.Expand
         ) {
             // Resolve engine configuration only if the existing eligibility
             // policy needs it. Off and private fields are the common paths.
@@ -44,52 +64,59 @@ final class SuggestionSession {
             question = policy.question(
                 isAddress: isAddress(),
                 matchesShortcut: matchesShortcut(),
-                engineHost: Engine.bareHost(of: configuration().engineTemplate),
-                endpoint: configuration().endpoint
+                engineHost: host(configuration().engineTemplate),
+                endpoint: configuration().endpoint,
+                expand: expand
             )
             self.context = question == nil ? nil : captured
         }
     }
 
-    struct Field {
+    package struct Field {
         let input: Input
         let localKeys: [String]
         let picked: Int?
+
+        package init(input: Input, localKeys: [String], picked: Int?) {
+            self.input = input
+            self.localKeys = localKeys
+            self.picked = picked
+        }
     }
 
-    struct Request: Equatable {
-        let url: URL
-        let words: String
-        let profile: UUID
+    package struct Request: Equatable {
+        package let url: URL
+        package let words: String
+        package let profile: UUID
     }
 
-    enum Reply {
+    package enum Reply {
         case answer([String])
         case failed
         case timedOut
     }
 
-    struct Diagnostics {
-        var asked = 0
-        var cancelled = 0
-        var tooSlow = 0
+    package struct Diagnostics {
+        package fileprivate(set) var asked = 0
+        package fileprivate(set) var cancelled = 0
+        package fileprivate(set) var tooSlow = 0
     }
 
-    typealias Cancel = @MainActor @Sendable () -> Void
+    package typealias Cancel = @MainActor @Sendable () -> Void
     // Both operations deliver their callbacks asynchronously on MainActor.
-    typealias Transport = @MainActor (Request, @escaping @MainActor (Reply) -> Void) -> Cancel
-    typealias Schedule = @MainActor (Duration, @escaping @MainActor () -> Void) -> Cancel
+    package typealias Transport = @MainActor (Request, @escaping @MainActor (Reply) -> Void) -> Cancel
+    package typealias Schedule = @MainActor (Duration, @escaping @MainActor () -> Void) -> Cancel
 
     private let request: Transport
     private let schedule: Schedule
-    private(set) var diagnostics = Diagnostics()
+    package private(set) var diagnostics = Diagnostics()
     private var cached: (context: Context, words: [String])?
     private var pending: UUID?
     private var cancelDelay: Cancel?
     private var cancelRequest: Cancel?
     private var cancelTimeout: Cancel?
 
-    init(request: @escaping Transport, schedule: Schedule? = nil) {
+    package init(request: @escaping Transport, schedule: Schedule? = nil) {
         self.request = request
         self.schedule = schedule ?? Self.schedule
     }
@@ -112,7 +139,7 @@ final class SuggestionSession {
 
     /// Return relevant cached words immediately, then publish a replacement
     /// only if this request still belongs to the field when it completes.
-    func update(
+    package func update(
         _ field: Field,
         current: @escaping @MainActor () -> Field?,
         replace: @escaping @MainActor ([String]) -> Void
@@ -153,7 +180,7 @@ final class SuggestionSession {
         return SuggestionRanking(localKeys: field.localKeys).retainedWords(for: words, previous: cached?.words ?? [])
     }
 
-    func end() {
+    package func end() {
         cancelPending()
         cached = nil
     }

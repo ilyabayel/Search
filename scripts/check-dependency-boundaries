@@ -11,7 +11,7 @@ import sys
 # Register independent domain targets here when they are introduced. Search,
 # the developer tools, SearchPluginAPI and NoWindows are platform-aware.
 DOMAIN_TARGETS = {"SearchSuggestions"}
-FORBIDDEN_FRAMEWORKS = {"SwiftUI", "AppKit", "WebKit"}
+FORBIDDEN_IMPORTS = {"SwiftUI", "AppKit", "WebKit", "Search"}
 IMPORT_KINDS = {"typealias", "struct", "class", "enum", "protocol", "let", "var", "func"}
 SWIFTFORMAT = Path(__file__).resolve().parents[1] / ".build/swift-tools/swiftformat"
 
@@ -91,7 +91,7 @@ def forbidden_imports(source):
         if module in IMPORT_KINDS:
             _, module, _ = next(tokens, ("", "", 0))
         module = module.strip("`")
-        if module in FORBIDDEN_FRAMEWORKS:
+        if module in FORBIDDEN_IMPORTS:
             yield module, line
 
 
@@ -121,7 +121,7 @@ def check_imports(package, domain_targets):
                 for module, line in forbidden_imports(source):
                     violations.append(
                         f"{path}:{line}: domain target {name} imports {module}. "
-                        "Move the framework-dependent code to a platform adapter."
+                        "Move the dependent code to an adapter in Search."
                     )
             except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as error:
                 detail = getattr(error, "stderr", None) or str(error)
@@ -139,8 +139,8 @@ def main():
         manifest = package_json(package, "dump-package")
         targets = {target["name"]: target for target in manifest["targets"]}
         violations = check_graph(targets, bool(manifest["dependencies"]))
+        domains = {name: target for name, target in targets.items() if name in DOMAIN_TARGETS}
         if not violations:
-            domains = {name: target for name, target in targets.items() if name in DOMAIN_TARGETS}
             violations.extend(check_imports(package, domains))
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as error:
         detail = getattr(error, "stderr", None) or str(error)
@@ -150,7 +150,7 @@ def main():
     if violations:
         print("\n".join(violations), file=sys.stderr)
         return 1
-    print(f"Dependency boundaries passed ({len(targets)} targets)")
+    print(f"Dependency boundaries passed ({len(targets)} targets, domain: {', '.join(sorted(domains)) or 'none'})")
     return 0
 
 

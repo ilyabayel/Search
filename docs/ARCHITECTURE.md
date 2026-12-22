@@ -2,24 +2,30 @@
 
 ## Current layout
 
-[Package.swift](../Package.swift) builds Search as a macOS executable. The application and both downloadable developer tools libraries depend on SearchPluginAPI. DevToolsLite and DevToolsFull share sources through links to DevToolsShared. Keep this packaging independent of the application refactor.
+[Package.swift](../Package.swift) builds Search as a macOS executable. The application and both downloadable developer tools libraries depend on SearchPluginAPI. The application also depends on SearchSuggestions, a Swift 6 library with no dependencies of its own. DevToolsLite and DevToolsFull share sources through links to DevToolsShared. Keep this packaging independent of the application refactor.
 
 | Area | Start here | What to trace |
 | --- | --- | --- |
 | Windows and profiles | Windows.swift, OneWindow.swift, Profiles.swift | Window lifetime, profile identity and hosting |
 | Tabs and spaces | Browser.swift, Spaces.swift, Twins.swift | Order, selection and changes across windows |
 | Page lifetime | Tab.swift, SidePanel.swift | Web view creation, script ownership and cleanup |
-| Address field | Features/AddressBar/SuggestionSession.swift, Features/AddressBar/QueryPolicy.swift, Features/AddressBar/SuggestionRanking.swift, Browser.swift, EngineSuggest.swift, Omnibox.swift | Query eligibility, transport and result selection |
+| Address field | [SearchSuggestions](../Sources/SearchSuggestions/) (SuggestionSession.swift, QueryPolicy.swift, SuggestionRanking.swift), Browser.swift, EngineSuggest.swift, Omnibox.swift | Query eligibility, transport and result selection |
 | Settings | Prefs.swift, SettingsIndex.swift, Settings.swift | Persistence, availability and controls |
 | Restoration | Browser.swift, Windows.swift, Session.swift | Ownership of saved rows and window records |
 
-These files currently live in [Sources/Search](../Sources/Search/). See the [glossary](../GLOSSARY.md) and [ownership decisions](adr/0002-state-ownership.md) for the intended responsibilities.
+Unless linked elsewhere, these files live in [Sources/Search](../Sources/Search/). See the [glossary](../GLOSSARY.md) and [ownership decisions](adr/0002-state-ownership.md) for the intended responsibilities.
 
 QueryPolicy owns suggestion eligibility. Browser supplies the field context and
 the address, shortcut and engine facts to a window-scoped SuggestionSession.
 EngineSuggest owns the endpoint catalog, custom endpoint configuration and
 profile-aware transport. QueryPolicyTests exercise eligibility without a window
 or TestWorld.
+
+These three types and their values form the SearchSuggestions target, with
+`package` access for Search. Search passes in the operations the target needs:
+Engine's template expansion and host rules and EngineSuggester's transport.
+The network adapter, endpoint catalog and row conversion stay in Search.
+SearchSuggestionsTests uses Swift Testing and does not load Search.
 
 SuggestionRanking owns cached prefix matching, local-key deduplication,
 the engine row limit and the decision to retain a highlighted engine row.
@@ -88,9 +94,9 @@ During each extraction, redirect the old entry point to the new owner, migrate c
 
 The application assembles features and platform adapters. Features consume domain rules and explicit operations. Adapters implement those operations. Rules depend only on the values they need. Keep the graph acyclic and declare target dependencies in Package.swift. Libraries must never import the Search executable. Use the narrowest access level that works, including `package` for interfaces shared only within this package.
 
-Extract a sibling SwiftPM target when a feature has independent responsibilities, a small interface and isolated tests. SearchSuggestions is the first planned extraction. SearchTabs, SearchSessions, SearchPreferences, SearchWebKit and SearchDesign remain candidates. Add a guide under `docs/modules/` when a complex module needs its invariants and testing approach explained.
+Extract a sibling SwiftPM target when a feature has independent responsibilities, a small interface and isolated tests. SearchSuggestions is the first extraction. SearchTabs, SearchSessions, SearchPreferences, SearchWebKit and SearchDesign remain candidates. Add a guide under `docs/modules/` when a complex module needs its invariants and testing approach explained.
 
-Register each domain-only target in `DOMAIN_TARGETS` in [check-dependency-boundaries](../scripts/check-dependency-boundaries) when it is introduced. The checker rejects cycles, library dependencies on Search and SwiftUI, AppKit or WebKit imports in domain targets. It examines imports in every conditional compilation branch. SearchSuggestions is registered in advance and tested with a fixture package. Test targets and the platform-aware application and developer tools retain their framework access.
+Register each domain-only target in `DOMAIN_TARGETS` in [check-dependency-boundaries](../scripts/check-dependency-boundaries) when it is introduced. The checker rejects cycles, library dependencies on Search and imports of Search, SwiftUI, AppKit or WebKit in domain targets. It examines imports in every conditional compilation branch. SearchSuggestions is registered, and a fixture test confirms that the checker examines it in this package. Test targets and the platform-aware application and developer tools retain their framework access.
 
 ## Safe extraction
 
@@ -117,6 +123,6 @@ Capture a consistent immutable snapshot before background work. The persistence 
 
 ## Verification
 
-Swift Quality checks SwiftLint and SwiftFormat. Search Verification checks dependency boundaries, builds the executable and runs the six focused suggestion suites. See [verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. The remaining CI plan adds extracted module tests. Require the full integration suite once stable. Track existing violations and reject increases.
+Swift Quality checks SwiftLint and SwiftFormat. Search Verification checks dependency boundaries, builds SearchSuggestions alone, builds the executable, and runs the module's tests and three focused integration suites. See [verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. Add each extracted module's tests to the same script. Require the full integration suite once stable. Track existing violations and reject increases.
 
 Review new files over 400 lines, types over 250 lines, functions over 50 lines and cyclomatic complexity above 10. The independent `complexity-report` job publishes these findings with their measurements and comparison to the base revision. See [advisory complexity reporting](refactoring/VERIFICATION.md#advisory-complexity-report-f03). The existing [SwiftLint configuration](../.swiftlint.yml) runs in strict mode and keeps its own blocking thresholds.

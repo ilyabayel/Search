@@ -31,12 +31,14 @@ rtk swift --version
 rtk proxy python3 scripts/verify-search
 ```
 
-The script runs `swift build --product Search` and `swift build --build-tests`.
-It lists the built XCTest cases and prints discovery counts for each of
-QueryPolicyTests, SuggestionRankingTests, SuggestionSessionTests, EngineSuggestTests,
-SuggestionRowWordsTests and OmniboxTransitionTests. Each suite has its own serial
-SwiftPM test process. QueryPolicyTests, SuggestionRankingTests and
-SuggestionSessionTests need no TestWorld. The command
+The script builds the SearchSuggestions target alone, then runs
+`swift build --product Search` and `swift build --build-tests`. It runs the
+SearchSuggestionsTests target (QueryPolicyTests, SuggestionRankingTests and
+SuggestionSessionTests) with Swift Testing in one process, which needs no
+TestWorld. It then runs the XCTest suites EngineSuggestTests,
+SuggestionRowWordsTests and OmniboxTransitionTests, each in its own serial
+SwiftPM test process. Discovery counts are printed for the module and each
+suite. The command
 fails for a build error, an assertion failure, an empty required suite or
 a discrepancy between the discovered and passed cases.
 
@@ -78,12 +80,14 @@ defaulting to the current directory. Exit status 0 means the check passed,
 input (for example, an absent manifest, domain source or lexer).
 
 Register each new independent domain target explicitly in the checker's
-`DOMAIN_TARGETS`. The planned SearchSuggestions target is registered and
-exercised in disposable fixture packages until the extraction lands. The
-current graph has seven targets and no domain targets or boundary violations.
+`DOMAIN_TARGETS`. The success message names the domain targets it examined,
+and a fixture test requires SearchSuggestions among them for this package.
+Domain targets also may not import Search, because an undeclared import can
+compile when Search's module is already in the build directory. The current
+graph has nine targets, one of them a domain target, and no boundary violations.
 There are no waived violations. Search, SearchPluginAPI, DevToolsLite,
-DevToolsFull and NoWindows have platform responsibilities. SearchTests and
-DevToolsFullUnitTests are test targets and may use platform frameworks. In
+DevToolsFull and NoWindows have platform responsibilities. SearchTests,
+SearchSuggestionsTests and DevToolsFullUnitTests are test targets and may use platform frameworks. In
 particular, SearchTests may depend on Search.
 
 On 2026-12-21, the local Swift 6.4.2 and SwiftFormat 0.64.8 run passed the

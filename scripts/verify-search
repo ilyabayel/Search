@@ -1,30 +1,57 @@
 #!/usr/bin/env python3
-"""Build Search and verify its required XCTest suites in separate processes."""
+"""Build Search and verify its module tests and required XCTest suites."""
 
+from pathlib import Path
 import re
 import subprocess
+import tempfile
+from xml.etree import ElementTree
 
 
-SUITES = ("QueryPolicyTests", "SuggestionRankingTests", "SuggestionSessionTests", "EngineSuggestTests", "SuggestionRowWordsTests", "OmniboxTransitionTests")
+# Independent targets, each built alone and tested by its Swift Testing target.
+MODULES = {"SearchSuggestions": "SearchSuggestionsTests"}
+# Integration suites, each in its own process with a fresh TestWorld.
+SUITES = ("EngineSuggestTests", "SuggestionRowWordsTests", "OmniboxTransitionTests")
 
 
-def main():
-    subprocess.run(["swift", "build", "--product", "Search"], check=True)
-    subprocess.run(["swift", "build", "--build-tests"], check=True)
-    test = ["swift", "test", "--skip-build", "--disable-swift-testing"]
+def discover(test, names, prefix):
+    """The cases listed under each name, failing if any name has none."""
     listing = subprocess.check_output([*test, "list"], text=True).splitlines()
-
     discovered = {}
-    for suite in SUITES:
-        prefix = f"SearchTests.{suite}/"
-        cases = {line.removeprefix(prefix) for line in listing if line.startswith(prefix)}
-        discovered[suite] = cases
-        print(f"{suite}: discovered {len(cases)} tests", flush=True)
-    missing = [suite for suite, cases in discovered.items() if not cases]
+    for name in names:
+        start = prefix.format(name)
+        discovered[name] = {line.removeprefix(start) for line in listing if line.startswith(start)}
+        print(f"{name}: discovered {len(discovered[name])} tests", flush=True)
+    missing = [name for name, cases in discovered.items() if not cases]
     if missing:
         raise SystemExit(f"No tests discovered in required suites: {', '.join(missing)}")
+    return discovered
 
-    for suite, cases in discovered.items():
+
+def require_all(name, cases, passed):
+    if passed != cases:
+        raise SystemExit(f"{name}: expected {len(cases)} discovered tests to pass, saw {len(passed)}")
+
+
+def verify_modules():
+    test = ["swift", "test", "--skip-build", "--disable-xctest"]
+    for target, cases in discover(test, MODULES.values(), "{}.").items():
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "results.xml"
+            subprocess.run([*test, "--filter", rf"^{target}\.", "--xunit-output", str(report)], check=True)
+            # Some toolchains write Swift Testing's results to a sibling file.
+            passed = {
+                f"{case.get('classname').removeprefix(target + '.')}/{case.get('name')}"
+                for path in Path(directory).glob("*.xml")
+                for case in ElementTree.parse(path).iter("testcase")
+                if case.find("failure") is None and case.find("skipped") is None
+            }
+        require_all(target, cases, passed)
+
+
+def verify_suites():
+    test = ["swift", "test", "--skip-build", "--disable-swift-testing"]
+    for suite, cases in discover(test, SUITES, "SearchTests.{}/").items():
         qualified = re.escape(f"SearchTests.{suite}")
         result = subprocess.run(
             [*test, "--filter", f"^{qualified}/"],
@@ -33,8 +60,16 @@ def main():
         print(result.stdout, end="", flush=True)
         result.check_returncode()
         passed = set(re.findall(rf"^Test Case '-\[{qualified} (\w+)\]' passed", result.stdout, re.MULTILINE))
-        if passed != cases:
-            raise SystemExit(f"{suite}: expected {len(cases)} discovered tests to pass, saw {len(passed)}")
+        require_all(suite, cases, passed)
+
+
+def main():
+    for target in MODULES:
+        subprocess.run(["swift", "build", "--target", target], check=True)
+    subprocess.run(["swift", "build", "--product", "Search"], check=True)
+    subprocess.run(["swift", "build", "--build-tests"], check=True)
+    verify_modules()
+    verify_suites()
 
 
 if __name__ == "__main__":

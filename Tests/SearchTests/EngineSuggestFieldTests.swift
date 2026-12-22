@@ -1,4 +1,5 @@
 import AppKit
+import SearchSuggestions
 import XCTest
 @testable import Search
 
@@ -240,9 +241,11 @@ extension EngineSuggestTests {
             let personal = EngineSuggest.session(for: Profile.personalID)
             XCTAssertEqual(session === personal, owner == Profile.personalID)
             XCTAssertFalse(session.configuration.httpShouldSetCookies)
+            XCTAssertEqual(session.configuration.httpCookieAcceptPolicy, .never)
             XCTAssertNil(session.configuration.httpCookieStorage)
             XCTAssertNil(session.configuration.urlCredentialStorage)
             XCTAssertNil(session.configuration.urlCache)
+            XCTAssertEqual(session.configuration.requestCachePolicy, .reloadIgnoringLocalCacheData)
 
             // The local proxy refuses the CONNECT before any TLS or search
             // request, so even an incorrect route cannot reach a provider.

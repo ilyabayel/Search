@@ -335,6 +335,53 @@ Check the new library imports no UI framework or executable. Preserve ephemeral 
 
 **Rollback** — Revert target, path, import and CI changes in one PR. Restore the working in-target session from S03.
 
+#### S04 extraction evidence
+
+Starting revision `1bb3c59710e5491449b8d0eb2f549a9ed37f1ab7`.
+QueryPolicy, SuggestionRanking and SuggestionSession moved to the
+SearchSuggestions target, built in Swift 6 mode with no dependencies. Search
+and SearchTests depend on it. Its interface uses `package` access. The only
+application type these rules used was Engine, so Search now passes Engine's
+template expansion and host rule as operations. The session applies the host
+rule to the template in its own context. EngineSuggest, EngineSuggester and
+row conversion stay in Search. Search remains in Swift 5 mode.
+
+The 17 policy, ranking and session cases moved from XCTest to Swift Testing
+with their assertions intact. SwiftPM builds them as their own test bundle,
+which loads neither Search nor TestWorld. The target and its tests also built
+and passed in a disposable package containing nothing else. EngineSuggestTests
+still exercises the real expansion, and the profile-routing test now also
+asserts the cookie accept policy and the request cache policy. Existing tests
+cover proxy routing, the absent cookie, credential and cache stores, and
+redirect refusal. The per-request cookie flag and the refusal of
+authentication challenges are unchanged and were checked by inspection only.
+
+The boundary checker examined the real target. Adding `import WebKit` to it in
+a disposable copy failed with exit status 1 and the source location. Domain
+targets also may no longer import Search.
+
+Local verification on 2026-12-22 UTC used Xcode 27.2 (27B52), Swift 6.4.2 and
+arm64. `rtk proxy python3 scripts/verify-search` discovered and passed 17
+module tests and 32 integration tests. EngineSuggestTests,
+SuggestionRowWordsTests and OmniboxTransitionTests took 17.950 s, 0.022 s and
+8.217 s, comparable to S03. The separate extension-owner test, four
+DevToolsFullUnitTests, 12 checker fixtures, SwiftLint and SwiftFormat passed.
+The complexity report had no new findings. The executable's minimum is macOS
+14.0. DevToolsLite and DevToolsFull built, and a release build of Search with
+`-Osize` succeeded. build.sh itself was not run.
+
+The full SearchTests inventory ran in 85 groups, five processes at a time,
+by invoking `xctest` directly. One group aborted in BookmarksAfterHistoryTests
+because UserNotifications found no bundle for the bare `xctest` process, leaving
+35 cases unrun. Those classes and every class with a failure were rerun
+together through `swift test`. The combined results match all 3,279 cases:
+3,245 passed, 26 skipped and eight failed. All eight failures were recorded in
+earlier runs. Six newly observed failures passed on rerun. Hidden-application
+measurements remain part of the S05 audit.
+
+Revert the target, moved files, imports and check changes together to restore
+S03. There is no data or release-packaging change.
+
 ### S05 · Retire temporary entry points and audit
 
 **Depends on** — S04.

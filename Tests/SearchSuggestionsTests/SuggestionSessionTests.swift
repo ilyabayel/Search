@@ -1,10 +1,10 @@
 import Foundation
-import XCTest
-@testable import Search
+import SearchSuggestions
+import Testing
 
 @MainActor
-final class SuggestionSessionTests: XCTestCase {
-    func testOnlyTheNewestIdenticalQueryCanReplaceRows() {
+struct SuggestionSessionTests {
+    @Test func onlyTheNewestIdenticalQueryCanReplaceRows() {
         for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
             let fixture = Fixture()
             for text in ["violet", "moss", "violet"] {
@@ -18,44 +18,44 @@ final class SuggestionSessionTests: XCTestCase {
                 if index == 2 {
                     expected = ["violet", "violet new"]
                 }
-                XCTAssertEqual(fixture.rows, expected, "Delivery order: \(order)")
+                #expect(fixture.rows == expected, "Delivery order: \(order)")
             }
-            XCTAssertEqual(fixture.session.diagnostics.asked, 3)
-            XCTAssertEqual(fixture.session.diagnostics.cancelled, 2)
-            XCTAssertEqual(fixture.cancelledRequests, [0, 1])
+            #expect(fixture.session.diagnostics.asked == 3)
+            #expect(fixture.session.diagnostics.cancelled == 2)
+            #expect(fixture.cancelledRequests == [0, 1])
         }
     }
 
-    func testDebounceAndTimeoutBoundaries() {
+    @Test func debounceAndTimeoutBoundaries() {
         let fixture = Fixture()
         fixture.update("violet")
         fixture.advance(.milliseconds(119))
-        XCTAssertTrue(fixture.requests.isEmpty)
+        #expect(fixture.requests.isEmpty)
         fixture.update("violet f")
-        XCTAssertEqual(fixture.session.diagnostics.cancelled, 1)
+        #expect(fixture.session.diagnostics.cancelled == 1)
         fixture.advance(.milliseconds(119))
-        XCTAssertTrue(fixture.requests.isEmpty)
+        #expect(fixture.requests.isEmpty)
         fixture.advance(.milliseconds(1))
-        XCTAssertEqual(fixture.requests.map(\.words), ["violet f"])
-        XCTAssertEqual(fixture.session.diagnostics.asked, 1)
+        #expect(fixture.requests.map(\.words) == ["violet f"])
+        #expect(fixture.session.diagnostics.asked == 1)
         fixture.advance(.milliseconds(799))
-        XCTAssertEqual(fixture.session.diagnostics.tooSlow, 0)
+        #expect(fixture.session.diagnostics.tooSlow == 0)
         fixture.advance(.milliseconds(1))
-        XCTAssertEqual(fixture.session.diagnostics.tooSlow, 1)
-        XCTAssertEqual(fixture.cancelledRequests, [0])
+        #expect(fixture.session.diagnostics.tooSlow == 1)
+        #expect(fixture.cancelledRequests == [0])
         fixture.reply(0, ["violet fern"])
-        XCTAssertEqual(fixture.rows, ["violet f"])
+        #expect(fixture.rows == ["violet f"])
         fixture.end()
-        XCTAssertEqual(fixture.session.diagnostics.cancelled, 1)
+        #expect(fixture.session.diagnostics.cancelled == 1)
         fixture.update("moss")
         fixture.advance(.milliseconds(919))
         fixture.reply(1, ["moss green"])
         fixture.advance(.milliseconds(1))
-        XCTAssertEqual(fixture.rows, ["moss", "moss green"])
-        XCTAssertEqual(fixture.session.diagnostics.tooSlow, 1)
+        #expect(fixture.rows == ["moss", "moss green"])
+        #expect(fixture.session.diagnostics.tooSlow == 1)
     }
 
-    func testContextChangesRejectPendingAnswersAndInvalidateCachedPrefixes() {
+    @Test func contextChangesRejectPendingAnswersAndInvalidateCachedPrefixes() {
         let changes: [(Fixture) -> Void] = [
             { $0.engine = "bing" },
             { $0.endpoint = "https://other.example/?q=%s" },
@@ -73,38 +73,38 @@ final class SuggestionSessionTests: XCTestCase {
             fixture.advance(.milliseconds(120))
             fixture.reply(0, ["violet fern"])
             fixture.update("violet")
-            XCTAssertEqual(fixture.rows, ["violet", "violet fern"])
+            #expect(fixture.rows == ["violet", "violet fern"])
             fixture.advance(.milliseconds(120))
             change(fixture)
             fixture.update("violet")
-            XCTAssertEqual(fixture.rows, ["violet"])
+            #expect(fixture.rows == ["violet"])
             fixture.reply(1, ["violet old"])
-            XCTAssertEqual(fixture.rows, ["violet"])
+            #expect(fixture.rows == ["violet"])
             fixture.advance(.milliseconds(120))
             if fixture.requests.count == 3 {
                 fixture.reply(2, ["violet new"])
-                XCTAssertEqual(fixture.rows, ["violet", "violet new"])
+                #expect(fixture.rows == ["violet", "violet new"])
             } else {
-                XCTAssertTrue(fixture.isPrivate || fixture.isTabSwitcher || !fixture.enabled)
+                #expect(fixture.isPrivate || fixture.isTabSwitcher || !fixture.enabled)
             }
         }
     }
 
-    func testRechecksCurrentContextBeforeDispatchAndDelivery() {
+    @Test func rechecksCurrentContextBeforeDispatchAndDelivery() {
         let fixture = Fixture()
         fixture.update("violet")
         fixture.isPrivate = true
         fixture.advance(.milliseconds(120))
-        XCTAssertTrue(fixture.requests.isEmpty)
+        #expect(fixture.requests.isEmpty)
         fixture.isPrivate = false
         fixture.update("violet")
         fixture.advance(.milliseconds(120))
         fixture.engine = "bing"
         fixture.reply(0, ["violet old"])
-        XCTAssertEqual(fixture.rows, ["violet"])
+        #expect(fixture.rows == ["violet"])
     }
 
-    func testEndReopenAndRetireAreIndependentOfAnotherWindow() {
+    @Test func endReopenAndRetireAreIndependentOfAnotherWindow() {
         let first = Fixture()
         let second = Fixture()
         second.endpoint = "https://another.example/?q=%s"
@@ -112,53 +112,53 @@ final class SuggestionSessionTests: XCTestCase {
         second.update("violet")
         first.advance(.milliseconds(120))
         second.advance(.milliseconds(120))
-        XCTAssertEqual(first.requests.first?.profile, first.profile)
-        XCTAssertEqual(second.requests.first?.profile, second.profile)
-        XCTAssertNotEqual(first.profile, second.profile)
-        XCTAssertEqual(first.requests.first?.url.absoluteString, "https://suggest.example/?q=violet")
-        XCTAssertEqual(second.requests.first?.url.absoluteString, "https://another.example/?q=violet")
+        #expect(first.requests.first?.profile == first.profile)
+        #expect(second.requests.first?.profile == second.profile)
+        #expect(first.profile != second.profile)
+        #expect(first.requests.first?.url.absoluteString == "https://suggest.example/?q=violet")
+        #expect(second.requests.first?.url.absoluteString == "https://another.example/?q=violet")
         first.end()
         first.end()
-        XCTAssertEqual(first.session.diagnostics.cancelled, 1)
+        #expect(first.session.diagnostics.cancelled == 1)
         first.update("violet")
         first.advance(.milliseconds(120))
         first.reply(0, ["violet old"])
-        XCTAssertEqual(first.rows, ["violet"])
+        #expect(first.rows == ["violet"])
         first.end()
         first.end()
         first.reply(1, ["violet retired"])
-        XCTAssertTrue(first.rows.isEmpty)
-        XCTAssertEqual(first.session.diagnostics.cancelled, 2)
+        #expect(first.rows.isEmpty)
+        #expect(first.session.diagnostics.cancelled == 2)
         second.reply(0, ["violet other"])
-        XCTAssertEqual(second.rows, ["violet", "violet other"])
-        XCTAssertEqual(second.session.diagnostics.cancelled, 0)
+        #expect(second.rows == ["violet", "violet other"])
+        #expect(second.session.diagnostics.cancelled == 0)
     }
 
-    func testLatestSelectionAndLocalKeysWinAndFailuresKeepRowsUsable() {
+    @Test func latestSelectionAndLocalKeysWinAndFailuresKeepRowsUsable() {
         let fixture = Fixture()
         fixture.update("violet")
         fixture.advance(.milliseconds(120))
         fixture.reply(0, ["violet fern", "violet moss"])
         fixture.update("violet f")
-        XCTAssertEqual(fixture.rows, ["violet f", "violet fern"])
+        #expect(fixture.rows == ["violet f", "violet fern"])
         fixture.advance(.milliseconds(120))
         fixture.picked = 1
         fixture.reply(1, ["violet flower"])
-        XCTAssertEqual(fixture.rows, ["violet f", "violet fern"])
-        XCTAssertEqual(fixture.picked, 1)
+        #expect(fixture.rows == ["violet f", "violet fern"])
+        #expect(fixture.picked == 1)
         fixture.update("violet")
         fixture.advance(.milliseconds(120))
         fixture.localKeys = ["violet", "VIOLET FERN"]
         fixture.rows = fixture.localKeys
         fixture.picked = 1
         fixture.reply(2, ["violet fern", "violet flower"])
-        XCTAssertEqual(fixture.rows, ["violet", "VIOLET FERN", "violet flower"])
+        #expect(fixture.rows == ["violet", "VIOLET FERN", "violet flower"])
         fixture.update("moss")
         fixture.advance(.milliseconds(120))
         fixture.fail(3)
-        XCTAssertEqual(fixture.rows, ["moss"])
+        #expect(fixture.rows == ["moss"])
         fixture.advance(.seconds(1))
-        XCTAssertEqual(fixture.session.diagnostics.tooSlow, 0)
+        #expect(fixture.session.diagnostics.tooSlow == 0)
     }
 }
 
@@ -271,7 +271,16 @@ private final class Fixture {
             siteHost: siteHost
         )
         return SuggestionSession.Field(
-            input: .init(policy: policy, context: context, isAddress: false, matchesShortcut: false),
+            input: .init(
+                policy: policy,
+                context: context,
+                isAddress: false,
+                matchesShortcut: false,
+                host: { URL(string: $0)?.host() },
+                expand: { words, template in
+                    URL(string: template.replacingOccurrences(of: "%s", with: words))
+                }
+            ),
             localKeys: localKeys,
             picked: picked
         )
