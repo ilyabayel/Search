@@ -37,6 +37,26 @@ final class SummonHeldTests: XCTestCase {
 
         XCTAssertTrue(browser.summoning)
         XCTAssertTrue(browser.editing)
+        XCTAssertNil(browser.picked, "a step off the end of a list of one")
+    }
+
+    /// ⌘ let go of makes the next ⌘K a fresh press, whatever raised it.
+    func testLettingGoOfCommandEndsTheWalk() throws {
+        for modifiers: NSEvent.ModifierFlags in [.command, []] {
+            let browser = try twoPages()
+            defer { browser.closeAll() }
+            let page = browser.activeID
+            becomeCurrent(modifiers: modifiers)
+            browser.summon()
+            browser.landSummon()
+            XCTAssertTrue(browser.summoning, "still up, nothing picked")
+
+            browser.searchTabsKey()
+
+            XCTAssertFalse(browser.summoning)
+            XCTAssertFalse(browser.editing)
+            XCTAssertEqual(browser.activeID, page)
+        }
     }
 
     private func twoPages() throws -> Browser {
@@ -44,10 +64,9 @@ final class SummonHeldTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         browser.welcoming = false
         browser.newsShowing = false
-        for path in ["a", "b"] {
-            browser.newTab()
-            try XCTUnwrap(browser.active).go(to: (try XCTUnwrap(URL(string: "http://127.0.0.1:9/\(path)"))))
-        }
+        _ = browser.leaveOnePage(at: try XCTUnwrap(URL(string: "http://127.0.0.1:9/a")))
+        browser.newTab()
+        try XCTUnwrap(browser.active).go(to: (try XCTUnwrap(URL(string: "http://127.0.0.1:9/b"))))
         return browser
     }
 

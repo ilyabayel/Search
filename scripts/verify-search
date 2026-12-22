@@ -11,7 +11,17 @@ from xml.etree import ElementTree
 # Independent targets, each built alone and tested by its Swift Testing target.
 MODULES = {"SearchSuggestions": "SearchSuggestionsTests"}
 # Integration suites, each in its own process with a fresh TestWorld.
-SUITES = ("EngineSuggestTests", "SuggestionRowWordsTests", "OmniboxTransitionTests")
+SUITES = (
+    "EngineSuggestTests",
+    "SuggestionRowWordsTests",
+    "OmniboxTransitionTests",
+    # Where the address field's submissions go.
+    "AddressSubmissionTests",
+    "AddressSubmissionKeysTests",
+    "SummonHeldTests",
+    "PeekAddressTests",
+    "EmptyHalfOpenTabsTests",
+)
 
 
 def discover(test, names, prefix):

@@ -90,7 +90,7 @@ Two risks remain. Some views may refresh today only because an unrelated `editin
 
 ## Suspected Defects
 
-Two independent reviews and a further reading of the code found these on 2026-12-22. None has been reproduced in the application. A01 reproduces or rules out each one. Confirmed defects are fixed one per PR before A02, starting with D01.
+Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. The others have not been reproduced. A01 reproduces or rules out each one. Confirmed defects are fixed one per PR before A02, starting with D01.
 
 | ID | Suspected behavior today | Intended behavior |
 | --- | --- | --- |
@@ -100,6 +100,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D04 | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
 | D05 | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
 | D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
+| D07 | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | To be confirmed by the maintainer. ⌘Return in ⌘T opens in front, with a site or without. |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -354,7 +355,7 @@ Each failure ended after 15 minutes with "The job was not acquired by Runner of 
 
 | PR | Area | Defects |
 | --- | --- | --- |
-| A01a | Return, ⌘Return, ⇧⌘Return, ⇧Return, click, commands, groups and peeks | D03, D04 |
+| A01a | Return, ⌘Return, ⇧⌘Return, ⇧Return, click, commands, groups and peeks | D03, D04, D07 |
 | A01b-1 | Drafts, leaving and reusing empty tabs | D02 apart from the space switch, and D05 for picked tabs |
 | A01b-2 | Privacy, spaces, commands and internal pages | D01, the space switch in D02 and D06, and D05 for commands |
 | A01c | Escape, ⌘W, site, focus, splits, extension pages and two windows, with the order of steps in `dismiss`, `summon`, `edit` and `launch` | The rest of D06 |
@@ -364,6 +365,65 @@ Each failure ended after 15 minutes with "The job was not acquired by Runner of 
 Fix each confirmed defect in its own PR before A02, D01 first. These fixes change what a person sees, so each PR states the behavior before and after.
 
 **Rollback** — Revert the tests. Revert each fix independently.
+
+#### A01a evidence
+
+Recorded on 2026-12-22 on the application sources of `42ecd071`, with the [A00](#a00-evidence) host and toolchain. No application code changed.
+
+**D03 and D04 are confirmed, and D07 is new.** On unchanged code:
+
+| ID | Steps | Result today |
+| --- | --- | --- |
+| D03 | ⌘L over a peek, then click a row | The page under the peek goes there and the peek stays |
+| D03 | ⌘L over a peek, then ⇧Return with an engine set for it | The page under the peek shows the search |
+| D03 | ⌘K over a peek, type an address, ⌘L, Return | The page under the peek goes there. `edit` leaves `editingPeek` unset when it carries words over. |
+| D04 | ⌘K over a page, type words, ⇧Return | The page is replaced and no tab opens |
+| D07 | ⌘T over a grouped page, a site in the field, type words, ⌘Return | The tab opens behind, in the page's group. `submit` sends ⌘T's ⌘Return down its own path only without a site. |
+
+None is recorded as expected behavior. No committed test asserts them, and the matrix leaves out those cases. Each fix brings its own test.
+
+##### Map
+
+Callers found: Return through the field's delegate, ⌘Return, ⇧⌘Return and ⇧Return through the window's key monitor in App.swift, the field menu's Paste and Go, a click on a row in Omnibox.swift, ⌘ released in App.swift, and the test-only Bench commands. AST is short for AddressSubmissionTests and ASKT for AddressSubmissionKeysTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `submit` → `goFromField` → `open(loose:)` | The tab lands in the wrong group or place, or the page is replaced | `newtab_floating_group.py`, ⌘T only | AST `testFrom…` for each mode, `testOutOfAGroupTheTabComesAfterThePage`, `testATabBehindMayWaitToLoad` | Yes, apart from D07 |
+| `newTab(inGroup:)` → `launchGroup` → `open` | The tab misses its group, or a later one joins it | `new_tab_in_group.py`, Return only | AST `testTheGroupTheFieldWasRaisedForGetsTheTab`, `testTheGroupIsForgottenWithTheField` | Yes |
+| `take` → `open` or `Tab.go` | A click goes elsewhere than Return | None | AST `testAPlaceClickedGoesWhereReturnTakesIt`, `testTabSearchsOwnWordsClickedOrReturned` | Yes |
+| `submit`, `take` → open tab | The page opens twice | AddressLineLaunchTests in part | AST `testAnOpenTabPickedIsGoneTo` | Yes |
+| `submit`, `take` → `fill` | The wrong page fills an empty half | EmptyHalfOpenTabsTests | AST `testCommandReturnOnAnOpenTabLeavesTheEmptyHalf`, `testAnAddressFillsTheEmptyHalf` | Yes |
+| `edit` → `submit`, `submit(address:)` → peek | The page under a peek is replaced | PeekAddressTests, `peek_cmd_l.py` | AST `testThePeeksFieldChangesThePeek`, `testANewTabOverAPeekLeavesBothPages`, `testCommandTOverAPeekLeavesBothPages` | Yes, apart from D03 |
+| `submitToShiftEngine` | Words reach the wrong engine or place | `shift_return.py` | AST `testShiftReturn…` | Yes, apart from D03 and D04 |
+| `goFromField` → `typedAddress`, `dnsRetry`, `httpsGuess` | An address is remembered or retried wrongly | DNSRetryTests and TypedAddressHistoryTests, below the field | AST `testAnAddressTyped…`, `testAnAddressFinishedInGrey…`, `testNothingIsRemembered…`, `testAPrivateTabKeepsNoTypedAddress` | Yes |
+| Paste and Go → `submit(address:)` | The address opens in the wrong tab | TypedAddressHistoryTests, history only | AST `testFrom…`, `testAPastedAddressIsTypedButNoGuess`, ASKT `testPasteAndGoSendsThePageThere` | Yes |
+| ⌘K again → `stepSummon`, ⌘ released → `landSummon` | A tab opens without a walk, or a walk opens none | SummonHeldTests, `field_keys.py` | AST `testLettingGo…`, `testAWalk…`, SummonHeldTests `testLettingGoOfCommandEndsTheWalk`, and a stronger `testCommandKHeldStillWalksTheList` | Yes |
+| Command, internal page, other application, site, refused text | The page is replaced instead | None | AST `testACommandOr…`, `testACommandClicked…`, `testAnotherAppsLink…`, `testTheSiteInTheField…`, `testNothingTypedIsRefused`, `testReturnInAnEmptyFloatingField…` | Yes |
+| Keys and click → their function | A key does nothing or another key's work | `field_keys.py`, `shift_return.py` | ASKT, in an offscreen window | Yes |
+
+**Breaks.** 52 single faults in `submit`, `take`, `submitToShiftEngine`, `goFromField`, `landSummon`, `searchTabsKey`, `dismiss`, `destination(for:)`, `open`, and the key and click wiring were built into a disposable worktree and switched on one at a time. Each made at least one test in the five suites fail. The same build with none switched on passed all 64.
+
+**Not reached by XCTest.** The event that reports ⌘ released goes only through the app's event monitor. `field_keys.py` covers it. The click is delivered to the list on its own, which the address bar and the floating field both draw, because a hidden full window does not pass clicks on to it. The checks that keep a private tab out of a regular pair in `submit` and `take` have no test here, since the list never offers such a tab.
+
+##### Current behavior worth knowing
+
+These hold today and are now protected. Some may surprise whoever writes A02:
+
+- In ⌘K, Return opens a tab outside the page's group, while ⌘Return and ⇧⌘Return open one inside it.
+- An address typed in ⌘K is taken as its picked row. The tab therefore gets no typed address and no fallback to http, which the same address has in ⌘L and ⌘T.
+- ⌘Return on an open tab in ⌘K goes to that tab. In the empty half of a pair it leaves the pair behind.
+- ⌘Return in ⌘T opens in front, as Return does, and passes over the picked row, except with a site in the field (D07).
+- A peek gets no typed address and no fallback to http from its field.
+
+##### Results
+
+- `rtk proxy python3 scripts/verify-search` passed 17 module tests and 96 XCTest cases. It now runs AddressSubmissionTests (37 cases), AddressSubmissionKeysTests (8), and SummonHeldTests, PeekAddressTests and EmptyHalfOpenTabsTests, which the map relies on.
+- The five added suites take under 5 s of test time in all, so the hosted job's 20-minute timeout stays as it is.
+- `shift_return.py`, `new_tab_in_group.py`, `newtab_floating_group.py`, `peek_cmd_l.py` and `field_keys.py` passed in a hidden debug build.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
+- A full SearchTests run in A00's groups had 17 failures. The five that fail alone are the same five. Eleven others were on A00's list and passed alone. The last, `ShortcutTests/testReboundArrowsMoveCaretInWebInputWithoutNavigating`, passed alone. Its group, which holds none of the suites changed here, failed again when repeated, so it depends on which older classes share a process. After that run only these tests changed, and the full run was not repeated.
+
+**Rollback** — Revert the commit. No application code depends on it.
 
 ### A02 · Return a decision
 

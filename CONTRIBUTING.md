@@ -70,7 +70,7 @@ against the last commit. See the [advisory report guide](docs/refactoring/VERIFI
 for threshold conventions and PR comparisons.
 
 The separate Search Verification check enforces module dependency boundaries,
-builds the Search executable and runs the module and focused suggestion suites. Run
+builds the Search executable and runs the module and focused address field suites. Run
 `rtk proxy python3 scripts/check-dependency-boundaries` and
 `rtk proxy python3 scripts/verify-search` from the repository root. See the
 [verification guide](docs/refactoring/VERIFICATION.md) for the Xcode version,
