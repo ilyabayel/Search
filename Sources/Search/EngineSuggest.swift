@@ -13,8 +13,6 @@ enum EngineSuggest {
     static let patience: TimeInterval = 0.8
     /// At most this many rows from the engine.
     static let most = 6
-    /// Longer than this, it is a paragraph or a paste, not a search.
-    static let longest = 80
 
     /// Where each engine answers, OpenSearch's JSON ["words", ["…", …]],
     /// each checked with a real request on 20 Oct 2026. A custom engine has
@@ -58,7 +56,7 @@ enum EngineSuggest {
         guard Store.testing,
               written.lowercased().hasPrefix("http://"),
               let host = URLComponents(string: written.replacingOccurrences(of: "%s", with: "x"))?.host?.lowercased(),
-              ["127.0.0.1", "localhost"].contains(host)
+              QueryPolicy.Endpoint.isTestHost(host)
         else {
             return nil
         }
@@ -70,25 +68,17 @@ enum EngineSuggest {
     /// (`suggest.testURL`, or a custom engine's own address, in the test
     /// world's settings).
     static func url(for words: String, engine: Engine, custom: String = "", test: String? = nil) -> URL? {
-        let template = test ?? endpoint(for: engine, custom: custom)
-        guard let template,
-              let url = Engine.url(for: words, template: template),
-              let scheme = url.scheme?.lowercased()
-        else {
+        requestEndpoint(for: engine, custom: custom, test: test)?.url(for: words)
+    }
+
+    static func requestEndpoint(for engine: Engine, custom: String, test: String?) -> QueryPolicy.Endpoint? {
+        guard let template = test ?? endpoint(for: engine, custom: custom) else {
             return nil
         }
-        let loopback = ["127.0.0.1", "localhost"].contains(url.host() ?? "")
-        if scheme == "https" {
-            return url
-        }
-        if test != nil, scheme == "http", loopback {
-            return url
-        }
-        // customEndpoint has already said this one may be asked.
-        if engine == .custom, Store.testing, scheme == "http", loopback {
-            return url
-        }
-        return nil
+        return QueryPolicy.Endpoint(
+            template: template,
+            allowsLoopbackHTTP: test != nil || (engine == .custom && Store.testing)
+        )
     }
 
     /// The fake engine a test run asks instead, if it set one. Never read
@@ -102,68 +92,9 @@ enum EngineSuggest {
         return text
     }
 
-    /// Whether these words may leave the Mac at all. Only plain words do:
-    /// nothing with a scheme, nothing shaped like a host, a path or an
-    /// email, nothing long, and nothing that reads like a password or a key.
+    /// Whether the field's text is safe to send, using the same rule as QueryPolicy.
     static func sendable(_ typed: String) -> Bool {
-        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.count <= longest else {
-            return false
-        }
-        guard !text.contains(where: \.isNewline) else {
-            return false
-        }
-        // An address the field would go to: a scheme, a host, localhost, an IP.
-        if Address.url(from: text) != nil {
-            return false
-        }
-        let tokens = text.split(whereSeparator: \.isWhitespace)
-        let first = tokens.first.map(String.init) ?? text
-        // A scheme, of any kind: mailto:x, javascript:…, localhost:3000.
-        if first.first?.isLetter == true,
-           let colon = first.firstIndex(of: ":"),
-           first.index(after: colon) < first.endIndex,
-           first[..<colon].allSatisfy({ $0.isLetter || $0.isNumber || "+.-".contains($0) }) {
-            return false
-        }
-        // A path on this Mac, or one of a project's files.
-        if first.hasPrefix("/") || first.hasPrefix("~") || first.hasPrefix("./") || first.hasPrefix("../")
-            || text.contains("\\") {
-            return false
-        }
-        for token in tokens {
-            // Host-like (a dot and no space within it) or a path (a slash).
-            if tokens.count == 1, token.contains(".") || token.contains("/") {
-                return false
-            }
-            // An email address, anywhere in it.
-            if token.contains("@"), token.contains(".") {
-                return false
-            }
-            if secretLike(token) {
-                return false
-            }
-        }
-        return true
-    }
-
-    /// A long run with no space that mixes letters and digits, or reads as
-    /// a key's encoding: a password, a token, a card or account number.
-    static func secretLike<S: StringProtocol>(_ token: S) -> Bool {
-        let letters = token.contains(where: \.isLetter)
-        let digits = token.contains(where: \.isNumber)
-        if token.count >= 12, letters, digits {
-            return true
-        }
-        // A long number: a card, a phone, an account.
-        if token.count >= 9, digits, token.allSatisfy({ $0.isNumber || $0 == "-" }) {
-            return true
-        }
-        // Long and unbroken, in the alphabet keys are written in.
-        if token.count >= 24, token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+/=_-".contains($0)) }) {
-            return true
-        }
-        return false
+        QueryPolicy.sendable(typed, isAddress: Address.url(from: typed) != nil)
     }
 
     /// The words in an OpenSearch answer, ["what was asked", ["one", "two"]]:

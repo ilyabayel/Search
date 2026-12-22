@@ -33,8 +33,9 @@ rtk proxy python3 scripts/verify-search
 
 The script runs `swift build --product Search` and `swift build --build-tests`.
 It lists the built XCTest cases and prints discovery counts for each of
-EngineSuggestTests, SuggestionRowWordsTests and OmniboxTransitionTests. Each
-suite has its own serial SwiftPM test process and TestWorld. The command
+QueryPolicyTests, EngineSuggestTests, SuggestionRowWordsTests and OmniboxTransitionTests. Each
+suite has its own serial SwiftPM test process. QueryPolicyTests needs no
+TestWorld. The command
 fails for a build error, an assertion failure, an empty required suite or
 a discrepancy between the discovered and passed cases.
 

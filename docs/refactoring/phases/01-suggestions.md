@@ -147,6 +147,58 @@ case relative to F00 and F01. No suggestion privacy invariant failed.
 
 **Rollback** — Revert the extraction and restore the original call path. Retain S01 coverage.
 
+#### S02 extraction evidence
+
+Starting revision `a46c733c6fe13e468bae1ec25ab5ab11ba51098b`.
+QueryPolicy owns the decision and the text filter. Browser.engineQuestion
+supplies field values, using Address, Keyword, SearchSite and Engine to
+derive the corresponding facts. Both dispatch and reply validation use this
+entry point. Address recognition, shortcut matching and endpoint resolution
+remain short-circuited for ineligible input. EngineSuggest supplies the
+configured endpoint, including the test-only override, and Settings still
+uses its existing endpoint catalog.
+There are no new targets, dependencies, mutable state or persisted values.
+Reverting the extraction requires no data migration.
+
+QueryPolicyTests exercises the eligibility matrix with synthetic context
+values and no Browser, TestWorld or WebKit. The existing EngineSuggestTests
+still exercise the real address recognizer, engine configuration, shortcut
+and site wiring, local transport and both field presentations.
+
+To verify that changing a rule is local, a temporary Swift 6 package
+containing only QueryPolicy, Engine and QueryPolicyTests was built on the
+macOS 14 deployment target. Changing the length-boundary test to expect a
+79-character limit caused it to fail against the original policy. Changing
+the limit in QueryPolicy made all seven tests pass. The temporary package was
+removed and the production limit remains 80.
+
+Local verification on 2026-12-22 UTC used Xcode 27.2 (27B52), Swift 6.4.2
+and arm64. The incremental Search build took 25.93 s and the test build
+29.45 s. The final `rtk proxy scripts/verify-search` run passed all 37
+discovered tests. QueryPolicyTests took 0.002 s for seven tests.
+EngineSuggestTests, SuggestionRowWordsTests and OmniboxTransitionTests
+took 16.636 s, 0.023 s and 8.226 s, respectively, comparable to S01.
+SwiftLint, SwiftFormat and dependency boundaries also passed. The policy
+and Engine typechecked separately in Swift 6 against macOS 14.
+The hidden-application performance measurements remain for the S05 audit.
+
+The complete integration test inventory was exercised on the same revision
+in three serial processes. The first `swift test --skip-build` was
+interrupted after several minutes without progress. Continuing with completed suites
+excluded stalled in ReaderGuessTests, which passed in the next fresh
+process. The final discovery list and the combined case results matched
+exactly: 3,284 SearchTests with 3,199 passing, 26 skipped and 59 failing
+cases, plus all four passing DevToolsFullUnitTests. All four suggestion
+suites also passed in this run.
+
+Of the 59 failing cases, 21 were recorded during S01 or Phase 00. Each of
+the other 38 was rerun in a fresh process for its suite, and 37 passed.
+`DownloadsOpeningTests/testTheWindowResizesInSmallSteps` failed again.
+A clean build of the starting revision in a detached worktree reproduced
+the same three assertions (no resize notifications and the original
+panel height). The complete suite therefore remains unsuitable as a
+passing gate, with no newly reproducible failure attributed to S02.
+
 ### S03 · Give each window a suggestion session
 
 **Depends on** — S02.

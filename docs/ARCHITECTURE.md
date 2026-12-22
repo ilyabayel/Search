@@ -9,11 +9,17 @@
 | Windows and profiles | Windows.swift, OneWindow.swift, Profiles.swift | Window lifetime, profile identity and hosting |
 | Tabs and spaces | Browser.swift, Spaces.swift, Twins.swift | Order, selection and changes across windows |
 | Page lifetime | Tab.swift, SidePanel.swift | Web view creation, script ownership and cleanup |
-| Address field | Browser.swift, EngineSuggest.swift, Omnibox.swift | Query eligibility, transport and result selection |
+| Address field | Features/AddressBar/QueryPolicy.swift, Browser.swift, EngineSuggest.swift, Omnibox.swift | Query eligibility, transport and result selection |
 | Settings | Prefs.swift, SettingsIndex.swift, Settings.swift | Persistence, availability and controls |
 | Restoration | Browser.swift, Windows.swift, Session.swift | Ownership of saved rows and window records |
 
 These files currently live in [Sources/Search](../Sources/Search/). See the [glossary](../GLOSSARY.md) and [ownership decisions](adr/0002-state-ownership.md) for the intended responsibilities.
+
+QueryPolicy owns suggestion eligibility. Browser supplies the field context and
+the address, shortcut and engine facts, and uses its decision when dispatching
+and accepting replies. EngineSuggest still owns the endpoint catalog, custom
+endpoint configuration and network transport. QueryPolicyTests exercise the
+decision without a window or TestWorld.
 
 ## Migration
 
@@ -99,6 +105,6 @@ Capture a consistent immutable snapshot before background work. The persistence 
 
 ## Verification
 
-Swift Quality checks SwiftLint and SwiftFormat. Search Verification checks dependency boundaries, builds the executable and runs the three focused suggestion suites. See [verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. The remaining CI plan adds extracted module tests. Require the full integration suite once stable. Track existing violations and reject increases.
+Swift Quality checks SwiftLint and SwiftFormat. Search Verification checks dependency boundaries, builds the executable and runs the four focused suggestion suites. See [verification](refactoring/VERIFICATION.md) for local reproduction, evidence and required checks. The remaining CI plan adds extracted module tests. Require the full integration suite once stable. Track existing violations and reject increases.
 
 Review new files over 400 lines, types over 250 lines, functions over 50 lines and cyclomatic complexity above 10. The independent `complexity-report` job publishes these findings with their measurements and comparison to the base revision. See [advisory complexity reporting](refactoring/VERIFICATION.md#advisory-complexity-report-f03). The existing [SwiftLint configuration](../.swiftlint.yml) runs in strict mode and keeps its own blocking thresholds.

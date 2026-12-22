@@ -14302,30 +14302,21 @@ final class Browser: NSObject, ObservableObject {
     /// the switch off, a private tab, ⌘K, a site or a shortcut in charge,
     /// or words that look like anything but a search.
     func engineQuestion(for typed: String) -> URL? {
-        guard prefs.engineSuggests,
-              !summoning,
-              active?.shy != true,
-              EngineSuggest.sendable(typed)
-        else {
-            return nil
-        }
-        let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let site = siteChip {
-            // A site in the field is asked only when it is your engine: the
-            // switch says your engine, so words typed to Reddit never go to
-            // Google, nor words typed to Google when DuckDuckGo is yours.
-            guard Engine.bareHost(of: prefs.engine.template(custom: prefs.customEngine)) == site.host
-            else {
-                return nil
-            }
-        } else if Keyword.match(typed, in: prefs.keywords) != nil {
-            return nil
-        }
-        return EngineSuggest.url(
-            for: words,
-            engine: prefs.engine,
-            custom: prefs.customSuggest,
-            test: EngineSuggest.testEndpoint
+        QueryPolicy(
+            typed: typed,
+            enabled: prefs.engineSuggests,
+            isPrivate: active?.shy == true,
+            isTabSwitcher: summoning,
+            siteHost: siteChip?.host
+        ).question(
+            isAddress: Address.url(from: typed) != nil,
+            matchesShortcut: Keyword.match(typed, in: prefs.keywords) != nil,
+            engineHost: Engine.bareHost(of: prefs.engine.template(custom: prefs.customEngine)),
+            endpoint: EngineSuggest.requestEndpoint(
+                for: prefs.engine,
+                custom: prefs.customSuggest,
+                test: EngineSuggest.testEndpoint
+            )
         )
     }
 
