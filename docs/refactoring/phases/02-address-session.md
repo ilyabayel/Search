@@ -90,7 +90,7 @@ Two risks remain. Some views may refresh today only because an unrelated `editin
 
 ## Suspected Defects
 
-Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. A01b-1 [reproduced D02 and D05](#a01b-1-evidence) in its area and found D08a–D08f. The others have not been reproduced. A01 reproduces or rules out each one. Confirmed defects are fixed one per PR before A02, starting with D01.
+Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. A01b-1 [reproduced D02 and D05](#a01b-1-evidence) in its area and found D08a–D08f. A01b-2 [reproduced D01, and its parts of D02, D05 and D06](#a01b-2-evidence), and found D09. A01c [reproduced the rest of D06](#a01c-evidence) and found D10–D15. **D01–D07 are therefore all confirmed.** The maintainer has yet to confirm D08a–D15. Confirmed defects are fixed one per PR before A02, starting with D01.
 
 | ID | Suspected behavior today | Intended behavior |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
 | D07 | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
 | D08a | With tab groups on, the empty tab that the last closed page leaves in floating mode drops out of the row when any tab is added, taking its words. If it stays in front, Return sends the first tab, such as a pin, to the typed address. | The tab stays in the row, its words with it, and Return fills it. Not yet confirmed. |
-| D08b | Moving a tab to a window that holds nothing else but pins and empty tabs closes the empty ones, words included | An empty tab holding words stays. Not yet confirmed. |
+| D08b | Moving a tab to a window that holds nothing else but pins and empty tabs closes the empty ones, words included | An empty tab holding words stays. Not yet confirmed. A01c found the same path as D12, so one fix covers both. |
 | D08c | Going back to the empty half of a pair from its other page restores the words without the open tabs that match them | The rows are those of the half gone to. Not yet confirmed. |
 | D08d | Words in an empty tab, ⌘K, then ⌘T: the tab is used again and the words are lost | For the maintainer: keep the words, or treat them as ⌘K's |
 | D08e | Words in ⌘T's floating field are lost when another tab is selected or a link arrives | For the maintainer: keep them for the next ⌘T, or accept the loss |
@@ -110,7 +110,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D09 | A bookmark whose address holds a name and password shows both in the field's list, and in the field once its row is walked to. [Found by A01b-2](#a01b-2-evidence), for the maintainer to confirm. | The field never shows them, as with ⌘L |
 | D10 | A letter typed within about 40 ms of ⌘L, ⌘T or ⌘K over a page is selected when the field asks for the keys a second time. The next letter replaces it. | Letters typed early stay, and the next one follows them |
 | D11 | ⌘K pressed twice on an empty tab leaves ⌘K's rows and picked row under the tab's own field. Return then goes to an open tab, even with nothing typed. | The rows are the address field's again, with none picked |
-| D12 | A tab moved into a window whose only tab is an empty one closes that tab, with the words typed in it | An empty tab holding words stays |
+| D12 | A tab moved into a window whose only tab is an empty one closes that tab, with the words typed in it | The same as D08b, which also covers a window with pins |
 | D13 | When a window's only tab moves to another window, the field stays behind over the new empty tab with its mode and words. A moved empty tab arrives without its words. | The field closes, and an empty tab's words go with it |
 | D14 | "red" in ⌘L, then ⌘K, still offers Reddit. Tab puts the site in tab search and clears the words. | ⌘K offers no site |
 | D15 | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
@@ -205,7 +205,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded. The [hosted runner](#hosted-runner) is short of capacity, and no application code has changed. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. The confirmed defects come next, D01 first. The [hosted runner](#hosted-runner) is short of capacity, and no application code has changed. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -662,6 +662,12 @@ A click on the empty tab itself already does the same in both. With Double click
 **Not covered.** The window in these tests is never in front, so no test shows AppKit handing a real key to it. The plan's manual checks after A05 and in A07 remain. To see D10 by hand, start `SEARCH_PROBE=address ./fresh.sh`, open a page, press ⌘T and type two letters as fast as you can, several times. Sometimes only the second letter is left.
 
 **Rollback** — Revert the commit. No application code depends on it.
+
+#### A01 merged
+
+On 2026-12-23 the A01b-1, A01b-2 and A01c branches were merged into `develop` at `28cefc90`, after A01a. `verify-search` passed after each merge and ends with 17 module tests and 253 XCTest cases in 20 suites, about 71 s of test time. That is still well inside the hosted job's 20 minutes.
+
+A full SearchTests run in A00's groups had 3,516 passes, 25 skips and 16 failures. The five that fail alone are the same five. The other 11 passed alone and were recorded before: ten in A00 or F00, and `TabJumpsBrowserTests/testPreviousVisitedTabWalksBackOneTabEachPress` in A01b-1.
 
 ### A02 · Return a decision
 
