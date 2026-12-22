@@ -6,6 +6,11 @@ import XCTest
 /// History first.
 @MainActor
 final class BookmarksAfterHistoryTests: XCTestCase {
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
+
     private func browserWithOneOfEach() -> Browser {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())

@@ -480,7 +480,8 @@ changed. The verification script, both probes and the two Bench suites passed ag
 The remaining three cases, all of BookmarksAfterHistoryTests, abort when the
 class runs alone and pass after another suite in the same process. The class
 never calls `TestWorld.enter`, so alone it runs outside the test world.
-`65491018` aborts identically. This is an existing defect to fix separately.
+`65491018` aborts identically. A separate change after this audit makes the class
+enter TestWorld, and it then passes alone.
 
 ##### Module checklist
 
