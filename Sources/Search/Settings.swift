@@ -807,7 +807,7 @@ struct SettingsPanel: View {
 
     /// In its section, a dependent row is there only while it counts.
     private func shown(_ item: SettingsItem) -> Bool {
-        SettingsIndex.applies(item, prefs)
+        SettingsIndex.applies(item, prefs) || SettingsIndex.staysDimmed.contains(item.id)
     }
 
     private func rows(_ items: [SettingsItem], searched: Bool) -> some View {
@@ -1223,6 +1223,8 @@ struct SettingsPanel: View {
             Switch(on: $prefs.openedIconPills)
         case "sidebar.icons.crossMiddle":
             Switch(on: $prefs.iconCrossInMiddle)
+        case "sidebar.icons.crossEvery":
+            Switch(on: $prefs.iconCrossOnEvery)
         case "sidebar.foldStays":
             Switch(on: $prefs.foldStaysPut)
         case "fold.saysOpenedBehind":
@@ -1252,6 +1254,8 @@ struct SettingsPanel: View {
             Switch(on: $prefs.addressLine)
         case "address.siteOnly":
             Switch(on: $prefs.siteOnlyAddress)
+        case "address.pageColour":
+            Switch(on: $prefs.pageColourAddress)
         case "address.paneToolbars":
             Switch(on: $prefs.paneToolbars)
         case "address.panelBeside":
@@ -1371,6 +1375,11 @@ struct SettingsPanel: View {
             Switch(on: Binding(
                 get: { prefs.extensionsAtAddress },
                 set: { on in withAnimation(Motion.glide) { prefs.extensionsAtAddress = on } }
+            ))
+        case "extensions.atTop":
+            Switch(on: Binding(
+                get: { prefs.extensionsAtTop },
+                set: { on in withAnimation(Motion.glide) { prefs.extensionsAtTop = on } }
             ))
         case "helm.shown":
             Ticks(items: [
@@ -1843,6 +1852,8 @@ struct SettingsPanel: View {
             }
         case "notifications.ask":
             Switch(on: $prefs.siteNotifications)
+        case WebMIDI.key:
+            Switch(on: $prefs.webMIDI)
         case "privacy.forget":
             Pill("Forget choices") { browser.forgetCaptureChoices() }
         case "clear.history":

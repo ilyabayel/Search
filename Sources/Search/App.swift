@@ -294,6 +294,13 @@ struct SearchApp: App {
                         ForEach(PanelSites.offered, id: \.name) { site in
                             Button(site.name) { browser.showSiteInPanel(site.url) }
                         }
+                        // Your own, kept with the page you're on (#2681).
+                        if !browser.prefs.panelOwnSites.isEmpty {
+                            Divider()
+                            ForEach(browser.prefs.panelOwnSites, id: \.url) { site in
+                                Button(site.name) { browser.showSiteInPanel(site.url) }
+                            }
+                        }
                         Divider()
                         Button("This Page") {
                             if let tab = browser.active {
@@ -301,6 +308,11 @@ struct SearchApp: App {
                             }
                         }
                         .disabled(!(browser.active?.isWeb ?? false) || (browser.active?.shy ?? true))
+                        Button("Keep This Page in Side Panel") { browser.keepInPanel() }
+                            .disabled(!browser.canKeepInPanel)
+                        if let mine = browser.panelOwnSite {
+                            Button("Remove \(mine.name) from Side Panel") { browser.removeFromPanel(mine) }
+                        }
                     }
                 }
                 // Dark pages, only once they are on (Settings › Appearance).
@@ -742,6 +754,7 @@ private struct QuitAndHelp: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Send Feedback…") { Links.writeFeedback() }
+            Button("Search Website") { Links.openWebsite() }
             // For now, until the iPhone beta opens (IPhoneAsk.swift).
             if iphoneAsk {
                 Button(IPhoneAsk.menuTitle) { Browsers.frontBrowser.iphoneAsking = true }

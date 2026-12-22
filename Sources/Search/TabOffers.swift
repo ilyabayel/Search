@@ -17,17 +17,15 @@ enum TabOffersPanel {
     private static var panel: Panel?
     private static var host: Host?
     private weak static var anchor: NSView?
-    private static var watching: [ObjectIdentifier: AnyCancellable] = [:]
 
     /// The field the address is being typed in. SwiftUI can make it more
     /// than once as the edit begins, so the list follows the latest one.
     static func follow(_ browser: Browser, anchor field: NSView) {
         anchor = field
-        let key = ObjectIdentifier(browser)
-        guard watching[key] == nil else {
+        guard browser.tabOffersWatch == nil else {
             return
         }
-        watching[key] = browser.$tabOffers
+        browser.tabOffersWatch = browser.$tabOffers
             .map(\.isEmpty)
             .removeDuplicates()
             .receive(on: DispatchQueue.main)

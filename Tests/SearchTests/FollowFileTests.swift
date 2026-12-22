@@ -86,6 +86,8 @@ final class FollowFileTests: XCTestCase {
             "foldStaysPut",
             // Icons only: the close button in the middle of the tile (#1972).
             "iconCrossInMiddle",
+            // Icons only: the close button on every tab (#2364).
+            "iconCrossOnEvery",
             // The column turned by ⌘S rather than chosen, undone when the
             // switch goes off (#1882).
             "iconsTurnedByFold",
@@ -118,12 +120,16 @@ final class FollowFileTests: XCTestCase {
             "clearKeepsFront",
             // Pinned extensions at the address (#1793).
             "extensionsAtAddress",
+            // The extensions' puzzle up in the column's top row.
+            "extensionsAtTop",
             // Bigger pinned squares with Roomier tabs (idea 1484).
             "roomySquares",
             // Arc's address bar: only the site, and a row on each page of a split.
             "siteOnlyAddress",
             "paneToolbars",
             "floatingAddressOnClick",
+            // The address bar in the page's colour with the whole address.
+            "pageColourAddress",
             // The toolbar beside the Side Panel, and the panel's own.
             "panelToolbarBeside",
             "panelToolbar",

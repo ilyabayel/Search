@@ -193,6 +193,11 @@ extension Browser {
     /// time; coming back, it is put in its place, still clear, a turn
     /// before it fades in.
     func moveColumn(out: Bool, _ change: @escaping () -> Void) {
+        // The column is about to lift off the glass or come back onto it:
+        // the blur is whole at once, not left with the hole cut around the
+        // folded page that covered the window, or the column would show the
+        // desktop through it until the page's card settled and cut it again.
+        GlassPanes.unsettle(window)
         guard prefs.sidebar, Motion.fadesColumn else {
             withAnimation(Motion.folding(out: out)) { change() }
             return
@@ -1074,10 +1079,11 @@ struct Fold: View {
             browser.peeking = false
             browser.moveColumn(out: !hides) { browser.folded = hides }
         }
-        // The address typed into a row is done with, and the pointer went
-        // elsewhere while it was: the column goes the way it would have.
-        .onChange(of: browser.editingTab) { _, editing in
-            if editing == nil, !inside, browser.peeking {
+        // The address typed into a row, or the name of a new group or
+        // folder, is done with, and the pointer went elsewhere while it was:
+        // the column goes the way it would have.
+        .onChange(of: browser.namingInColumn) { _, naming in
+            if !naming, !inside, browser.peeking {
                 peek(false)
             }
         }
@@ -1371,7 +1377,7 @@ struct Fold: View {
             width: prefs.columnWidth,
             pressed: NSEvent.pressedMouseButtons,
             holding: onOwnPanel || popup || holding || pointer.edgeHeld
-                || browser.editingTab != nil || Bench.iconsHeld
+                || browser.namingInColumn || Bench.iconsHeld
         )
         if open {
             if let leaving {
@@ -1386,7 +1392,7 @@ struct Fold: View {
         } else if prefs.iconsOpened, leaving == nil {
             let going = DispatchWorkItem {
                 leaving = nil
-                guard prefs.iconsOpened, browser.editingTab == nil, !holding else {
+                guard prefs.iconsOpened, !browser.namingInColumn, !holding else {
                     return
                 }
                 withAnimation(Motion.quick) { prefs.iconsOpened = false }
@@ -1515,7 +1521,7 @@ struct Fold: View {
             }
             let going = DispatchWorkItem {
                 leaving = nil
-                guard !browser.floatingSidebarHeld, browser.editingTab == nil, !holding else {
+                guard !browser.floatingSidebarHeld, !browser.namingInColumn, !holding else {
                     return
                 }
                 browser.peek(false)

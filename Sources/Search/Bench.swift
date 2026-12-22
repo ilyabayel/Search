@@ -2192,19 +2192,71 @@ final class Bench {
                 clickCount: 1,
                 pressure: 1
             )
-            let menu = event.flatMap { hit?.menu(for: $0) }
+            var menu = event.flatMap { hit?.menu(for: $0) }
+            // "climb": up the views until one has a menu, as a right-click
+            // no view under it answers is passed up to the next (a panel of
+            // the Spaces overview lands on a container of SwiftUI's own).
+            if request["climb"] as? Bool == true, let event {
+                var view = hit?.superview
+                while menu == nil, let at = view {
+                    menu = at.menu(for: event)
+                    view = at.superview
+                }
+            }
             let titles = menu?.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map(\.title) ?? []
             let before = browser.tabs.count
-            if let pick = request["pick"] as? String,
-               let menu,
-               let index = menu.items.firstIndex(where: { $0.title == pick }) {
-                menu.performActionForItem(at: index)
+            // A submenu's items by its title, for "Move to Group › New Group".
+            var submenus: [String: [String]] = [:]
+            for item in menu?.items ?? [] {
+                if let sub = item.submenu {
+                    submenus[item.title] = sub.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map(\.title)
+                }
+            }
+            // "name": what a Rename… sheet the pick asks for is answered with.
+            Ask.testingName = request["name"] as? String
+            defer { Ask.testingName = nil }
+            // "pick": an item, or one in a submenu as "Parent › Item".
+            if let pick = request["pick"] as? String, var at = menu {
+                let path = pick.components(separatedBy: " › ")
+                for (n, title) in path.enumerated() {
+                    guard let index = at.items.firstIndex(where: { $0.title == title }) else {
+                        break
+                    }
+                    if n == path.count - 1 {
+                        at.performActionForItem(at: index)
+                    } else if let sub = at.items[index].submenu {
+                        at = sub
+                    } else {
+                        break
+                    }
+                }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + (request["pick"] == nil ? 0 : 0.6)) {
                 ColumnMenu.board = .general
+                // Every space's panel as the Spaces overview draws it.
+                let spread: [[String: Any]] = browser.spaces.map { space in
+                    [
+                        "name": space.name,
+                        "here": space.id == browser.spaceID,
+                        "groups": browser.spreadGroups(space.id).map { ["id": $0.id.uuidString, "name": $0.name] },
+                        "tabs": browser.spreadRow(space.id).tabs.filter { !$0.isBlank }.map { tab in
+                            [
+                                "url": tab.address?.absoluteString ?? "",
+                                "name": tab.name ?? "",
+                                "pinned": tab.pin != nil,
+                                "group": tab.groupID?.uuidString ?? "",
+                                "muted": tab.muted,
+                            ] as [String: Any]
+                        },
+                    ] as [String: Any]
+                }
                 answer([
                     "hit": hit.map { String(describing: type(of: $0)) } ?? "",
                     "items": titles,
+                    "submenus": submenus,
+                    "spread": spread,
+                    "spreadOut": browser.spacesSpread,
+                    "spaceName": browser.space.name,
                     "tabsBefore": before,
                     "tabsAfter": browser.tabs.count,
                     "urls": browser.tabs.map { $0.address?.absoluteString ?? "" },
@@ -5606,6 +5658,15 @@ final class Bench {
                 }
                 menu.delegate?.menuNeedsUpdate?(menu)
                 menus[item.title] = menu.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map(\.title)
+                // A submenu's own items too, as "View › Side Panel" (#2681).
+                for entry in menu.items where !entry.isHidden {
+                    guard let sub = entry.submenu else {
+                        continue
+                    }
+                    sub.delegate?.menuNeedsUpdate?(sub)
+                    menus["\(item.title) › \(entry.title)"] = sub.items.filter { !$0.isSeparatorItem && !$0.isHidden }
+                        .map(\.title)
+                }
                 for entry in menu.items where entry.action == #selector(NSWindow.toggleFullScreen(_:))
                     ||
                     (entry.keyEquivalent == "f" && entry.keyEquivalentModifierMask
@@ -7184,6 +7245,12 @@ final class Bench {
                 }
                 if let row = SideBar.newTabRow {
                     out["newTab"] = [Double(row.minY), Double(row.maxY)]
+                }
+                if browser.editingGroupID != nil, let row = SideBar.namingRow {
+                    out["naming"] = [
+                        Double(row.minY),
+                        Double(row.maxY),
+                    ]
                 }
                 if let (label, wants) = AddressLine.drawn, let line = AddressLine.drawnLine {
                     out["address"] = [
@@ -9961,7 +10028,10 @@ final class Bench {
                     if !named.isEmpty {
                         browser.renameTabGroup(id, to: named)
                     }
-                    browser.editingGroupID = nil
+                    // "naming": left with its name ready to be typed, as the menu leaves it.
+                    if request["naming"] as? Bool != true {
+                        browser.editingGroupID = nil
+                    }
                 } else if named == "none" {
                     browser.move(browser.pickedTabs, toGroup: nil)
                 } else if let group = browser.tabGroups.first(where: { $0.name == named }) {
@@ -10488,6 +10558,34 @@ final class Bench {
                 browser.switchSpace(index: (request["index"] as? Int ?? 1) - 1)
             case "delete":
                 browser.deleteSpace(browser.spaceID)
+            case "tofolder":
+                // Convert to Folder… on the space on screen, as its menus ask it.
+                browser.askFolderFromSpace(browser.spaceID)
+            case "fromfolder":
+                // A top-level bookmarks folder's Convert to Space…, by its name:
+                // the question, then the card. "create" or "cancel" next.
+                guard let folder = browser.bookmarks.roots
+                    .first(where: { $0.isFolder && $0.title == request["name"] as? String }) else {
+                    answer(["error": "no such folder"])
+                    return
+                }
+                browser.askSpaceFromFolder(folder)
+            case "create":
+                // The card's Create, with the name it holds.
+                guard browser.makingSpace else {
+                    answer(["error": "no card for a new space"])
+                    return
+                }
+                browser.addSpace(named: request["name"] as? String ?? "Test", icon: browser.freeIcon)
+            case "cancel":
+                // The card's Cancel, back the way it came.
+                guard browser.makingSpace else {
+                    answer(["error": "no card for a new space"])
+                    return
+                }
+                browser.cancelSpaceCreation()
+                let back = browser.spaces.firstIndex { $0.id == browser.spaceID } ?? 0
+                SpaceSwipe.shared.slide(browser, to: back, from: browser.spaces.count)
             case "swipe":
                 // Two fingers sideways over the column, as the swipe reads
                 // them — the trackpad's own events can't reach a probe in the back.
@@ -10591,6 +10689,7 @@ final class Bench {
                 "every": browser.everySpace.map(\.name),
                 "on": browser.prefs.usesSpaces,
                 "current": browser.space.name,
+                "fromFolder": browser.spaceFromFolder?.title ?? "",
                 "home": browser.homeSpaceID.uuidString,
                 "spaces": browser.spaces.map {
                     [
@@ -11157,6 +11256,23 @@ final class Bench {
                     Extensions.touched[Extensions.of(browser.profileID).scoped(id)] = Date()
                 }
                 answer(state)
+            case "keep", "remove":
+                // View › Side Panel's Keep This Page in Side Panel, or Remove
+                // of yours in the panel now (#2681). Test runs only.
+                guard Store.testing else {
+                    answer(["error": "sidepanel keep and remove only work on a --test run"])
+                    return
+                }
+                if request["action"] as? String == "keep" {
+                    browser.keepInPanel()
+                } else if let mine = browser.panelOwnSite {
+                    browser.removeFromPanel(mine)
+                }
+                answer([
+                    "own": browser.prefs.panelOwnSites.map { ["name": $0.name, "url": $0.url.absoluteString] },
+                    "canKeep": browser.canKeepInPanel,
+                    "removable": browser.panelOwnSite?.name ?? "",
+                ])
             case "close":
                 guard Store.testing else {
                     answer(["error": "sidepanel close only works on a --test run"])

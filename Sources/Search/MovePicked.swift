@@ -161,6 +161,8 @@ extension Browser {
             arrangePinFolders()
             writeSession(now: true)
         }
+        // Done with them: the move was what they were picked for.
+        clearTabSelection()
     }
 
     /// Whether `tab` can be filed in a pin folder — already a pinned row of
@@ -219,6 +221,7 @@ extension Browser {
                 move(tab, toGroup: id)
             }
         }
+        clearTabSelection()
     }
 
     /// The tab menu's Move to Group › New Group: a group holding these, in
@@ -236,6 +239,7 @@ extension Browser {
                 move(tab, toGroup: id)
             }
         }
+        clearTabSelection()
         return made
     }
 }

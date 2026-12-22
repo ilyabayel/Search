@@ -487,6 +487,11 @@ enum SyncItems {
                     }
                     // Its title the pin's own here, it stays so (see PinDef.titled).
                     def.titled = known.first { $0.id == id }?.titled
+                    // A pinned Split View never syncs: as this Mac has it, or one
+                    // kept in every space would come apart in every space at
+                    // each pass (#2663).
+                    def.pair = known.first { $0.id == id }?.pair
+                    def.shape = known.first { $0.id == id }?.shape
                     return def
                 }
         }

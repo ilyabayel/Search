@@ -14,6 +14,28 @@ import WebKit
 /// A question held for a tab in the background. WebKit wants every one of
 /// them answered; one let go without being shown answers as dismissed.
 @MainActor
+/// A page's file chooser, answered exactly once. WebKit raises, ending
+/// Search, when the reply it hands over is let go without being called, and
+/// AppKit can let go of a sheet's completion without calling it: a crash
+/// report (1.0.29, macOS 27.4) showed Search quitting on a file chooser in
+/// that very way. Let go unanswered, it answers as cancelled; a second
+/// answer is ignored.
+final class FileChoice {
+    private var reply: (([URL]?) -> Void)?
+
+    init(_ reply: @escaping ([URL]?) -> Void) {
+        self.reply = reply
+    }
+
+    func answer(_ urls: [URL]?) {
+        let reply = reply
+        self.reply = nil
+        reply?(urls)
+    }
+
+    deinit { reply?(nil) }
+}
+
 final class HeldQuestion {
     private let show: () -> Void
     private var drop: (() -> Void)?
@@ -116,6 +138,11 @@ extension Browser {
     /// A page closed, gone to another address, or out of Split View: what it
     /// asked is answered as dismissed.
     func dropQuestions(for tab: Tab.ID? = nil) {
+        // Its question up over the window, too: closed with ⌘W, the tab went
+        // and its alert stayed, a page that was no longer there asking.
+        if let tab, let alert = askedOver.removeValue(forKey: tab), let window = alert.window.sheetParent {
+            window.endSheet(alert.window, returnCode: .cancel)
+        }
         let dropping = paneQuestions.filter { tab == nil || $0.tab == tab }
         guard !dropping.isEmpty else {
             return
@@ -206,10 +233,13 @@ extension Browser {
         if let tab = paneAsking(webView) {
             return askInPane(tab, frame: frame, message: message, kind: .alert) { _, _ in done() }
         }
-        ask(from: webView, travels: true, show: {
+        ask(from: webView, travels: true, show: { [weak self] in
+            guard let self else {
+                return done()
+            }
             let alert = Dialogs.alert(from: frame, saying: message)
             alert.addButton(withTitle: "OK")
-            Dialogs.show(alert, over: webView) { _ in done() }
+            self.showAsked(alert, over: webView) { _ in done() }
         }, drop: done)
     }
 
@@ -229,11 +259,14 @@ extension Browser {
         if let tab = paneAsking(webView) {
             return askInPane(tab, frame: frame, message: message, kind: .confirm) { ok, _ in completionHandler(ok) }
         }
-        ask(from: webView, travels: true, show: {
+        ask(from: webView, travels: true, show: { [weak self] in
+            guard let self else {
+                return completionHandler(false)
+            }
             let alert = Dialogs.alert(from: frame, saying: message)
             alert.addButton(withTitle: "OK")
             alert.addButton(withTitle: "Cancel")
-            Dialogs.show(alert, over: webView) { answer in
+            self.showAsked(alert, over: webView) { answer in
                 completionHandler(answer == .alertFirstButtonReturn)
             }
         }, drop: { completionHandler(false) })
@@ -251,7 +284,10 @@ extension Browser {
                 completionHandler(ok ? (text ?? "") : nil)
             }
         }
-        ask(from: webView, travels: true, show: {
+        ask(from: webView, travels: true, show: { [weak self] in
+            guard let self else {
+                return completionHandler(nil)
+            }
             let alert = Dialogs.alert(from: frame, saying: prompt)
             alert.addButton(withTitle: "OK")
             alert.addButton(withTitle: "Cancel")
@@ -259,10 +295,29 @@ extension Browser {
             field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
-            Dialogs.show(alert, over: webView) { answer in
+            self.showAsked(alert, over: webView) { answer in
                 completionHandler(answer == .alertFirstButtonReturn ? field.stringValue : nil)
             }
         }, drop: { completionHandler(nil) })
+    }
+
+    /// Shown over the window, and kept by the tab asking, so that it goes
+    /// with the tab (dropQuestions): ended, it answers as dismissed.
+    private func showAsked(
+        _ alert: NSAlert,
+        over webView: WKWebView,
+        then finish: @escaping (NSApplication.ModalResponse) -> Void
+    ) {
+        let tab = (tabs + parkedTabs).first { $0.built === webView }?.id
+        if let tab {
+            askedOver[tab] = alert
+        }
+        Dialogs.show(alert, over: webView) { [weak self] answer in
+            if let tab, self?.askedOver[tab] === alert {
+                self?.askedOver[tab] = nil
+            }
+            finish(answer)
+        }
     }
 
     // MARK: - choosing a file
@@ -273,6 +328,9 @@ extension Browser {
         initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping ([URL]?) -> Void
     ) {
+        // Answered exactly once whatever becomes of the panel (see
+        // FileChoice): a reply let go unanswered ends Search.
+        let completionHandler = FileChoice(completionHandler).answer
         // A coding agent's page never has a file chosen for it: that is
         // yours to do, in a tab of yours.
         if tab(for: webView)?.agent == true {
@@ -570,6 +628,7 @@ extension Browser {
     private static let pageLog = Logger(subsystem: "com.officecommun.search", category: "Pages")
 
     private func pageProcessEnded(_ webView: WKWebView, _ end: PageEnd) {
+        WebMIDI.reset(webView)
         cancelDisplay(for: webView)
         if let asking = certificateTab(for: webView) {
             dropCertificateAsks(for: asking.id)

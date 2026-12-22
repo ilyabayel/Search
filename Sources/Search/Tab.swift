@@ -28,6 +28,7 @@ enum Web {
     /// opened by a link inherits its opener's configuration, handlers
     /// included, and registering a name twice is a hard crash.
     @MainActor static func release(_ controller: WKUserContentController) {
+        WebMIDI.uninstall(from: controller)
         for name in [
             ScrollRelay.name,
             VeilRelay.name,
@@ -1730,7 +1731,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         guard needsTopColor, let web = built, !web.unpainted, !web.isLoading, web.url != nil else {
             return
         }
-        guard Shared.prefs.siteOnlyAddress, Shared.prefs.toolbar else {
+        guard Shared.prefs.tintsAddress, Shared.prefs.toolbar else {
             // A little window also uses the page background under its line.
             let color: NSColor? = web.underPageBackgroundColor ?? web.themeColor
             if color != pageColor {
@@ -2211,6 +2212,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // opener's.
         let controller = web.configuration.userContentController
         Web.release(controller)
+        WebMIDI.install(on: controller)
         controller.add(relay, contentWorld: Web.world, name: ScrollRelay.name)
         controller.add(veils_, contentWorld: Web.world, name: VeilRelay.name)
         controller.add(images, contentWorld: Web.world, name: ImageRelay.name)
@@ -2608,6 +2610,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             add(PasskeyRelay.page, .atDocumentStart, mainFrameOnly: false, in: .page)
         }
         add(PasskeyRelay.bridge, .atDocumentStart, mainFrameOnly: false, in: Web.world)
+        // Only with Settings › Privacy › Let sites ask to read a MIDI
+        // keyboard on, and never in a private tab: otherwise pages don't
+        // see Web MIDI at all (see WebMIDI.swift).
+        if WebMIDI.offered(shy: shy) {
+            add(WebMIDI.bridge, .atDocumentStart, mainFrameOnly: true, in: Web.world)
+            add(WebMIDIScript.source, .atDocumentStart, mainFrameOnly: true, in: .page)
+        }
         // Every frame but the top, only while Translate Page is switched on:
         // a frame of another site says it's there, to be translated too.
         if PageTranslator.enabled {
@@ -4658,6 +4667,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         if !blockedPopups.isEmpty {
             blockedPopups = []
         }
+        WebMIDI.reset(built)
         translationGone(sleeping: true)
         watch = []
         // The page still loading goes with its view, and what said so goes

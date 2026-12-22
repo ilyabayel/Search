@@ -119,6 +119,12 @@ final class LightsTests: XCTestCase {
         )
 
         armed = true
+        // A pass calls `moved` only when it moves something (#2577), so the
+        // close button is nudged off its spot: the pass that puts it back is
+        // the one AppKit moves the zoom button inside.
+        if let close = window.standardWindowButton(.closeButton) {
+            close.setFrameOrigin(NSPoint(x: close.frame.origin.x + 1, y: close.frame.origin.y))
+        }
         Lights.refresh(window)
         XCTAssertTrue(inPass, "the zoom button was moved during the pass")
 
