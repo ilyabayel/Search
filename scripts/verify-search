@@ -26,6 +26,10 @@ SUITES = (
     "NewTabAndEscapeTests",
     "LastTabNewTabTests",
     "NewTabsPrivateTests",
+    # What the address field keeps private, across spaces and commands.
+    "AddressPrivacyTests",
+    "BookmarkFolderMemoryTests",
+    "AddressLineLaunchTests",
 )
 
 

@@ -1,0 +1,762 @@
+import AppKit
+import XCTest
+@testable import Search
+
+/// What the address field keeps to itself: words typed in private, another
+/// space's history, and a name and password in an address. Also what a switch
+/// of space, one of Search's own pages, a command and ⇧⌘B do to the field.
+/// Every question it asks goes to a server on this Mac that counts them.
+@MainActor
+final class AddressPrivacyTests: XCTestCase {
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
+
+    // MARK: - words put away in ⌘T
+
+    func testWordsPutAwayComeBackOverTheSamePage() async throws {
+        for (shy, again) in [(false, false), (false, true), (true, false), (true, true)] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            let page = shy ? world.privatePage() : world.home
+            browser.launch()
+            browser.typed = "violet fern"
+            // Escape, or ⌘T pressed again.
+            again ? browser.launch() : browser.dismiss()
+            world.assertFieldAway("private \(shy)")
+
+            browser.launch()
+            XCTAssertEqual(browser.typed, "violet fern", "private \(shy)")
+            try await world.assertSent(shy ? [] : ["/violet fern"], "private \(shy)")
+            browser.submit()
+            XCTAssertEqual(browser.active?.shy, shy, "a private page's new tab is private")
+            XCTAssertNotEqual(browser.activeID, page.id)
+
+            browser.launch()
+            XCTAssertEqual(browser.typed, "", "words that opened a tab are not a draft")
+        }
+    }
+
+    func testWordsPutAwayWaitThroughAVisitToAnotherSpace() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        browser.launch()
+        browser.typed = "violet fern"
+        browser.dismiss()
+        world.addSpace(at: World.elsewhere)
+        browser.switchSpace(to: world.space)
+        XCTAssertEqual(browser.activeID, world.home.id)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
+    func testWordsPutAwayStayInTheirWindow() throws {
+        let world = try World()
+        defer { world.close() }
+        world.browser.launch()
+        world.browser.typed = "violet fern"
+        world.browser.dismiss()
+        let second = world.anotherWindow()
+        second.launch()
+        XCTAssertTrue(second.launching)
+        XCTAssertEqual(second.typed, "")
+    }
+
+    // MARK: - words moved to a private tab
+
+    func testWordsMoveToAPrivateTabWithoutBeingSent() async throws {
+        for raise in [World.pageAddress, World.tabSearch, World.waitingDraft] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            raise(browser)
+            world.set(\.newTabsArePrivate, true)
+            browser.launch()
+
+            let tab = try XCTUnwrap(browser.active)
+            XCTAssertTrue(tab.shy)
+            XCTAssertTrue(tab.isBlank)
+            XCTAssertFalse(browser.launching)
+            XCTAssertEqual(browser.typed, "violet fern")
+            // Typed over a regular page a moment ago, the question was not
+            // out yet, and the private tab takes it back.
+            try await world.assertSent([])
+            XCTAssertEqual(world.home.address, World.page)
+
+            // They are that tab's alone.
+            browser.select(world.home)
+            XCTAssertEqual(browser.typed, "")
+            world.set(\.newTabsArePrivate, false)
+            browser.launch()
+            XCTAssertEqual(browser.typed, "")
+            browser.select(tab)
+            XCTAssertEqual(browser.typed, "violet fern")
+            try await world.assertSent([])
+        }
+    }
+
+    /// Deliberate, and the one way words cross into another window.
+    func testWordsMoveToThePrivateWindow() async throws {
+        for raise in [World.pageAddress, World.tabSearch, World.waitingDraft] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            raise(browser)
+            world.set(\.newTabsArePrivate, true)
+            world.set(\.privateTabsInSeparateWindow, true)
+            browser.launch()
+
+            let secret = try XCTUnwrap(world.privateWindow)
+            XCTAssertEqual(secret.active?.shy, true)
+            XCTAssertEqual(secret.active?.isBlank, true)
+            XCTAssertEqual(secret.typed, "violet fern")
+            world.assertFieldAway("the window they were typed in")
+            XCTAssertEqual(browser.tabs.map(\.id), [world.home.id])
+            XCTAssertEqual(world.home.address, World.page)
+            try await world.assertSent([])
+
+            world.set(\.newTabsArePrivate, false)
+            browser.launch()
+            XCTAssertEqual(browser.typed, "", "nothing is left for ⌘T here")
+        }
+    }
+
+    // MARK: - what a private field asks and offers
+
+    func testNothingTypedInPrivateIsSent() async throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        func type(_ words: String, in field: Browser) {
+            field.typed = ""
+            field.typed = words
+            // Its own engine's site in the field is asked for elsewhere.
+            field.siteChip = World.engine
+            field.typed = words + " moss"
+        }
+        browser.edit()
+        type("control", in: browser)
+        try await world.assertSent(["/control moss"], "a regular page's field is asked for")
+        browser.dismiss()
+        browser.dismiss()
+
+        let page = world.privatePage()
+        browser.edit()
+        XCTAssertEqual(browser.fieldMode, .thisTab)
+        type("over a page", in: browser)
+        try await world.assertSent([])
+        browser.dismiss()
+        browser.dismiss()
+        browser.launch()
+        XCTAssertEqual(browser.fieldMode, .newTab)
+        type("for a new tab", in: browser)
+        try await world.assertSent([])
+        browser.typed = ""
+        browser.dismiss()
+
+        browser.newShyTab()
+        XCTAssertNotEqual(browser.activeID, page.id)
+        XCTAssertEqual(browser.fieldMode, .blank)
+        type("on an empty tab", in: browser)
+        try await world.assertSent([])
+
+        let secret = world.openPrivateWindow()
+        type("in the private window", in: secret)
+        try await world.assertSent([])
+    }
+
+    func testAPrivateFieldOffersNoRecentPlacesOrPastSearches() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.set(\.recentInNewTab, true)
+        world.set(\.keywords, [Keyword(keyword: "zz", template: World.shortcut)])
+        browser.history.record(World.visited, title: "Kettlebell club")
+        browser.history.record(try XCTUnwrap(World.engine.url(for: "violet fern")), title: "Search")
+        browser.history.record(try XCTUnwrap(Engine.url(for: "violet vine", template: World.shortcut)), title: "Site")
+
+        /// Rows from the history alone, for an empty ⌘T, the engine's site
+        /// in the field and a site's shortcut.
+        func offered() -> [[String]] {
+            browser.launch()
+            let recent = browser.offers.filter { $0.kind == .visited }.map(\.title)
+            browser.siteChip = World.engine
+            browser.typed = "violet"
+            let site = browser.offers.filter { $0.kind == .searched }.map(\.key)
+            browser.siteChip = nil
+            browser.typed = "zz violet v"
+            let shortcut = browser.offers.filter { $0.kind == .searched && $0.title.isEmpty }.map(\.key)
+            browser.typed = ""
+            browser.dismiss()
+            return [recent.filter { $0 == "Kettlebell club" }, site, shortcut]
+        }
+        XCTAssertEqual(offered(), [["Kettlebell club"], ["violet fern"], ["zz violet vine"]])
+        _ = world.privatePage()
+        XCTAssertEqual(offered(), [[], [], []])
+    }
+
+    // MARK: - spaces
+
+    func testASeparateSpaceOffersOnlyItsOwnHistory() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.set(\.recentInNewTab, true)
+        let search = try XCTUnwrap(World.engine.url(for: "violet fern"))
+        browser.history.record(World.visited, title: "Kettlebell club")
+        browser.history.record(search, title: "Search")
+        /// Rows for an empty ⌘T, for words, and for a site; and the ending.
+        func offered() -> [String] {
+            browser.launch()
+            var rows = browser.offers.map(\.title)
+            browser.typed = "kettlebell"
+            rows += browser.offers.map(\.title)
+            browser.typed = "127.0.0.1:9/vis"
+            rows.append(browser.completed)
+            browser.siteChip = World.engine
+            browser.typed = "violet"
+            rows += browser.offers.map(\.key)
+            browser.typed = ""
+            browser.dismiss()
+            return rows
+        }
+        let here = offered()
+        XCTAssertGreaterThanOrEqual(here.filter { $0 == "Kettlebell club" }.count, 2)
+        XCTAssertTrue(here.contains("violet fern"))
+        XCTAssertTrue(here.contains { $0.hasSuffix("/visited") }, "\(here)")
+
+        world.addSpace(at: World.elsewhere, sharesSignIns: false)
+        let there = offered()
+        XCTAssertFalse(there.contains("Kettlebell club"))
+        XCTAssertFalse(there.contains("violet fern"))
+        XCTAssertFalse(there.contains { $0.hasSuffix("/visited") }, "\(there)")
+    }
+
+    /// The engine's site stays in the field when both spaces have an empty
+    /// tab in front. What it was searched for in the first must not.
+    func testPastSearchesDoNotFollowTheFieldToASeparateSpace() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        browser.history.record(try XCTUnwrap(World.engine.url(for: "violet fern")), title: "Search")
+        browser.newTab()
+        browser.edit()
+        browser.siteChip = World.engine
+        browser.typed = "violet"
+        XCTAssertTrue(browser.offers.contains { $0.key == "violet fern" })
+        browser.addSpace(named: "Separate", sharesSignIns: false)
+        XCTAssertEqual(browser.active?.isBlank, true)
+        XCTAssertFalse(browser.offers.contains { $0.key == "violet fern" })
+        browser.siteChip = World.engine
+        browser.typed = "violet"
+        XCTAssertFalse(browser.offers.contains { $0.key == "violet fern" })
+    }
+
+    func testAnAnswerStaysInTheSpaceItWasAskedFrom() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
+        let world = try World(["/violet": .init(
+            type: "application/json",
+            body: #"["violet",["violet moss"]]"#,
+            beforeHeaders: gate
+        )])
+        defer { world.close() }
+        let browser = world.browser
+        browser.edit()
+        browser.typed = "violet"
+        try await world.assertSent(["/violet"])
+        browser.addSpace(named: "Second")
+        gate.signal()
+        try await world.assertSent([])
+        XCTAssertTrue(browser.offers.isEmpty)
+    }
+
+    /// Words up in the field as the space changes go no further with it.
+    func testASpaceWithAPageArrivesWithTheFieldAway() async throws {
+        for (shy, raise) in [(false, World.pageAddress), (false, World.newTab), (true, World.newTab)] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            world.addSpace(at: World.elsewhere)
+            let there = browser.spaceID
+            browser.switchSpace(to: world.space)
+            let left = shy ? world.privatePage() : world.home
+            raise(browser)
+            browser.switchSpace(to: there)
+
+            world.assertFieldAway()
+            XCTAssertEqual(browser.active?.address, World.elsewhere)
+            try await world.assertSent([])
+            browser.edit()
+            XCTAssertEqual(browser.typed, World.elsewhere.absoluteString, "this page's address")
+            browser.dismiss()
+            browser.launch()
+            XCTAssertEqual(browser.typed, "")
+            browser.dismiss()
+            browser.switchSpace(to: world.space)
+            XCTAssertEqual(browser.activeID, left.id)
+            XCTAssertEqual(left.address, World.page)
+            world.assertFieldAway()
+        }
+    }
+
+    func testASpaceWithAnEmptyTabArrivesReadyToType() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.pageAddress(browser)
+        browser.addSpace(named: "Second")
+        let empty = try XCTUnwrap(browser.active)
+        XCTAssertTrue(empty.isBlank)
+        XCTAssertTrue(browser.fieldShowing)
+        XCTAssertEqual(browser.typed, "")
+        browser.typed = World.visited.absoluteString
+        browser.submit()
+        XCTAssertEqual(empty.address, World.visited, "Return fills the empty tab")
+        XCTAssertEqual(browser.tabs.map(\.id), [empty.id])
+        browser.switchSpace(to: world.space)
+        XCTAssertEqual(world.home.address, World.page)
+    }
+
+    // MARK: - Search's own pages
+
+    func testOnlyAnUnusedRegularTabBecomesSettings() throws {
+        for (shy, words) in [(false, ""), (false, "violet fern"), (true, "")] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            let empty = shy ? browser.newShyTab() : browser.newTab()
+            browser.edit()
+            browser.typed = words
+            browser.tuning = true
+            let settings = try XCTUnwrap(browser.active)
+            XCTAssertEqual(settings.page?.kind, .settings)
+            XCTAssertFalse(settings.shy)
+            XCTAssertEqual(settings.id == empty.id, !shy && words.isEmpty, "private \(shy), typed \(words)")
+            XCTAssertTrue(browser.tabs.contains { $0.id == empty.id })
+            world.assertFieldAway()
+        }
+    }
+
+    /// An empty tab behind, with words of its own, keeps them.
+    func testSettingsLeavesTheWordsOfTabsBehind() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        let empty = browser.newTab()
+        browser.typed = "violet fern"
+        browser.select(world.home)
+        browser.tuning = true
+        XCTAssertNotEqual(browser.activeID, empty.id)
+        browser.select(empty)
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
+    func testSettingsOpenedOverTheFieldLeavesThePage() throws {
+        for raise in [World.pageAddress, World.newTab, World.tabSearch] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            raise(browser)
+            browser.tuning = true
+            let settings = try XCTUnwrap(browser.active)
+            XCTAssertEqual(settings.page?.kind, .settings)
+            XCTAssertEqual(browser.tabs.count, 2)
+            XCTAssertEqual(world.home.address, World.page)
+            world.assertFieldAway()
+            // Again, from another tab: the same one.
+            browser.select(world.home)
+            raise(browser)
+            browser.tuning = true
+            XCTAssertEqual(browser.activeID, settings.id)
+            XCTAssertEqual(browser.tabs.count, 2)
+            world.assertFieldAway()
+        }
+    }
+
+    /// ⌘, pressed over words in ⌘T: they were no command, and wait.
+    func testWordsInTheNewTabFieldWaitWhileSettingsOpens() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.newTab(browser)
+        browser.tuning = true
+        browser.select(world.home)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
+    func testAPrivateWindowsSettingsOpenInARegularOne() throws {
+        let world = try World()
+        defer { world.close() }
+        let secret = world.openPrivateWindow()
+        let empty = try XCTUnwrap(secret.active)
+        secret.typed = "violet fern"
+        secret.tuning = true
+        XCTAssertEqual(secret.tabs.map(\.id), [empty.id])
+        XCTAssertNil(empty.page)
+        XCTAssertEqual(secret.typed, "violet fern")
+        let shown = Browsers.all.filter { $0.pageTab(.settings) != nil }
+        XCTAssertEqual(shown.count, 1)
+        XCTAssertEqual(shown.first?.privateWindow, false)
+        XCTAssertEqual(shown.first?.profileID, secret.profileID)
+        XCTAssertEqual(shown.first?.typed, "")
+    }
+
+    // MARK: - commands
+
+    func testCommandsRunFromAPrivatePage() throws {
+        let cases: [(words: String, shy: Bool, kind: InternalPage.Kind?)] = [
+            ("settings", false, .settings),
+            ("history", false, .history),
+            ("bookmarks", false, .bookmarks),
+            ("new tab", true, nil),
+            ("new private tab", true, nil),
+        ]
+        for (words, shy, kind) in cases {
+            for clicked in [false, true] {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                let page = world.privatePage()
+                browser.launch()
+                browser.typed = words
+                let row = try XCTUnwrap(browser.offers.first)
+                XCTAssertTrue(row.kind.isCommand, words)
+                clicked ? browser.take(row) : browser.submit()
+                let front = try XCTUnwrap(browser.active)
+                XCTAssertNotEqual(front.id, page.id, words)
+                XCTAssertEqual(front.shy, shy, words)
+                XCTAssertEqual(front.page?.kind, kind, words)
+                XCTAssertEqual(browser.typed, "", words)
+                XCTAssertFalse(browser.editing, words)
+                XCTAssertFalse(browser.launching, words)
+                XCTAssertEqual(page.address, World.page, words)
+            }
+        }
+    }
+
+    func testTheNewTabCommandIsPrivateWhenNewTabsAre() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.set(\.newTabsArePrivate, true)
+        browser.edit()
+        browser.typed = "new tab"
+        browser.submit()
+        XCTAssertEqual(browser.active?.shy, true)
+        XCTAssertEqual(browser.active?.isBlank, true)
+        XCTAssertEqual(browser.typed, "")
+    }
+
+    // MARK: - ⇧⌘B
+
+    func testOnlyAWebAddressInTheNewTabFieldIsBookmarked() throws {
+        let typed = "http://127.0.0.1:9/typed"
+        let cases: [(raise: (Browser) -> Void, words: String, kept: String)] = [
+            (World.newTab, typed, typed),
+            (World.newTab, "violet fern", World.page.absoluteString),
+            (World.newTab, "search://settings", World.page.absoluteString),
+            (World.newTab, "file:///tmp/violet", World.page.absoluteString),
+            (World.pageAddress, typed, World.page.absoluteString),
+            (World.tabSearch, typed, World.page.absoluteString),
+        ]
+        for (index, (raise, words, kept)) in cases.enumerated() {
+            for shy in [false, true] {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                let page = shy ? world.privatePage() : world.home
+                raise(browser)
+                browser.typed = words
+                browser.bookmarkCurrent()
+                let message = "case \(index), private \(shy)"
+                XCTAssertEqual(world.bookmarked, [kept], message)
+                XCTAssertEqual(browser.activeID, page.id, message)
+                XCTAssertEqual(page.address, World.page, message)
+                if kept == typed {
+                    world.assertFieldAway(message)
+                    browser.launch()
+                    XCTAssertEqual(browser.typed, "", "an address kept is not a draft, \(message)")
+                } else {
+                    XCTAssertEqual(browser.typed, words, message)
+                    XCTAssertTrue(browser.editing, message)
+                }
+            }
+        }
+    }
+
+    func testAnAddressOnAnEmptyTabIsNotBookmarked() throws {
+        let world = try World()
+        defer { world.close() }
+        world.browser.newTab()
+        world.browser.typed = "http://127.0.0.1:9/typed"
+        world.browser.bookmarkCurrent()
+        XCTAssertEqual(world.bookmarked, [])
+        XCTAssertEqual(world.browser.typed, "http://127.0.0.1:9/typed")
+    }
+
+    // MARK: - a name and password in an address
+
+    func testTheFieldNeverShowsANameOrPassword() async throws {
+        let signed = [
+            ("http://ada:hunter2@127.0.0.1:9/in?q=1#top", "http://127.0.0.1:9/in?q=1#top"),
+            ("http://ada@127.0.0.1:9/in", "http://127.0.0.1:9/in"),
+        ]
+        for (address, shown) in signed {
+            for raise in [
+                { $0.edit() },
+                { $0.edit(inAddressLine: true) },
+                { $0.edit(floating: true) },
+            ] as [(Browser) -> Void] {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                world.home.restore(url: try XCTUnwrap(URL(string: address)), title: "Signed in")
+                raise(browser)
+                XCTAssertEqual(browser.typed, shown)
+                XCTAssertFalse(browser.completed.contains("ada"))
+                XCTAssertFalse(browser.offers.contains { $0.key.contains("ada") || $0.title.contains("ada") })
+                // The page's address, which nobody typed, is not carried on.
+                browser.launch()
+                XCTAssertEqual(browser.typed, "")
+                browser.dismiss()
+                raise(browser)
+                browser.summon()
+                XCTAssertEqual(browser.typed, "")
+                try await world.assertSent([])
+            }
+        }
+    }
+
+    func testAPeeksNameAndPasswordAreNotShown() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        browser.peek(try XCTUnwrap(URL(string: "http://ada:hunter2@127.0.0.1:9/peeked")), from: world.home)
+        XCTAssertTrue(browser.peekInFront)
+        browser.edit()
+        XCTAssertTrue(browser.editingPeek)
+        XCTAssertEqual(browser.typed, "http://127.0.0.1:9/peeked")
+    }
+
+    /// ⌘K names a page by its title, and one without by its address.
+    func testTabSearchDoesNotShowANameOrPassword() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.home.restore(url: try XCTUnwrap(URL(string: "http://ada:hunter2@127.0.0.1:9/in")), title: "")
+        browser.newTab()
+        browser.summon()
+        let row = try XCTUnwrap(browser.offers.first { $0.tab == world.home.id })
+        for text in [row.key, row.title, browser.completed] {
+            XCTAssertFalse(text.contains("ada") || text.contains("hunter2"), text)
+        }
+    }
+
+    func testCopyingTheAddressLeavesOutTheNameAndPassword() throws {
+        try XCTSkipUnless(InternationalDomain.canCheckDisplay)
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.home.restore(
+            url: try XCTUnwrap(URL(string: "http://ada:hunter2@xn--wgv71a119e.test:9/a?q=1")),
+            title: "Signed in"
+        )
+        func copied(_ text: String) -> String? {
+            browser.copiedFieldAddress(text, selection: NSRange(location: 0, length: text.utf16.count))
+        }
+        browser.edit()
+        let shown = browser.typed
+        XCTAssertEqual(shown, "http://日本語.test:9/a?q=1")
+        XCTAssertEqual(copied(shown), "http://xn--wgv71a119e.test:9/a?q=1")
+        XCTAssertNil(copied(shown + "2"), "text of your own is copied as it is")
+        browser.launch()
+        XCTAssertNil(copied(shown), "⌘T's field holds no page's address")
+        browser.dismiss()
+        browser.summon()
+        XCTAssertNil(copied(shown), "nor does ⌘K's")
+        browser.dismiss()
+        XCTAssertNil(copied(shown), "nor a field put away")
+    }
+
+    func testAnAddressWithANameAndPasswordIsNotSent() async throws {
+        let world = try World()
+        defer { world.close() }
+        for words in ["http://ada:hunter2@127.0.0.1:9/in", "ada:hunter2@fresh.example", "ada@fresh.example/in"] {
+            for raise in [World.pageAddress, World.newTab] {
+                raise(world.browser)
+                world.browser.typed = words
+                try await world.assertSent([], words)
+                world.browser.typed = ""
+                world.browser.dismiss()
+            }
+        }
+    }
+}
+
+/// A window of a profile made for the test, on one page, whose engine is a
+/// server on this Mac. Nothing any page goes to answers.
+@MainActor
+private final class World {
+    static let page = address("http://127.0.0.1:9/page")
+    static let elsewhere = address("http://127.0.0.1:9/elsewhere")
+    static let visited = address("http://127.0.0.1:9/visited")
+    static let engine = SearchSite(name: "Main", host: "127.0.0.1", template: "http://127.0.0.1:9/main?q=%s")
+    static let shortcut = "http://127.0.0.1:9/shortcut?q=%s"
+
+    let browser: Browser
+    let home: Search.Tab
+    let space: UUID
+    private let server: LocalPageServer
+    private let profile: Profile
+    private var restore: [() -> Void] = []
+    private var others: [Browser] = []
+    private var heard = 0
+
+    init(_ pages: [String: LocalPageServer.Page] = [:]) throws {
+        _ = NSApplication.shared
+        server = try LocalPageServer(pages)
+        profile = Profiles.shared.add(named: "Privacy fixture")
+        browser = Browser(record: WindowRecord(space: profile.home))
+        browser.welcoming = false
+        browser.newsShowing = false
+        home = browser.leaveOnePage(at: Self.page)
+        space = browser.spaceID
+        for key in ["suggest.testURL", "space.current", "settings.page"] {
+            let saved = Store.settings.object(forKey: key)
+            restore.append { Store.settings.set(saved, forKey: key) }
+        }
+        Store.settings.set(server.url("/").absoluteString + "%s", forKey: "suggest.testURL")
+        set(\.engine, .custom)
+        set(\.customEngine, Self.engine.template)
+        set(\.engineSuggests, true)
+        set(\.keywords, [])
+        set(\.floatingNewTab, true)
+        set(\.newTabsArePrivate, false)
+        set(\.privateTabsInSeparateWindow, false)
+        set(\.usesSpaces, true)
+        set(\.commandBar, true)
+        set(\.recentInNewTab, false)
+        set(\.returnTakesTop, false)
+        set(\.arcTabPopup, false)
+        set(\.addressLine, false)
+        XCTAssertEqual(browser.profileID, profile.id)
+    }
+
+    /// A preference for this test alone.
+    func set<Value>(_ path: ReferenceWritableKeyPath<Preferences, Value>, _ value: Value) {
+        let prefs = Shared.prefs
+        let saved = prefs[keyPath: path]
+        restore.append { prefs[keyPath: path] = saved }
+        prefs[keyPath: path] = value
+    }
+
+    func close() {
+        for window in Browsers.all where window.profileID == profile.id && window !== browser {
+            window.closeLeavingNoSession()
+            Browsers.discard(window)
+        }
+        (others + [browser]).forEach { $0.closeLeavingNoSession() }
+        Profiles.shared.delete(profile.id)
+        restore.reversed().forEach { $0() }
+        server.stop()
+    }
+
+    // MARK: - the field, with words in it
+
+    static func pageAddress(_ browser: Browser) {
+        browser.edit()
+        browser.typed = "violet fern"
+    }
+
+    static func newTab(_ browser: Browser) {
+        browser.launch()
+        XCTAssertTrue(browser.launching)
+        browser.typed = "violet fern"
+    }
+
+    static func tabSearch(_ browser: Browser) {
+        browser.summon()
+        browser.typed = "violet fern"
+    }
+
+    static func waitingDraft(_ browser: Browser) {
+        newTab(browser)
+        browser.dismiss()
+    }
+
+    // MARK: - tabs, spaces and windows
+
+    func privatePage() -> Search.Tab {
+        let tab = browser.newShyTab()
+        tab.restore(url: Self.page, title: "Private")
+        browser.select(tab)
+        browser.dismiss()
+        XCTAssertTrue(tab.shy)
+        XCTAssertFalse(browser.fieldShowing)
+        return tab
+    }
+
+    func addSpace(at page: URL, sharesSignIns: Bool = true) {
+        browser.addSpace(named: "Second", sharesSignIns: sharesSignIns)
+        XCTAssertNotEqual(browser.spaceID, space)
+        browser.active?.restore(url: page, title: "Elsewhere")
+        browser.editing = false
+        XCTAssertFalse(browser.fieldShowing)
+    }
+
+    func anotherWindow() -> Browser {
+        let window = Browser(record: WindowRecord(space: profile.home))
+        others.append(window)
+        _ = window.leaveOnePage(at: Self.page)
+        return window
+    }
+
+    var privateWindow: Browser? {
+        Browsers.all.first { $0.privateWindow && $0.profileID == profile.id }
+    }
+
+    func openPrivateWindow() -> Browser {
+        Browsers.privateWindow(profile: profile.id) { window in
+            window.newShyTab()
+            return window
+        }
+    }
+
+    var bookmarked: [String] {
+        browser.bookmarks.roots.compactMap(\.url)
+    }
+
+    // MARK: - what is seen from outside
+
+    /// The questions the server has had since this was last asked, once a
+    /// question waiting to be sent would have been.
+    func assertSent(
+        _ expected: [String],
+        _ message: String = "",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws {
+        try await Task.sleep(for: .milliseconds(expected.isEmpty ? 250 : 200))
+        for _ in 0..<50 where server.requests.count < heard + expected.count {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(Array(server.requests.dropFirst(heard)), expected, message, file: file, line: line)
+        heard = server.requests.count
+    }
+
+    func assertFieldAway(_ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(browser.editing, message, file: file, line: line)
+        XCTAssertFalse(browser.launching, message, file: file, line: line)
+        XCTAssertFalse(browser.fieldShowing, message, file: file, line: line)
+        XCTAssertEqual(browser.typed, "", message, file: file, line: line)
+    }
+
+    private static func address(_ text: String) -> URL {
+        URL(string: text) ?? URL(fileURLWithPath: "/")
+    }
+}
