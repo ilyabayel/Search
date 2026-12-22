@@ -698,6 +698,7 @@ private func testTitlesPathsAndSlipsFillWhatTheAddressLeaves() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testTrailingSlashIsOnePage() {
     Store.use("trailing-slash")
     let history = History()
@@ -734,7 +735,11 @@ private func testTrailingSlashIsOnePage() {
         traces(history, host: "slash.example.test").filter { $0.url.query() == "tab=1" }.count == 1,
         "the slash before a query is dropped too"
     )
+}
 
+@MainActor
+// swiftlint:disable:next private_unit_test
+private func testLegacyTrailingSlashesMergeOnLoad() {
     Store.use("legacy-trailing-slash")
     let now = Date(timeIntervalSince1970: 1_700_000_000)
     let legacy = [
@@ -807,6 +812,7 @@ private struct HistoryRegression {
         testTitlesPathsAndSlipsFillWhatTheAddressLeaves()
         testTitleChurnWaitsForTheNextWrite()
         testTrailingSlashIsOnePage()
+        testLegacyTrailingSlashesMergeOnLoad()
 
         guard Checks.failures.isEmpty else {
             fputs("\(Checks.failures.count) History regression assertion(s) failed.\n", stderr)

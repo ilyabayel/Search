@@ -86,7 +86,7 @@ final class ExtensionProxyTests: XCTestCase {
             "singleProxy": ["scheme": "https", "host": "s.example"],
         ]]))
         guard case .fixed(let single, _, _, _, _) = rules.kind else {
-            return XCTFail()
+            return XCTFail("Expected fixed servers, got \(rules.kind)")
         }
         XCTAssertEqual(single, .https("s.example", 443))
     }
@@ -825,7 +825,8 @@ final class ExtensionProxyTests: XCTestCase {
         let port = try await start(relay)
         defer { relay.stop() }
 
-        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!), using: .tcp)
+        let relayPort = try XCTUnwrap(NWEndpoint.Port(rawValue: port))
+        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: relayPort), using: .tcp)
         defer { client.cancel() }
         try await client.ready(on: .global())
         try await client

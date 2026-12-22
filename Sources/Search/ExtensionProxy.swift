@@ -1115,46 +1115,52 @@ final class ExtensionProxyRelay: @unchecked Sendable {
                 throw error
             }
         case .http, .https:
-            guard let (host, port, secure) = route.httpProxy else {
-                throw Refusal(status: "502 Bad Gateway")
-            }
-            let key = Self.signInKey(host, port, secure: secure, inPrivate: head.inPrivate)
-            var asked = 0
-            let target = ProxyRoute.authority(head.host, head.port)
-            while true {
-                let connection = NWConnection(to: try Self.endpoint(host, port), using: Self.parameters(secure: secure))
-                do {
-                    try await connection.ready(on: queue)
-                    let authorization = credential(key).map { $0.header + "\r\n" } ?? ""
-                    var answer = Data()
-                    try await answered(connection) {
-                        try await connection
-                            .sendAll(Data("CONNECT \(target) HTTP/1.1\r\nHost: \(target)\r\n\(authorization)\r\n".utf8))
-                        (answer, _) = try await connection.readHead()
-                    }
-                    let status = Self.status(answer)
-                    if (200..<300).contains(status) {
-                        return connection
-                    }
-                    connection.cancel()
-                    guard status == 407 else {
-                        throw Refusal(status: "502 Bad Gateway")
-                    }
-                    guard await signIn(
-                        after: answer,
-                        to: host,
-                        port,
-                        secure: secure,
-                        for: head,
-                        method: "GET",
-                        asked: &asked
-                    ) else {
-                        throw Refusal(status: "407 Proxy Authentication Required")
-                    }
-                } catch {
-                    connection.cancel()
-                    throw error
+            return try await tunnel(through: route, to: head)
+        }
+    }
+
+    /// A CONNECT through an HTTP or HTTPS proxy, signed in again for as long
+    /// as it asks and there is an answer to give.
+    private func tunnel(through route: ProxyRoute, to head: Head) async throws -> NWConnection {
+        guard let (host, port, secure) = route.httpProxy else {
+            throw Refusal(status: "502 Bad Gateway")
+        }
+        let key = Self.signInKey(host, port, secure: secure, inPrivate: head.inPrivate)
+        var asked = 0
+        let target = ProxyRoute.authority(head.host, head.port)
+        while true {
+            let connection = NWConnection(to: try Self.endpoint(host, port), using: Self.parameters(secure: secure))
+            do {
+                try await connection.ready(on: queue)
+                let authorization = credential(key).map { $0.header + "\r\n" } ?? ""
+                var answer = Data()
+                try await answered(connection) {
+                    try await connection
+                        .sendAll(Data("CONNECT \(target) HTTP/1.1\r\nHost: \(target)\r\n\(authorization)\r\n".utf8))
+                    (answer, _) = try await connection.readHead()
                 }
+                let status = Self.status(answer)
+                if (200..<300).contains(status) {
+                    return connection
+                }
+                connection.cancel()
+                guard status == 407 else {
+                    throw Refusal(status: "502 Bad Gateway")
+                }
+                guard await signIn(
+                    after: answer,
+                    to: host,
+                    port,
+                    secure: secure,
+                    for: head,
+                    method: "GET",
+                    asked: &asked
+                ) else {
+                    throw Refusal(status: "407 Proxy Authentication Required")
+                }
+            } catch {
+                connection.cancel()
+                throw error
             }
         }
     }

@@ -225,7 +225,8 @@ final class UpdaterPostQuantumTests: XCTestCase {
         let (spare, backup) = try keyPair()
         let signature = try sign(feed, with: spare)
         var tampered = feed
-        tampered.replaceSubrange(tampered.range(of: Data("9999".utf8))!, with: Data("9998".utf8))
+        let build = try XCTUnwrap(tampered.range(of: Data("9999".utf8)))
+        tampered.replaceSubrange(build, with: Data("9998".utf8))
         XCTAssertEqual(
             Updater.postQuantum(tampered, signature: signature, key: pub, backup: backup, supported: true),
             .invalid

@@ -141,7 +141,19 @@ import WebKit
         else {
             return reply(nil, "NotAllowedError")
         }
-        let session = MIDIInputSession(token: token, origin: origin)
+        ask(web, in: window, frame: message.frameInfo, for: MIDIInputSession(token: token, origin: origin), reply)
+    }
+
+    /// Puts the question over the window and starts the session on Allow, if
+    /// the page that asked is still the one in front.
+    private func ask(
+        _ web: WKWebView,
+        in window: NSWindow,
+        frame: WKFrameInfo,
+        for session: MIDIInputSession,
+        _ reply: @escaping Reply
+    ) {
+        let origin = session.origin
         Self.sessions.setObject(session, forKey: web)
         let alert = NSAlert()
         alert.messageText = "Allow \(origin) to read MIDI input?"
@@ -149,7 +161,6 @@ import WebKit
         alert.addButton(withTitle: "Don’t Allow")
         alert.addButton(withTitle: "Allow")
         session.sheet = alert.window
-        let frame = message.frameInfo
         alert.beginSheetModal(for: window) { [weak web, weak session] response in
             guard let web, let session, Self.sessions.object(forKey: web) === session else {
                 return reply(nil, "AbortError")
@@ -185,7 +196,7 @@ import WebKit
     private var events: [[String: Any]] = []
     private var waiting: WebMIDI.Reply?
     var inputs: [[String: String]] {
-        devices.values.sorted { $0["id"]! < $1["id"]! }
+        devices.values.sorted { ($0["id"] ?? "") < ($1["id"] ?? "") }
     }
 
     init(token: String, origin: String) {

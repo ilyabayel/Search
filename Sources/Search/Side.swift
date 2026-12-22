@@ -366,8 +366,8 @@ struct SideBar: View {
     }
     /// The extensions' puzzle in the lights' row (Preferences.extensionsAtTopShown): its door and nothing
     /// before macOS 15.4, where the row draws none.
-    // shortcut: reserves 26 pt even with no extension installed; pass Extensions.of(profile).installed like puzzleDrawn (Side.swift ~2807) if that room matters
     @MainActor static func topPuzzle(_ prefs: Preferences) -> CGFloat {
+        // shortcut: reserves 26 pt even with no extension installed; pass Extensions.of(profile).installed like puzzleDrawn (Side.swift ~2807) if that room matters
         prefs.extensionsAtTopShown ? 26 : 0
     }
     /// Whether back, forward and reload space out across the lights' row
@@ -3214,18 +3214,7 @@ struct SideBar: View {
         unit: ColumnPlan.Unit
     ) -> some View {
         let inset = groupRowInset(group)
-        let drawn: GroupWindow?
-        let rows: [(index: Int, tab: Tab, above: CGFloat)]
-        if unit.bands.isEmpty {
-            drawn = nil
-            rows = members.enumerated().map { ($0.offset, $0.element, 0) }
-        } else {
-            let top = unit.y + (icons ? GroupHeading.compactHeight : GroupHeading.height) + rowGap
-            let held = liftedGroup.flatMap { lift in members.firstIndex { $0.id == lift.member } }
-            let window = GroupWindow(steps: places, top: top, gap: rowGap, bands: unit.bands, held: held)
-            rows = window.slots.map { ($0.index, members[$0.index], $0.above) }
-            drawn = window
-        }
+        let (drawn, rows) = drawnRows(group, members: members, places: places, unit: unit)
         return VStack(spacing: rowGap) {
             ForEach(rows, id: \.tab.id) { index, tab, above in
                 rowItem(
@@ -3282,6 +3271,23 @@ struct SideBar: View {
                 IconGroupBracket(folded: group.collapsed).offset(x: -6)
             }
         }
+    }
+
+    /// The group's rows to draw: all of them, or those in the unit's bands
+    /// with the room of the ones left out above each.
+    private func drawnRows(
+        _ group: TabGroup,
+        members: [Tab],
+        places: [CGFloat],
+        unit: ColumnPlan.Unit
+    ) -> (window: GroupWindow?, rows: [(index: Int, tab: Tab, above: CGFloat)]) {
+        if unit.bands.isEmpty {
+            return (nil, members.enumerated().map { ($0.offset, $0.element, 0) })
+        }
+        let top = unit.y + (icons ? GroupHeading.compactHeight : GroupHeading.height) + rowGap
+        let held = liftedGroup.flatMap { lift in members.firstIndex { $0.id == lift.member } }
+        let window = GroupWindow(steps: places, top: top, gap: rowGap, bands: unit.bands, held: held)
+        return (window, window.slots.map { ($0.index, members[$0.index], $0.above) })
     }
 
     private func groupRowInset(_ group: TabGroup) -> CGFloat {

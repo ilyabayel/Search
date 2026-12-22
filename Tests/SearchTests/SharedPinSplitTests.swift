@@ -676,7 +676,11 @@ final class SharedPinSplitTests: XCTestCase {
             if browser.tabs.last?.isBlank != true {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://\(word).example/")!, title: word)
+            guard let page = URL(string: "https://\(word).example/") else {
+                XCTFail("No address for \(word)")
+                continue
+            }
+            browser.tabs.last?.restore(url: page, title: word)
             if let last = browser.tabs.last {
                 made.append(last)
             }

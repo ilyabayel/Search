@@ -7438,10 +7438,20 @@ final class Browser: NSObject, ObservableObject {
             let present = Set(entries.lazy.compactMap(\.groupID))
             return groups.filter { present.contains($0.id) }
         }
+        return .init(
+            tabs: entries,
+            active: active,
+            groups: keptGroups,
+            splits: Self.savedSplits(splits, at: indices)
+        )
+    }
+
+    /// A row's splits as its file has them, by where each page was written.
+    private static func savedSplits(_ splits: [TabSplit], at indices: [Tab.ID: Int]) -> [Session.Split] {
         // The pages of a split that are in the file: an empty page, or a
         // private one, isn't written. Two or more left stay a split, their
         // shares made up between them; one alone comes back as a tab.
-        let savedSplits = splits.compactMap { pair -> Session.Split? in
+        return splits.compactMap { pair -> Session.Split? in
             // The pages not written go as a closed page goes, the others
             // keeping their places and taking its room (TabSplit.remove).
             var kept = pair
@@ -7463,7 +7473,6 @@ final class Browser: NSObject, ObservableObject {
                 across: kept.isFlat ? nil : kept.across
             )
         }
-        return .init(tabs: entries, active: active, groups: keptGroups, splits: savedSplits)
     }
 
     /// Whether a tab goes into the session: not a private one or the

@@ -224,15 +224,7 @@ final class ExtensionsAtTopTests: XCTestCase {
         let id = Crx.unpackedID(for: URL(fileURLWithPath: Crx.realPath(of: source), isDirectory: true))
         defer { extensions.remove(id) }
         extensions.installFolder(at: source, confirm: false)
-        let end = Date().addingTimeInterval(10)
-        while !extensions.installed.contains(where: { $0.id == id }),
-              Date() < end {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        guard extensions.installed.contains(where: { $0.id == id })
-        else {
-            throw XCTSkip("the extension did not install in the test bench")
-        }
+        try await waitForInstall(id)
 
         let browser = Browser(record: WindowRecord())
         self.browser = browser
@@ -261,38 +253,15 @@ final class ExtensionsAtTopTests: XCTestCase {
             window?.close()
             browser.closeAll()
         }
-        prefs.sidebar = true
-        prefs.sideIcons = false
-        prefs.addressLine = true
-        prefs.addressPlace = .side
-        prefs.doorsUp = false
-        prefs.hidesExtensionsDoor = false
-        prefs.sideWidth = 260
+        showPuzzleColumn(prefs)
         prefs.extensionsAtTop = true
 
         let height: CGFloat = 500
-        let host = NSWindow(
-            contentRect: NSRect(x: -20_000, y: -20_000, width: 260, height: height),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        host.isReleasedWhenClosed = false
-        host.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: prefs))
-        host.orderFrontRegardless()
+        let host = hostColumn(browser, height: height)
         window = host
 
-        func anchorY() throws -> CGFloat {
-            let view = try XCTUnwrap(
-                extensions.anchors[ObjectIdentifier(browser)]?[Extensions.menuAnchor]?.view,
-                "no menu anchor registered"
-            )
-            XCTAssertTrue(view.window === host, "the anchor is in the hosted column")
-            host.contentView?.layoutSubtreeIfNeeded()
-            return view.convert(view.bounds, to: nil).midY
-        }
         try await Task.sleep(for: .milliseconds(500))
-        let top = try anchorY()
+        let top = try anchorY(of: browser, in: host)
         XCTAssertGreaterThan(
             top,
             height - Metrics.strip,
@@ -301,7 +270,56 @@ final class ExtensionsAtTopTests: XCTestCase {
 
         prefs.extensionsAtTop = false
         try await Task.sleep(for: .milliseconds(500))
-        let foot = try anchorY()
+        let foot = try anchorY(of: browser, in: host)
         XCTAssertLessThan(foot, Metrics.strip, "off: the anchor is the foot copy's (y \(foot))")
+    }
+
+    @available(macOS 15.4, *)
+    private func waitForInstall(_ id: String) async throws {
+        let extensions = Extensions.shared
+        let end = Date().addingTimeInterval(10)
+        while !extensions.installed.contains(where: { $0.id == id }),
+              Date() < end {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard extensions.installed.contains(where: { $0.id == id })
+        else {
+            throw XCTSkip("the extension did not install in the test bench")
+        }
+    }
+
+    /// Titles in the column, with the address and the extensions button in it.
+    private func showPuzzleColumn(_ prefs: Preferences) {
+        prefs.sidebar = true
+        prefs.sideIcons = false
+        prefs.addressLine = true
+        prefs.addressPlace = .side
+        prefs.doorsUp = false
+        prefs.hidesExtensionsDoor = false
+        prefs.sideWidth = 260
+    }
+
+    private func hostColumn(_ browser: Browser, height: CGFloat) -> NSWindow {
+        let host = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 260, height: height),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        host.isReleasedWhenClosed = false
+        host.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: browser.prefs))
+        host.orderFrontRegardless()
+        return host
+    }
+
+    @available(macOS 15.4, *)
+    private func anchorY(of browser: Browser, in host: NSWindow) throws -> CGFloat {
+        let view = try XCTUnwrap(
+            Extensions.shared.anchors[ObjectIdentifier(browser)]?[Extensions.menuAnchor]?.view,
+            "no menu anchor registered"
+        )
+        XCTAssertTrue(view.window === host, "the anchor is in the hosted column")
+        host.contentView?.layoutSubtreeIfNeeded()
+        return view.convert(view.bounds, to: nil).midY
     }
 }

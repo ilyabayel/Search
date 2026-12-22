@@ -58,8 +58,9 @@ final class GroupHeadingDropTests: XCTestCase {
         XCTAssertEqual(browser.tabs.count, count + 1)
     }
 
-    func testOwnDragsNeverOpenButLinksDo() {
-        XCTAssertFalse(Browser.opens(URL(string: GroupHeadingShared.carrying(UUID()))!))
+    func testOwnDragsNeverOpenButLinksDo() throws {
+        let heading = try XCTUnwrap(URL(string: GroupHeadingShared.carrying(UUID())))
+        XCTAssertFalse(Browser.opens(heading))
         XCTAssertFalse(Browser.opens(URL(string: "javascript:alert(1)")!))
         XCTAssertTrue(Browser.opens(URL(string: "https://example.com/")!))
     }
@@ -75,7 +76,11 @@ final class GroupHeadingDropTests: XCTestCase {
             if browser.tabs.last?.isBlank == false {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(word)")!, title: word)
+            guard let page = URL(string: "about:blank#\(word)") else {
+                XCTFail("No address for \(word)")
+                continue
+            }
+            browser.tabs.last?.restore(url: page, title: word)
         }
         return browser
     }

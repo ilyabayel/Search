@@ -36,9 +36,9 @@ final class HistoryRemovalSuggestionTests: XCTestCase {
         defer { history.retire() }
         history.settleLoad()
         let root = "https://glacier-notes.example"
-        let one = URL(string: root + "/one")!
-        let two = URL(string: root + "/two")!
-        let home = URL(string: root + "/")!
+        let one = try XCTUnwrap(URL(string: root + "/one"))
+        let two = try XCTUnwrap(URL(string: root + "/two"))
+        let home = try XCTUnwrap(URL(string: root + "/"))
         let other = URL(string: "https://coastal-walk.example/")!
         let trip = other.appendingPathComponent("trip")
         for page in [one, two, other, trip] {
@@ -77,11 +77,11 @@ final class HistoryRemovalSuggestionTests: XCTestCase {
         let writer = History(file: file)
         defer { writer.retire() }
         writer.settleLoad()
-        let urls = [
+        let urls = try [
             "http://www.glacier-notes.example:8080/one",
             "http://www.glacier-notes.example:8080/two",
             "https://glacier-notes.example/three",
-        ].map { URL(string: $0)! }
+        ].map { try XCTUnwrap(URL(string: $0)) }
         for page in urls {
             writer.record(page, title: "Walk")
         }

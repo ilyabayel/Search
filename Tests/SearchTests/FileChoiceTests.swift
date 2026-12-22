@@ -9,7 +9,7 @@ final class FileChoiceTests: XCTestCase {
         var answers: [[URL]?] = []
         var choice: FileChoice? = FileChoice { answers.append($0) }
         // As AppKit does when it drops a sheet's completion without calling it.
-        var finish: (([URL]?) -> Void)? = choice!.answer
+        var finish: (([URL]?) -> Void)? = choice?.answer
         choice = nil
         XCTAssertTrue(answers.isEmpty)
         finish = nil
