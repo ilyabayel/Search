@@ -101,6 +101,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D05 | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
 | D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
 | D07 | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
+| D09 | A bookmark whose address holds a name and password shows both in the field's list, and in the field once its row is walked to. [Found by A01b-2](#a01b-2-evidence), for the maintainer to confirm. | The field never shows them, as with ⌘L |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -422,6 +423,75 @@ These hold today and are now protected. Some may surprise whoever writes A02:
 - `shift_return.py`, `new_tab_in_group.py`, `newtab_floating_group.py`, `peek_cmd_l.py` and `field_keys.py` passed in a hidden debug build.
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
 - A full SearchTests run in A00's groups had 17 failures. The five that fail alone are the same five. Eleven others were on A00's list and passed alone. The last, `ShortcutTests/testReboundArrowsMoveCaretInWebInputWithoutNavigating`, passed alone. Its group, which holds none of the suites changed here, failed again when repeated, so it depends on which older classes share a process. After that run only these tests changed, and the full run was not repeated.
+
+**Rollback** — Revert the commit. No application code depends on it.
+
+#### A01b-2 evidence
+
+Recorded on 2026-12-22 on the application sources of `42ecd071`, with the [A00](#a00-evidence) host and toolchain. No application code changed.
+
+**D01, the space switch in D02 and D06, and D05 for commands are confirmed. D09 is new.** On unchanged code:
+
+| ID | Steps | Result today |
+| --- | --- | --- |
+| D01 | ⌘T over a private page, type words, Escape, go to a regular page, ⌘T | The words are in the field and are **sent to the suggestion provider** |
+| D01 | The same, then ⌘T in another space, signed in separately | The same. Words typed over a regular page follow into the other space too. |
+| D01 | The same with New tabs are private on, then New Tab in Group from a regular page | The same. ⌘T itself opens a private tab there. |
+| D01 | ⌘T over a private page, type words, ⌘, for Settings, then ⌘T over a regular page | The same, because `show` calls `dismiss` |
+| D02 | Type on an empty tab, switch space and return | The tab is there without its words |
+| D02 | An empty tab with a draft is in front in the space being entered | Its field is empty. `enter` sets `typed` to nothing instead of the draft. |
+| D02 | Type in ⌘T, switch space and return, ⌘T | The words are gone |
+| D02 | Type on an empty tab, press ⌘, and return to the tab | The words are gone. `show` empties the field before `select` saves it. This way of leaving is not in D02's list. |
+| D05 | ⌘T, then "settings", "history", "bookmarks", "passwords" or "downloads" by Return or a click, or `search://settings` by Return, then ⌘T | The command is back in the field |
+| D05 | "new tab" or "new private tab" on an empty tab | The command stays as that tab's draft, so the tab counts as holding words |
+| D06 | ⌘T, or New Tab in Group, then a space with an empty tab in front | The field is still ⌘T's. Return opens a second tab beside the empty one, and Open Blank Tab does nothing if the field was raised for a group. |
+| D06 | ⌘K, then another space | ⌘K stays on. Over a page the field is closed and ⌃Tab is off. |
+| D09 | Bookmark an address with a name and password, then type its host in the field | The row, and the field once the row is walked to, show the password |
+
+"new tab" and "new private tab" typed over a page, and "toggle sidebar", leave no draft. ⌘K offers no commands.
+
+None is recorded as expected behavior, and no committed test asserts them. Each fix brings its own test.
+
+##### Map
+
+Callers found: `dismiss` from Escape in App.swift, a click outside in Omnibox.swift, the address bar in AddressLine.swift, ⌘T and ⌘K pressed again, `show`, `bookmarkCurrent` and the test-only Bench commands. `enter` from `switchSpace`, which `addSpace` and `deleteSpace` call, from turning spaces off, and from OneWindow.swift and Twins.swift for merged and moved windows. `show` from the menus, commands, `open` and typed internal addresses. `bookmarkCurrent` from the menus, its key and the bookmark button. APT is short for AddressPrivacyTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `dismiss` → `launchDraft` → `launch` → `guess` | Private words appear in a regular field and are sent | None | APT `testWordsPutAwayComeBackOverTheSamePage`, `testWordsPutAwayWaitThroughAVisitToAnotherSpace`, `testWordsPutAwayStayInTheirWindow` | Yes, apart from D01 |
+| ⌘T with New tabs are private → `launchPrivate` → a tab here or in the private window | Words are lost, stay behind or are sent | NewTabsPrivateTests for ⌘L here, `new_tabs_private.py` | APT `testWordsMoveToAPrivateTabWithoutBeingSent`, `testWordsMoveToThePrivateWindow` | Yes |
+| `typed`, `siteChip` → `guess` → SuggestionSession, in private | Private text is sent | EngineSuggestTests for an empty private tab, `engine_suggestions.py` | APT `testNothingTypedInPrivateIsSent` | Yes |
+| `guess` → `searchedBefore`, `recentPlaces`, `placeOffers` | A private field or another space shows history | EngineSuggestTests for a site in the field | APT `testAPrivateFieldOffersNoRecentPlacesOrPastSearches`, `testASeparateSpaceOffersOnlyItsOwnHistory`, `testPastSearchesDoNotFollowTheFieldToASeparateSpace` | Yes |
+| `Spaces.enter` → `editing`, `typed`, `launching` | Words or an answer arrive in the next space, or a page is replaced | None | APT `testASpaceWith…`, `testAnAnswerStaysInTheSpaceItWasAskedFrom` | Yes, apart from D02 and D06 |
+| `show(InternalPage)` → an empty tab, `dismiss`, `select` | Settings replaces a tab holding words or a private one, or opens in a private window | None | APT `testOnlyAnUnusedRegularTabBecomesSettings`, `testSettings…`, `testWordsInTheNewTabFieldWaitWhileSettingsOpens`, `testAPrivateWindowsSettingsOpenInARegularOne` | Yes, apart from D02 |
+| Command → `newTabByHand`, `newShyTab`, `show` | A command from a private page opens a regular empty tab, or changes the page | AddressSubmissionTests for a regular page, `new_tabs_private.py` | APT `testCommandsRunFromAPrivatePage`, `testTheNewTabCommandIsPrivateWhenNewTabsAre` | Yes, apart from D05 |
+| `bookmarkCurrent` → `launching`, `typed`, `launchDraft` | The wrong address is kept, or it stays as a draft | BookmarkFolderMemoryTests for ⌘T | APT `testOnlyAWebAddressInTheNewTabFieldIsBookmarked`, `testAnAddressOnAnEmptyTabIsNotBookmarked` | Yes |
+| `addressForField` → ⌘L, `wordsToCarry` | A name and password are shown, or the page's address is taken for typed words | AddressLineLaunchTests, without a password | APT `testTheFieldNeverShowsANameOrPassword`, `testAPeeksNameAndPasswordAreNotShown` | Yes, apart from D09 |
+| `copiedFieldAddress` | A name and password are copied, or ⌘T's own text is replaced | AddressLineLaunchTests, `international_address_field.py`, without a password | APT `testCopyingTheAddressLeavesOutTheNameAndPassword` | Yes |
+| ⌘K → `openPages`, and a typed address → `askEngine` | A name and password are shown or sent | None | APT `testTabSearchDoesNotShowANameOrPassword`, `testAnAddressWithANameAndPasswordIsNotSent` | Yes |
+
+**Breaks.** 47 single faults in the functions above, `History`'s choice by space, `Address.withoutCredentials` and the suggestion policy were built into a disposable worktree and switched on one at a time. 46 made at least one test in APT fail, and the same build with none switched on passed all 26. The one that passed left out `launchPrivate`'s copy of the words in `Tab.draft`. The field holds the same words, and `select` saves them on leaving, so nothing is lost today.
+
+**Not reached by XCTest.** Escape, the click outside and ⌘C call these functions from the app's event monitor, a gesture and the field's editor. `new_tab_escape.py` and `field_keys.py` cover Escape. The click and ⌘C were read, not tested: a test of ⌘C would replace the clipboard of whoever runs it. Merged and moved windows call `enter` too and were also only read.
+
+##### Current behavior worth knowing
+
+- **A private field still offers rows from the space's regular history and bookmarks once words are typed**, along with their grey ending. Only recent places and past searches are withheld. Nothing is sent or remembered.
+- With New tabs are private on, words left in ⌘T move to the private tab as ⌘L's and ⌘K's do. A question about them that is still waiting is dropped.
+- Spaces that share sign-ins share one history, so its rows appear in each. Only a space signed in separately has its own.
+- ⌘, pressed over words in ⌘T keeps them for the next ⌘T. The words of a command return the same way (D05), so that fix must tell the two apart.
+- A site in the field stays there through a switch between two spaces with empty tabs in front. Its past searches do not.
+- ⇧⌘B keeps the name and password of an address, whether typed in ⌘T or in the page's own address. D09 is about showing them.
+- ⌘L leaves out the name and password, so pressing Return on an unchanged address loads the page without them.
+
+##### Results
+
+- `rtk proxy python3 scripts/verify-search` passed 17 module tests and 144 XCTest cases. It now runs AddressPrivacyTests (26 cases, about 11 s, mostly waiting to see that nothing is sent), and BookmarkFolderMemoryTests, NewTabsPrivateTests and AddressLineLaunchTests, which the map relies on.
+- `new_tabs_private.py`, `engine_suggestions.py`, `private_tab_window.py`, `command_bar.py`, `space_history.py`, `space_landing.py`, `site_search_suggestions.py`, `international_address_field.py`, `new_tab_escape.py` and `field_keys.py` passed in a hidden debug build. `new_tabs_private.py` confirms that ⌘L's words still move to a private tab in another window.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
+- A full SearchTests run in A00's groups, while two other builds shared the Mac, had 23 failures. The five that fail alone are the same five. The other 18 passed alone: 11 are on A00's list, and ShortcutTests is on A01a's.
+- Six were new: four in DownloadLifecycleTests and one each in NarrowColumnTests and SidebarSplitDragTests. With their groups repeated on a quieter Mac, only `SidebarSplitDragTests/testCarriedAlongTheColumnStillOpensAndReorders` failed again. Its group holds no suite changed here, so it depends on which older classes share a process. It was not repeated on `42ecd071`.
+- After those runs only the new suite's cleanup of its second window changed. That suite, AddressSubmissionTests and BookmarkFolderMemoryTests passed again. The full run was not repeated.
 
 **Rollback** — Revert the commit. No application code depends on it.
 

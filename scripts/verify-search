@@ -21,6 +21,11 @@ SUITES = (
     "SummonHeldTests",
     "PeekAddressTests",
     "EmptyHalfOpenTabsTests",
+    # What the address field keeps private, across spaces and commands.
+    "AddressPrivacyTests",
+    "BookmarkFolderMemoryTests",
+    "NewTabsPrivateTests",
+    "AddressLineLaunchTests",
 )
 
 
