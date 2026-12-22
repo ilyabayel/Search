@@ -209,6 +209,61 @@ passing gate, with no newly reproducible failure attributed to S02.
 
 **Rollback** — Revert session wiring and its owner together. Keep the extracted policy. Never run old and new transports concurrently.
 
+#### S03 ticket 07 · Result ranking
+
+Starting revision `1fa04aed6a46a9873d97e401520374ecdbd8efa5`.
+SuggestionRanking accepts local keys, the engine's parsed words and the
+current selection. It filters cached words by case-insensitive prefix,
+excludes the exact query and local duplicates, and limits the eligible
+engine rows to six in provider order. Parsing still removes invalid,
+duplicate and exact-query responses and stops after six eligible words
+before the ranking step. Browser converts the ranked words to URLs and
+applies the result to FieldState only when no engine row is highlighted.
+The last accepted answer remains in Browser for the next keystroke.
+
+The live field characterization now selects a row after the loopback
+request has started. Both inline and floating presentations exercise
+retaining a highlighted engine row, applying a reply while a local row
+is highlighted and excluding a local duplicate without taking a seventh
+provider result. SuggestionRankingTests exercises those same inputs and
+additional value-only cases without TestWorld.
+
+The extraction adds no target, dependency, persisted value or mutable
+state. EngineSuggester still runs the existing request lifecycle. Reverting
+the extraction also removes its isolated suite, verification entry and the
+direct SuggestionRanking comparisons in the live tests. Keep the independent
+field assertions. The session lifetime changes remain in ticket 08, followed
+by target extraction in S04. Hidden-application measurements remain part
+of the S05 audit.
+
+Local verification on 2026-12-22 UTC used Xcode 27.2 (27B52), Swift 6.4.2
+and arm64. The two strengthened field tests passed against the starting
+implementation before the extraction. SuggestionRanking typechecked
+independently in Swift 6 on the macOS 14 deployment target. The final
+`rtk proxy scripts/verify-search` run built Search in 26.73 s, built the
+tests in 37.48 s and passed all 41 discovered tests. The seven query policy
+and four ranking tests took 0.002 s and 0.001 s respectively. The engine,
+row and transition suites took 16.508 s, 0.030 s and 8.250 s, comparable
+to S02. SwiftLint, SwiftFormat and the seven-target dependency boundary
+check passed.
+
+The full test inventory was exercised on the same revision in two serial
+processes. The initial log stopped updating while ApplePasswordsTests was
+running. On interruption the buffered output recorded additional completed
+cases. The remaining cases ran with unbuffered output in a fresh process.
+Combined case results matched all 3,292 discovered tests exactly. Of 3,288
+SearchTests, 3,225 passed, 26 skipped and 37 failed. All four
+DevToolsFullUnitTests passed. QueryPolicyTests, SuggestionRankingTests,
+EngineSuggestTests and SuggestionRowWordsTests passed in the full run.
+OmniboxTransitionTests repeated the recorded full-suite failure of
+`testBlankFieldUsesTheWindowCenterWhenRequested`. Both transition tests
+passed again in a fresh process after the full run.
+
+Thirty of the 37 failing cases were recorded during earlier migration
+verification. All seven newly observed failing cases passed when rerun
+in fresh processes. No new reproducible test failure was attributed to
+the ranking extraction.
+
 ### S04 · Enforce isolation with SwiftPM
 
 **Depends on** — S03 and F02.

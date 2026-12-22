@@ -33,9 +33,9 @@ rtk proxy python3 scripts/verify-search
 
 The script runs `swift build --product Search` and `swift build --build-tests`.
 It lists the built XCTest cases and prints discovery counts for each of
-QueryPolicyTests, EngineSuggestTests, SuggestionRowWordsTests and OmniboxTransitionTests. Each
-suite has its own serial SwiftPM test process. QueryPolicyTests needs no
-TestWorld. The command
+QueryPolicyTests, SuggestionRankingTests, EngineSuggestTests, SuggestionRowWordsTests
+and OmniboxTransitionTests. Each suite has its own serial SwiftPM test process.
+QueryPolicyTests and SuggestionRankingTests need no TestWorld. The command
 fails for a build error, an assertion failure, an empty required suite or
 a discrepancy between the discovered and passed cases.
 
@@ -43,9 +43,10 @@ The workflow uses a pinned checkout with read-only repository contents and
 no persisted checkout credentials. SwiftPM builds the executable directly
 without release packaging or signing credentials. The focused tests use
 TestWorld's temporary profile and local update feed. EngineSuggestTests
-constructs endpoint URLs and parses fixtures without making suggestion
-requests. OmniboxTransitionTests uses an `about:blank` page and a fresh
-profile whose engine suggestions preference is off.
+constructs endpoint URLs, parses fixtures and exercises the field with a
+loopback HTTP origin and a local rejecting proxy. OmniboxTransitionTests uses
+an `about:blank` page and a fresh profile whose engine suggestions preference
+is off.
 
 To reproduce Swift Quality independently, follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
 

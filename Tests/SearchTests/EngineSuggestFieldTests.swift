@@ -72,34 +72,65 @@ extension EngineSuggestTests {
             XCTAssertTrue(engineRows(browser).isEmpty, "an exact prior suggestion isn't repeated")
             browser.typed = "violet f"
             XCTAssertEqual(engineRows(browser), ["violet fern"], "reuse only matching prefixes while waiting")
+            let ranking = SuggestionRanking(localKeys: ["violet f"])
+            XCTAssertEqual(engineRows(browser), ranking.retainedWords(for: "violet f", previous: expected))
+            XCTAssertNil(browser.picked)
+            try await waitFor { server.requests.last == "/violet f" }
+            let cancelled = browser.suggester.cancelled
+            let timeouts = browser.suggester.tooSlow
             browser.walk(1)
             browser.walk(1)
             XCTAssertEqual(browser.picked, 1)
+            XCTAssertNil(ranking.replacementWords(from: ["violet flower"], picked: browser.picked))
             XCTAssertEqual(browser.offers.dropFirst().first?.key, "violet fern")
-            try await waitFor { server.requests.last == "/violet f" }
+            let displayed = browser.typing.offers
             pending.signal()
             try await Task.sleep(for: .milliseconds(250))
-            XCTAssertEqual(engineRows(browser), ["violet fern"], "a selected engine row stays in place")
+            XCTAssertEqual(browser.typing.offers, displayed, "a selected engine row stays in place")
+            XCTAssertEqual(browser.typing.picked, 1)
             browser.submit()
+            XCTAssertEqual(browser.suggester.cancelled, cancelled, "the reply finished before submitting")
+            XCTAssertEqual(browser.suggester.tooSlow, timeouts)
             XCTAssertEqual(browser.active?.address, server.url("/search/violet%20fern"))
             XCTAssertTrue(engineRows(browser).isEmpty)
         }
     }
 
     func testFieldKeepsSiteHistoryFirstAndDeduplicatesEngineRows() async throws {
+        let pending = DispatchSemaphore(value: 0)
+        defer { pending.signal() }
         let server = try LocalPageServer([
-            "/violet": answer(#"["violet",["VIOLET FERN","violet vine","violet moss"]]"#),
+            "/violet": answer(
+                #"["violet",["VIOLET FERN","violet vine","violet moss","violet leaf","violet seed","violet root","violet stem"]]"#,
+                gate: pending
+            ),
         ])
         try await withSuggestionFields(server) { browser in
             let site = SearchSite(name: "Google", host: "google.com", template: "https://www.google.com/search?q=%s")
             let trace = try XCTUnwrap(site.url(for: "violet fern"))
             browser.history.record(trace, title: "Synthetic search")
             browser.siteChip = site
+            let requests = server.requests.count
             browser.typed = "violet"
-            try await waitFor { engineRows(browser) == ["violet vine", "violet moss"] }
-            XCTAssertEqual(browser.offers.map(\.key), ["violet", "violet fern", "violet vine", "violet moss"])
-            XCTAssertEqual(browser.offers.map(\.kind), [.search, .searched, .suggested, .suggested])
-            XCTAssertEqual(browser.offers.last?.url, site.url(for: "violet moss"))
+            let local = browser.typing.offers
+            XCTAssertEqual(local.map(\.key), ["violet", "violet fern"])
+            try await waitFor { server.requests.count > requests }
+            browser.walk(1)
+            browser.walk(1)
+            XCTAssertEqual(browser.picked, 1)
+            let expected = ["violet vine", "violet moss", "violet leaf", "violet seed", "violet root"]
+            pending.signal()
+            try await waitFor { engineRows(browser) == expected }
+            let ranking = SuggestionRanking(localKeys: local.map(\.key))
+            XCTAssertEqual(
+                engineRows(browser),
+                ranking.replacementWords(from: ["VIOLET FERN"] + expected, picked: browser.typing.picked)
+            )
+            XCTAssertEqual(Array(browser.typing.offers.prefix(local.count)), local)
+            XCTAssertEqual(browser.typing.picked, 1)
+            XCTAssertEqual(browser.typing.offers.map(\.key), ["violet", "violet fern"] + expected)
+            XCTAssertEqual(browser.offers.map(\.kind), [.search, .searched] + Array(repeating: .suggested, count: 5))
+            XCTAssertEqual(browser.offers.last?.url, site.url(for: "violet root"))
             browser.typed = "violet f"
             XCTAssertEqual(browser.offers.map(\.key), ["violet f", "violet fern"])
             XCTAssertTrue(engineRows(browser).isEmpty, "cached words still exclude duplicate local keys")

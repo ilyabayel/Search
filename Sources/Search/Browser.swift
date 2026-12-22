@@ -14367,11 +14367,10 @@ final class Browser: NSObject, ObservableObject {
         }
         let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         // Until the answer: last time's words that still begin with these.
-        let lower = words.lowercased()
-        let places = Set(offers.map { $0.key.lowercased() })
-        let still = engineWords.words.filter {
-            $0.lowercased().hasPrefix(lower) && $0.lowercased() != lower && !places.contains($0.lowercased())
-        }
+        let still = SuggestionRanking(localKeys: offers.map(\.key)).retainedWords(
+            for: words,
+            previous: engineWords.words
+        )
         if !still.isEmpty {
             offers += engineOffers(still)
         }
@@ -14388,17 +14387,17 @@ final class Browser: NSObject, ObservableObject {
             }
             let mine = self.offers.filter { $0.kind != .suggested }
             // A row of the engine's that the arrow keys are on stays put.
-            if let picked = self.picked, picked >= mine.count {
+            let ranking = SuggestionRanking(localKeys: mine.map(\.key))
+            guard let replacement = ranking.replacementWords(from: answer, picked: self.picked) else {
                 return
             }
             self.engineWords = (words, answer)
-            let places = Set(mine.map { $0.key.lowercased() })
-            self.offers = mine + self.engineOffers(answer.filter { !places.contains($0.lowercased()) })
+            self.offers = mine + self.engineOffers(replacement)
         }
     }
 
     private func engineOffers(_ words: [String]) -> [Suggestion] {
-        words.prefix(EngineSuggest.most).compactMap { word in
+        words.compactMap { word in
             suggestionURL(for: word).map { Suggestion(key: word, title: "", url: $0, kind: .suggested) }
         }
     }

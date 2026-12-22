@@ -11,8 +11,6 @@ enum EngineSuggest {
     static let pause: Duration = .milliseconds(120)
     /// An answer later than this is no use to someone typing.
     static let patience: TimeInterval = 0.8
-    /// At most this many rows from the engine.
-    static let most = 6
 
     /// Where each engine answers, OpenSearch's JSON ["words", ["…", …]],
     /// each checked with a real request on 20 Oct 2026. A custom engine has
@@ -98,7 +96,7 @@ enum EngineSuggest {
     }
 
     /// The words in an OpenSearch answer, ["what was asked", ["one", "two"]]:
-    /// trimmed, each once, none the same as what was typed, at most `most`.
+    /// trimmed, each once, none the same as what was typed, at most six.
     static func parse(_ data: Data, asked: String) -> [String] {
         guard let top = try? JSONSerialization.jsonObject(with: data) as? [Any],
               top.count >= 2,
@@ -119,7 +117,7 @@ enum EngineSuggest {
                 continue
             }
             out.append(clean)
-            if out.count == most {
+            if out.count == SuggestionRanking.engineLimit {
                 break
             }
         }
