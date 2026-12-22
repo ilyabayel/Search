@@ -483,7 +483,7 @@ final class ExtensionDevtoolsHost: NSObject, WKNavigationDelegate {
             }
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard phase == .ready else {
             return
         }
@@ -491,7 +491,7 @@ final class ExtensionDevtoolsHost: NSObject, WKNavigationDelegate {
         panels?.pageReloaded(self)
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         switch phase {
         case .probing:
             findInspectedTab()
@@ -507,13 +507,13 @@ final class ExtensionDevtoolsHost: NSObject, WKNavigationDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         if phase != .ready {
             close()
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         close()
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

@@ -24,7 +24,10 @@ final class TabGroupDropTests: XCTestCase {
             if number > 0 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://\(number).example/")!, title: "\(number)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "https://\(number).example/"))),
+                title: "\(number)"
+            )
         }
         let tabs = browser.tabs
         let group = browser.addTabGroup(containing: tabs[0])

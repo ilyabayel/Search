@@ -260,7 +260,7 @@ final class ExtensionSitePatternsTests: XCTestCase {
     /// and look-alike hosts, case, addresses, globs with * in the middle,
     /// query-looking paths, files): where `covers` says yes, no address the
     /// inner pattern reaches is out of the outer one's reach.
-    func testCoversNeverClaimsAnAddressItDoesntReach() {
+    func testCoversNeverClaimsAnAddressItDoesntReach() throws {
         let hosts = [
             "*",
             "*.a.com",
@@ -301,7 +301,7 @@ final class ExtensionSitePatternsTests: XCTestCase {
                 "evil.test",
             ] {
                 for path in ["/", "/a", "/ab", "/a/b", "/ba", "/aab", "/a?b", "/xab", "/acb"] {
-                    urls.append(URL(string: "\(scheme)://\(host)\(path)")!)
+                    urls.append((try XCTUnwrap(URL(string: "\(scheme)://\(host)\(path)"))))
                 }
             }
         }
@@ -321,7 +321,7 @@ final class ExtensionSitePatternsTests: XCTestCase {
     /// some: ws/wss/ftp/file patterns and addresses beside *:// and
     /// <all_urls>. `covers` saying yes must never mean an address only the
     /// covered pattern reaches.
-    func testCoversIsSoundAcrossOtherSchemes() {
+    func testCoversIsSoundAcrossOtherSchemes() throws {
         var patterns = [
             "<all_urls>",
             "file:///*",
@@ -347,7 +347,7 @@ final class ExtensionSitePatternsTests: XCTestCase {
         for scheme in ["http", "https", "ws", "wss", "ftp"] {
             for host in ["a.com", "b.a.com", "evil.test"] {
                 for path in ["/", "/a/b"] {
-                    urls.append(URL(string: "\(scheme)://\(host)\(path)")!)
+                    urls.append((try XCTUnwrap(URL(string: "\(scheme)://\(host)\(path)"))))
                 }
             }
         }
@@ -362,7 +362,7 @@ final class ExtensionSitePatternsTests: XCTestCase {
         // Never the other way: nothing narrower than <all_urls> covers it.
         for outer in patterns where outer.string != "<all_urls>" {
             XCTAssertFalse(
-                Extensions.covers(outer, try! WKWebExtension.MatchPattern(string: "<all_urls>")),
+                Extensions.covers(outer, try WKWebExtension.MatchPattern(string: "<all_urls>")),
                 outer.string
             )
         }
@@ -434,7 +434,10 @@ final class ExtensionSitePatternsTests: XCTestCase {
         let held = Set(context.grantedPermissionMatchPatterns.keys.map(\.string))
         XCTAssertTrue(held.isSubset(of: ["<all_urls>", "*://*/*"]), "\(held)")
         XCTAssertFalse(context.hasAccess(to: URL(string: "file:///etc/hosts")!), "\(held)")
-        XCTAssertFalse(context.hasAccess(to: URL(string: "\(Extensions.scheme)://abcdef/page.html")!), "\(held)")
+        XCTAssertFalse(
+            context.hasAccess(to: (try XCTUnwrap(URL(string: "\(Extensions.scheme)://abcdef/page.html")))),
+            "\(held)"
+        )
         XCTAssertTrue(context.hasAccess(to: URL(string: "https://a.com/x")!))
         XCTAssertTrue(context.hasAccess(to: URL(string: "http://other.test/x")!))
     }
@@ -482,7 +485,10 @@ final class ExtensionSitePatternsTests: XCTestCase {
                     for: try WKWebExtension.MatchPattern(string: deny)
                 )
             }
-            let reached = context.hasAccess(to: URL(string: origin.replacingOccurrences(of: "*", with: "x"))!)
+            let reached = context.hasAccess(to: (try XCTUnwrap(URL(string: origin.replacingOccurrences(
+                of: "*",
+                with: "x"
+            )))))
             Extensions.clicked[context.uniqueIdentifier] = Date()
             defer { Extensions.clicked[context.uniqueIdentifier] = nil }
             let before = owner.asked.count
@@ -645,7 +651,7 @@ final class ExtensionSitePatternsTests: XCTestCase {
         for (label, asked, hosts) in Self.cases {
             let (folder, ext) = try await fixture(
                 hosts: asked,
-                content: [asked.filter { $0 != "<all_urls>" }.isEmpty ? ["<all_urls>"] : asked]
+                content: [!asked.contains { $0 != "<all_urls>" } ? ["<all_urls>"] : asked]
             )
             defer { try? FileManager.default.removeItem(at: folder) }
             let old = WKWebExtensionContext(for: ext)

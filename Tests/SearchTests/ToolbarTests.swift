@@ -86,8 +86,8 @@ final class ToolbarTests: XCTestCase {
         )
     }
 
-    func testSidebarByDefaultAndListed() {
-        let store = UserDefaults(suiteName: "toolbar-\(UUID().uuidString)")!
+    func testSidebarByDefaultAndListed() throws {
+        let store = (try XCTUnwrap(UserDefaults(suiteName: "toolbar-\(UUID().uuidString)")))
         XCTAssertNil(store.string(forKey: "address.place").flatMap(AddressPlace.init))
         XCTAssertEqual(AddressPlace(rawValue: "page"), .page)
         XCTAssertNil(AddressPlace(rawValue: "nonsense"), "an unknown value falls back to the column")

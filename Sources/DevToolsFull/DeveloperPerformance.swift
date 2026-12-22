@@ -1061,10 +1061,14 @@ struct DeveloperPerformanceProfile: Equatable {
             guard distance <= tolerance else {
                 continue
             }
-            if best == nil || distance < best!
-                .distance || (distance == best!.distance && event.duration < best!.event.duration) {
-                best = (event, distance)
+            if let current = best {
+                guard distance < current
+                    .distance || (distance == current.distance && event.duration < current.event.duration)
+                else {
+                    continue
+                }
             }
+            best = (event, distance)
         }
         return best?.event
     }

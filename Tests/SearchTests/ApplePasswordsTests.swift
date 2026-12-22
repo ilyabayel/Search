@@ -46,8 +46,8 @@ final class ApplePasswordsTests: XCTestCase {
         }
     }
 
-    func testArithmetic() {
-        let a = SRPNumber(hex: "ffffffffffffffffffffffff")!, one = SRPNumber(1)
+    func testArithmetic() throws {
+        let a = (try XCTUnwrap(SRPNumber(hex: "ffffffffffffffffffffffff"))), one = SRPNumber(1)
         XCTAssertEqual(Data((a + one).bytes).hexString, "01000000000000000000000000")
         XCTAssertEqual((a + one) - one, a)
         XCTAssertEqual(Data((a * a).bytes).hexString, "fffffffffffffffffffffffe000000000000000000000001")
@@ -102,10 +102,10 @@ final class ApplePasswordsTests: XCTestCase {
             XCTAssertEqual(client.serialize(sealed, prefix: false), vector.requestSDATA)
             XCTAssertEqual(Array(sealed.suffix(16)), bytes(vector.requestIV))
             // The helper's: the IV first.
-            let reply = try SecretChannel.open(client.deserialize(vector.replySDATA)!, key: key)
+            let reply = try SecretChannel.open((try XCTUnwrap(client.deserialize(vector.replySDATA))), key: key)
             XCTAssertEqual(String(decoding: reply, as: UTF8.self), vector.replyPlain)
             // Tampered with, it doesn't open.
-            var bad = client.deserialize(vector.replySDATA)!
+            var bad = (try XCTUnwrap(client.deserialize(vector.replySDATA)))
             bad[bad.count - 1] ^= 1
             XCTAssertThrowsError(try SecretChannel.open(bad, key: key))
         }
@@ -134,15 +134,16 @@ final class ApplePasswordsTests: XCTestCase {
         Data(try! JSONSerialization.data(withJSONObject: object)).base64EncodedString()
     }
 
-    func testStartAsksForRFCProofOnly() {
+    func testStartAsksForRFCProofOnly() throws {
         let client = SRPClient(base64: false)
         let message = AppleMessages.start(client)
         XCTAssertEqual(message["cmd"] as? Int, 2)
         let msg = decode(message["msg"])
         XCTAssertEqual(msg["QID"] as? String, "m0")
         XCTAssertEqual(msg["HSTBRSR"] as? String, "Chrome")
-        let inner = (try? JSONSerialization
-            .jsonObject(with: Data(base64Encoded: msg["PAKE"] as! String)!)) as! [String: Any]
+        let encoded = try XCTUnwrap(msg["PAKE"] as? String)
+        let data = try XCTUnwrap(Data(base64Encoded: encoded))
+        let inner = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(inner["TID"] as? String, client.tid)
         XCTAssertEqual(inner["MSG"] as? Int, 0)
         XCTAssertEqual(inner["PROTO"] as? [Int], [1])
@@ -2706,12 +2707,13 @@ private final class FakeHelper: AppleLink {
             opened.append(message)
         case 2:
             let msg = json(message["msg"])
-            let pake = (try? JSONSerialization
-                .jsonObject(with: Data(base64Encoded: msg["PAKE"] as! String)!)) as! [String: Any]
+            let encoded = try XCTUnwrap(msg["PAKE"] as? String)
+            let data = try XCTUnwrap(Data(base64Encoded: encoded))
+            let pake = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             if msg["QID"] as? String == "m0" {
                 handshakes += 1
-                tid = pake["TID"] as! String
-                a = SRPNumber(hex: pake["A"] as! String)!
+                tid = (try XCTUnwrap(pake["TID"] as? String))
+                a = (try XCTUnwrap(SRPNumber(hex: (try XCTUnwrap(pake["A"] as? String)))))
                 salt = SRPClient.secureRandom(16)
                 b = SRPNumber(bytes: SRPClient.secureRandom(32))
                 let x = SRPNumber(bytes: Self.hash(salt, Self.hash(Array("\(tid):\(code)".utf8))))
@@ -2754,7 +2756,7 @@ private final class FakeHelper: AppleLink {
                     bigB.bytes,
                     sessionKey
                 )
-                let theirs = [UInt8](Data(hexString: pake["M"] as! String)!)
+                let theirs = [UInt8]((try XCTUnwrap(Data(hexString: (try XCTUnwrap(pake["M"] as? String))))))
                 guard theirs == m else {
                     answer(["cmd": 2, "payload": ["QID": "m2", "PAKE": b64(["TID": tid, "MSG": 3, "ErrCode": 1])]])
                     return
@@ -2781,7 +2783,7 @@ private final class FakeHelper: AppleLink {
             }
             let payload = json(message["payload"])
             let smsg = json(payload["SMSG"])
-            let sealed = [UInt8](Data(hexString: smsg["SDATA"] as! String)!)
+            let sealed = [UInt8]((try XCTUnwrap(Data(hexString: (try XCTUnwrap(smsg["SDATA"] as? String))))))
             let iv = Array(sealed.suffix(16)), body = sealed.dropLast(16)
             let box = try AES.GCM.SealedBox(
                 nonce: AES.GCM.Nonce(data: iv),

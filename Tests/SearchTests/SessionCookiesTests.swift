@@ -46,10 +46,10 @@ final class SessionCookiesTests: XCTestCase {
     /// A partitioned cookie (a site framed in another) can't be set back
     /// with its partition: it isn't kept, or it would follow the frame to
     /// every site after a relaunch.
-    func testAPartitionedCookieIsNotKept() {
+    func testAPartitionedCookieIsNotKept() throws {
         var properties: [HTTPCookiePropertyKey: Any] = [.name: "p", .value: "v", .domain: "tracker.example", .path: "/"]
         properties[HTTPCookiePropertyKey("StoragePartition")] = "site.example"
-        let partitioned = HTTPCookie(properties: properties)!
+        let partitioned = (try XCTUnwrap(HTTPCookie(properties: properties)))
         XCTAssertNotNil(
             partitioned.properties?[HTTPCookiePropertyKey("StoragePartition")],
             "HTTPCookie keeps the partition"
@@ -88,9 +88,9 @@ final class SessionCookiesTests: XCTestCase {
         XCTAssertEqual(one.cookies.map(\.name), ["a", "b"])
     }
 
-    func testNothingOlderThanTwoWeeksComesBack() {
+    func testNothingOlderThanTwoWeeksComesBack() throws {
         let now = Date()
-        let saved = SavedCookie(cookie("sid"))!
+        let saved = (try XCTUnwrap(SavedCookie(cookie("sid"))))
         XCTAssertEqual(
             SavedCookies(saved: now.addingTimeInterval(-13 * 86400), cookies: [saved]).fresh(at: now).count,
             1

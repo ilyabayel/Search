@@ -306,7 +306,7 @@ final class PinFolderColumnTests: XCTestCase {
 
         // Home into Work, over the middle of its heading: nested.
         try await Task.sleep(for: .milliseconds(300))
-        let homeAt = try line(browser.pinFolders.first { $0.name == "Home" }!.id).midY
+        let homeAt = try line((try XCTUnwrap(browser.pinFolders.first { $0.name == "Home" })).id).midY
         let workMid = try line(work).midY + 4
         try await drag(from: at(homeAt), through: [at(homeAt - row / 2), at(workMid)], in: window)
         XCTAssertEqual(browser.pinFolders.first { $0.name == "Home" }?.parent, work, "nested")

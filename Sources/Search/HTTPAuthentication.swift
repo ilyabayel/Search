@@ -35,7 +35,11 @@ struct HTTPAuthSpace: Codable, Hashable {
     var id: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        return String(decoding: try! encoder.encode(self), as: UTF8.self)
+        do {
+            return String(decoding: try encoder.encode(self), as: UTF8.self)
+        } catch {
+            preconditionFailure("Invalid HTTP authentication identity: \(error)")
+        }
     }
 }
 

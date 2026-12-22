@@ -16,7 +16,7 @@ final class LocalMarkdownPreviewTests: XCTestCase {
         return folder
     }
 
-    func testLocalMarkupAnchorsAndFallbacks() {
+    func testLocalMarkupAnchorsAndFallbacks() throws {
         XCTAssertEqual(Markdown.escape("\"\u{301}<\u{301}"), "&quot;\u{301}&lt;\u{301}")
         let page = LocalPreviewDocument.render(text: """
         # Notes
@@ -65,7 +65,7 @@ final class LocalMarkdownPreviewTests: XCTestCase {
             XCTAssertTrue(page.html.contains(fragment), fragment)
         }
         XCTAssertFalse(page.html.contains("<script>"))
-        XCTAssertTrue(page.isAnchor(URL(string: "#notes", relativeTo: page.url)!.absoluteURL))
+        XCTAssertTrue(page.isAnchor((try XCTUnwrap(URL(string: "#notes", relativeTo: page.url))).absoluteURL))
         XCTAssertFalse(page.isAnchor(URL(string: "https://example.com/document#notes")!))
     }
 

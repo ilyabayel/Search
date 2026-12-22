@@ -1024,7 +1024,7 @@ final class AgentControl: ObservableObject {
     /// As much as the socket takes now; the rest when it takes more.
     private func flush(_ session: AgentSession) {
         while !session.outbox.isEmpty {
-            let sent = session.outbox.withUnsafeBytes { Darwin.write(session.fd, $0.baseAddress!, $0.count) }
+            let sent = session.outbox.withUnsafeBytes { Darwin.write(session.fd, $0.baseAddress, $0.count) }
             if sent > 0 {
                 session.outbox.removeFirst(sent)
                 continue
@@ -1061,7 +1061,7 @@ final class AgentControl: ObservableObject {
             return
         }
         out.append(0x0A)
-        _ = out.withUnsafeBytes { Darwin.write(fd, $0.baseAddress!, $0.count) }
+        _ = out.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
     }
 
     /// The next request, once the one before has its answer, at the pace.
@@ -1926,8 +1926,11 @@ final class AgentControl: ObservableObject {
             ?? "stale_page"
         switch refusal {
         case nil:
+            guard let found else {
+                throw AgentRefusal(code: "stale_page", message: "That page is no longer open.")
+            }
             work(on: found, session)
-            return found!
+            return found
         case "not_yours":
             throw AgentRefusal(
                 code: "not_yours",
@@ -2385,7 +2388,8 @@ final class AgentControl: ObservableObject {
     ) throws {
         let tab = try self.tab(request, session, browser, .read)
         let handle = session.handle(for: tab)
-        let mode = ["see", "read", "seek"].contains(request["mode"] as? String ?? "") ? request["mode"] as! String : "see"
+        let requestedMode = request["mode"] as? String ?? "see"
+        let mode = ["see", "read", "seek"].contains(requestedMode) ? requestedMode : "see"
         let numbered = mode != "read"
         let snap = (session.snaps[handle] ?? 0) + (numbered ? 1 : 0)
         func int(_ key: String, _ otherwise: Int, _ range: ClosedRange<Int>) -> Int {

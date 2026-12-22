@@ -242,7 +242,7 @@ final class AccountListKeysTests: XCTestCase {
         browser.endApplePairing(paired: false)
     }
 
-    func testTheLightStaysOnItsRowAsRowsJoin() {
+    func testTheLightStaysOnItsRowAsRowsJoin() throws {
         let browser = browser()
         defer { browser.closeAll() }
         let tab = UUID()
@@ -252,7 +252,7 @@ final class AccountListKeysTests: XCTestCase {
         _ = browser.moveChoice(by: 1)
         XCTAssertEqual(browser.suggesting?.lit, 1)
         // Apple Passwords answers: one of this host's own, above bob's.
-        var joined = try! XCTUnwrap(browser.suggesting)
+        var joined = try XCTUnwrap(browser.suggesting)
         joined.apple = [AppleLogin(user: "cat", sites: ["mail.example.com"])]
         joined.appleHost = "mail.example.com"
         browser.testSuggest(joined)
@@ -311,7 +311,7 @@ final class AccountListKeysTests: XCTestCase {
         XCTAssertNotNil(browser.suggestionShown)
     }
 
-    func testTheLightStaysOnItsRowAsTheListNarrows() {
+    func testTheLightStaysOnItsRowAsTheListNarrows() throws {
         let browser = browser()
         defer { browser.closeAll() }
         let tab = UUID()
@@ -320,11 +320,11 @@ final class AccountListKeysTests: XCTestCase {
         _ = browser.moveChoice(by: 1)
         _ = browser.moveChoice(by: 1)
         XCTAssertEqual(browser.suggesting?.lit, 1, "bob")
-        var narrowed = try! XCTUnwrap(browser.suggesting)
+        var narrowed = try XCTUnwrap(browser.suggesting)
         narrowed.typed = "bo"
         browser.testSuggest(narrowed)
         XCTAssertEqual(browser.suggesting?.lit, 0, "still bob, now the first row")
-        var gone = try! XCTUnwrap(browser.suggesting)
+        var gone = try XCTUnwrap(browser.suggesting)
         gone.typed = "a"
         browser.testSuggest(gone)
         XCTAssertNil(browser.suggesting?.lit, "the lit row narrowed away: nothing lit, Return is the page's")

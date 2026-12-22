@@ -258,7 +258,10 @@ struct KeyCombo: Codable, Hashable {
         guard key.count == 1, ("1"..."9").contains(key), !option, !shift else {
             return false
         }
-        return self == KeyCombo.tabNumber(Int(key)!)
+        guard let number = Int(key) else {
+            return false
+        }
+        return self == KeyCombo.tabNumber(number)
     }
 
     /// Keys an extension never has, wherever Search's own commands are:
@@ -720,7 +723,7 @@ final class ShortcutStore: ObservableObject {
     }
 
     /// A key as menus write it: its modifiers, then the key (see KeyCombo.display).
-    private static let keyWords = try! NSRegularExpression(pattern: "[⌃⌥⇧⌘]+(?:Space|[^\\s⌃⌥⇧⌘])")
+    private static let keyWords = NSRegularExpression.required(pattern: "[⌃⌥⇧⌘]+(?:Space|[^\\s⌃⌥⇧⌘])")
 
     /// A press of the recent-tabs switcher's key, and whether it walks back:
     /// its key as set, or the same with ⇧ added. Nil for any other key.

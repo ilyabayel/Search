@@ -81,7 +81,8 @@ final class FindIndicator {
             let choice = SnapGeometry.Choice(kind: .area, offset: target.viewportOffset, scale: target.viewportScale)
             let match = SnapGeometry.view(target.rect, choice, zoom: web.pageZoom)
             let viewport = CGRect(origin: .zero, size: web.bounds.size)
-            guard !match.intersection(viewport).isEmpty else {
+            let visibleMatch = match.intersection(viewport)
+            guard !visibleMatch.isEmpty else {
                 return
             }
             let shot = WKSnapshotConfiguration()

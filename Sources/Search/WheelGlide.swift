@@ -101,7 +101,7 @@ final class WheelGlide: NSObject {
               !event.hasPreciseScrollingDeltas,
               event.phase == [],
               event.momentumPhase == [],
-              event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let view,
               let cg = event.cgEvent?.copy()

@@ -222,7 +222,7 @@ struct DeveloperServiceWorkersView: View {
                 try await DeveloperServiceWorkers.perform(action, scope: registration.scope, tag: tag, in: web)
                 switch action {
                 case .sync:
-                    message = "Sync “\(tag?.isEmpty == false ? tag! : "test-tag-from-devtools")” registered."
+                    message = "Sync “\(tag.flatMap { $0.isEmpty ? nil : $0 } ?? "test-tag-from-devtools")” registered."
                 case .skipWaiting:
                     message = "The waiting worker activated."
                 default:

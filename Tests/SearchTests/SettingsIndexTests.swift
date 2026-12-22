@@ -416,15 +416,15 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertFalse(Preferences().fullScreenInWindow)
     }
 
-    func testKeepBrowsingOnSeparateDesktopHidesWithInWindowFullScreen() {
+    func testKeepBrowsingOnSeparateDesktopHidesWithInWindowFullScreen() throws {
         let prefs = Preferences()
         let row = SettingsIndex.item("fullscreen.keepsWindow")
         XCTAssertNotNil(row)
         prefs.fullScreenInWindow = false
         if InWindowFullScreen.available {
-            XCTAssertTrue(SettingsIndex.applies(row!, prefs))
+            XCTAssertTrue(SettingsIndex.applies((try XCTUnwrap(row)), prefs))
             prefs.fullScreenInWindow = true
-            XCTAssertFalse(SettingsIndex.applies(row!, prefs))
+            XCTAssertFalse(SettingsIndex.applies((try XCTUnwrap(row)), prefs))
         }
     }
 
@@ -745,11 +745,11 @@ final class SettingsIndexTests: XCTestCase {
 
     /// A line of a row that holds several: its row is real, drawn, wide, on
     /// the same page and as advanced; and the find field still finds the line.
-    func testLinesSitInARealRow() {
+    func testLinesSitInARealRow() throws {
         let lined = SettingsIndex.items.filter { $0.within != nil }
         XCTAssertFalse(lined.isEmpty)
         for line in lined {
-            let row = SettingsIndex.item(line.within!)
+            let row = SettingsIndex.item((try XCTUnwrap(line.within)))
             XCTAssertNotNil(row, line.id)
             // A row of lines alone is wide; one with a switch of its own
             // keeps it on the right, its lines under it (idea 1484).

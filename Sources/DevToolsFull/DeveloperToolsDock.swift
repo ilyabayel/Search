@@ -208,23 +208,26 @@ final class DeveloperTools: ObservableObject {
 
     @discardableResult
     func open(web: WKWebView, panel: DeveloperPanel, point: NSPoint? = nil) -> DeveloperToolsSession {
-        if session?.web !== web || session?.connectionFailed == true {
+        let activeSession: DeveloperToolsSession
+        if let current = session, current.web === web, !current.connectionFailed {
+            activeSession = current
+        } else {
             close()
             let opened = DeveloperToolsSession(web: web, after: closing)
             session = opened
+            activeSession = opened
             DeveloperToolsKeys.install()
             if let host = FullPlugin.current?.host {
                 host.keepAwake(true, webView: web)
                 opened.extensionPanels.start(in: web, host: host)
             }
         }
-        let session = session!
-        session.select(panel)
+        activeSession.select(panel)
         if let point {
-            session.inspect(at: point)
+            activeSession.inspect(at: point)
         }
         FullPlugin.current?.host?.invalidate()
-        return session
+        return activeSession
     }
 
     func close(ifCurrent inspected: DeveloperToolsSession) {

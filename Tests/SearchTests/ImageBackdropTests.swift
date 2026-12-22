@@ -54,9 +54,9 @@ final class ImageBackdropTests: XCTestCase {
 
     func testPictureOnItsOwnIsGrey() async throws {
         let png =
-            Data(
+            (try XCTUnwrap(Data(
                 base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-            )!
+            )))
         let file = dir.appendingPathComponent("p.png")
         try png.write(to: file)
         let bg = try await background(of: file)

@@ -20,7 +20,7 @@ final class TabShortcutHintTests: XCTestCase {
         XCTAssertTrue(Preferences().showsTabShortcuts)
     }
 
-    func testNumbersFollowVisibleTabsIncludingPinsGroupsAndSplits() {
+    func testNumbersFollowVisibleTabsIncludingPinsGroupsAndSplits() throws {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         let prefs = browser.prefs
@@ -38,7 +38,7 @@ final class TabShortcutHintTests: XCTestCase {
             if count > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(count)")!, title: "Tab \(count)")
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "about:blank#\(count)"))), title: "Tab \(count)")
             assertNumbers(browser)
         }
         let pinned = browser.tabs[3]
@@ -51,15 +51,15 @@ final class TabShortcutHintTests: XCTestCase {
         assertNumbers(browser)
         prefs.usesTabGroups = true
         let grouped = browser.tabs.filter { $0.pin == nil && $0.id != left.id && $0.id != right.id }.prefix(2)
-        let group = browser.addTabGroup(containing: grouped.first!)
-        browser.move(grouped.last!, toGroup: group)
-        browser.select(browser.tabs.last!)
+        let group = browser.addTabGroup(containing: (try XCTUnwrap(grouped.first)))
+        browser.move((try XCTUnwrap(grouped.last)), toGroup: group)
+        browser.select((try XCTUnwrap(browser.tabs.last)))
         browser.toggleTabGroup(group)
         for tab in grouped {
             XCTAssertNil(browser.tabShortcutNumbers[tab.id])
         }
         assertNumbers(browser)
-        browser.move(browser.tabs.last!, to: 1)
+        browser.move((try XCTUnwrap(browser.tabs.last)), to: 1)
         assertNumbers(browser)
         browser.commandHeld = false
         XCTAssertTrue(browser.tabShortcutNumbers.isEmpty)
@@ -71,7 +71,7 @@ final class TabShortcutHintTests: XCTestCase {
     /// A folded group whose tabs all hold no page is passed over by ⌘1–9,
     /// and its heading has no number; one open tab makes it a place again
     /// (#1186).
-    func testFoldedGroupHoldingNoPageIsPassedOver() {
+    func testFoldedGroupHoldingNoPageIsPassedOver() throws {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())
         let prefs = browser.prefs
@@ -88,7 +88,7 @@ final class TabShortcutHintTests: XCTestCase {
             if count > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(count)")!, title: "Tab \(count)")
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "about:blank#\(count)"))), title: "Tab \(count)")
         }
         let tabs = browser.tabs
         _ = tabs[0].wake()
@@ -130,7 +130,10 @@ final class TabShortcutHintTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(number)")!, title: "Tab \(number)")
+            browser.tabs.last?.restore(
+                url: (try XCTUnwrap(URL(string: "about:blank#\(number)"))),
+                title: "Tab \(number)"
+            )
         }
         let window = NSWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
@@ -196,7 +199,7 @@ final class TabShortcutHintTests: XCTestCase {
         try press(try XCTUnwrap(browser.tabShortcutNumbers[tabs[3].id]), browser: browser, window: window)
         XCTAssertEqual(browser.activeID, tabs[3].id)
         browser.select(tabs[1])
-        browser.select(tabs.last!)
+        browser.select((try XCTUnwrap(tabs.last)))
         browser.toggleTabGroup(splitGroup)
         browser.toggleTabGroup(group)
         tabs[2].touch(at: Date(timeIntervalSinceNow: -100))

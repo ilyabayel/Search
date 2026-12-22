@@ -295,7 +295,7 @@ private struct SplitTabHalf: View {
             .modifier(OneClick(double: false) {
                 guard interactive,
                       !stacked || !selectedOnPress,
-                      TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+                      TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                     return
                 }
                 browser.clearTabSelection()

@@ -56,7 +56,7 @@ func draw() {
 }
 
 for (scale, name) in [(1, "background.png"), (2, "background@2x.png")] {
-    let rep = NSBitmapImageRep(
+    guard let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil,
         pixelsWide: Int(size.width) * scale,
         pixelsHigh: Int(size.height) * scale,
@@ -67,11 +67,17 @@ for (scale, name) in [(1, "background.png"), (2, "background@2x.png")] {
         colorSpaceName: .deviceRGB,
         bytesPerRow: 0,
         bitsPerPixel: 0
-    )!
+    ) else {
+        fatalError("Could not allocate installer background bitmap")
+    }
     rep.size = size
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     draw()
     NSGraphicsContext.restoreGraphicsState()
-    try! rep.representation(using: .png, properties: [:])!.write(to: out.appendingPathComponent(name))
+    guard let png = rep.representation(using: .png, properties: [:])
+    else {
+        fatalError("Could not encode installer background")
+    }
+    try png.write(to: out.appendingPathComponent(name))
 }

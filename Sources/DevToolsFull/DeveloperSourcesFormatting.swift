@@ -540,7 +540,7 @@ enum SourceFormatter {
         var depth = 0
         var index = 0
         func isPunct(_ lexeme: JSLexeme, _ c: Character) -> Bool {
-            lexeme.kind == .punctuator && lexeme.end - lexeme.start == 1 && u[lexeme.start] == c.utf16.first!
+            lexeme.kind == .punctuator && lexeme.end - lexeme.start == 1 && u[lexeme.start] == c.utf16.first
         }
         while index < lexemes.count {
             let lexeme = lexemes[index]

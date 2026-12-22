@@ -475,7 +475,7 @@ final class ExtensionClipboardTests: XCTestCase {
         defer { listener.cancel() }
 
         let wv = WKWebView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
-        wv.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/host")!))
+        wv.load(URLRequest(url: (try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/host")))))
         var frames: [WKFrameInfo] = []
         for _ in 0..<30 {
             try await Task.sleep(for: .milliseconds(50))

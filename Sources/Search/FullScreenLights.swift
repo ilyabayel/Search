@@ -98,7 +98,7 @@ struct FullScreenLights: NSViewRepresentable {
         }
 
         required init?(coder: NSCoder) {
-            fatalError()
+            fatalError("init(coder:) is not supported")
         }
 
         override var isFlipped: Bool {

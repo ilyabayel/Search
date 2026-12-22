@@ -579,7 +579,7 @@ struct DeveloperManifestView: View {
         }
     }
 
-    private func testProtocol() {
+    func testProtocol() {
         let handler = report.protocolHandlers.first { $0.protocolName == testedProtocol } ?? report.protocolHandlers
             .first
         testedURL = handler?.open(testInput)

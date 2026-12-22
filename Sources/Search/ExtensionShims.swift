@@ -692,19 +692,19 @@ enum ExtensionShims {
     /// staticHeaderRules for each extension, read once per version.
     private static var staticHeaders: [String: (version: String, sets: [String: [[String: Any]]])] = [:]
 
-    private nonisolated static let scriptTagExpression = try! NSRegularExpression(
+    private nonisolated static let scriptTagExpression = NSRegularExpression.required(
         pattern: #"<script\b([^>]*)>\s*</script>"#,
         options: [.caseInsensitive]
     )
-    private nonisolated static let moduleTypeExpression = try! NSRegularExpression(
+    private nonisolated static let moduleTypeExpression = NSRegularExpression.required(
         pattern: #"\btype\s*=\s*["']?module\b"#,
         options: [.caseInsensitive]
     )
-    private nonisolated static let srcExpression = try! NSRegularExpression(
+    private nonisolated static let srcExpression = NSRegularExpression.required(
         pattern: #"\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#,
         options: [.caseInsensitive]
     )
-    private nonisolated static let asyncExpression = try! NSRegularExpression(
+    private nonisolated static let asyncExpression = NSRegularExpression.required(
         pattern: #"(^|\s)async(\s|=|$)"#,
         options: [.caseInsensitive]
     )
@@ -847,7 +847,7 @@ enum ExtensionShims {
     }
 
     private nonisolated static let eventExpression =
-        try! NSRegularExpression(pattern: #"\.([a-zA-Z]+)\.(on[A-Z][A-Za-z]+)\b"#)
+        NSRegularExpression.required(pattern: #"\.([a-zA-Z]+)\.(on[A-Z][A-Za-z]+)\b"#)
 
     /// The shim as this extension gets it: with the events its code mentions
     /// — `chrome.tabs.onUpdated`, `e.runtime.onInstalled` — so its worker
@@ -8157,11 +8157,11 @@ enum ExtensionShims {
             let urls = filter["documentUrls"] as? [String]
             var found: [[String: Any]] = []
             func add(_ type: String, _ url: URL?) {
-                guard types == nil || types!.contains(type) else {
+                guard types?.contains(type) != false else {
                     return
                 }
                 let address = url?.absoluteString ?? ""
-                guard urls == nil || urls!.contains(address) else {
+                guard urls?.contains(address) != false else {
                     return
                 }
                 found.append([
@@ -9688,7 +9688,7 @@ enum ExtensionAuth {
             decisionHandler(response.canShowMIMEType ? .allow : .cancel)
         }
 
-        func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?) {
             if answer(webView.url) {
                 webView.stopLoading()
                 return
@@ -9798,7 +9798,7 @@ enum ExtensionAuth {
             decisionHandler(false)
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             // A page meant to be seen: Chrome's non-interactive flow ends
             // here unless the extension asked to wait for a script to move on.
             if abortOnLoad {
@@ -9808,13 +9808,13 @@ enum ExtensionAuth {
 
         func webView(
             _ webView: WKWebView,
-            didFailProvisionalNavigation navigation: WKNavigation!,
+            didFailProvisionalNavigation navigation: WKNavigation?,
             withError error: Error
         ) {
             failed(error)
         }
 
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
             failed(error)
         }
 

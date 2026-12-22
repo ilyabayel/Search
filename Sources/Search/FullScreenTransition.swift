@@ -32,11 +32,11 @@ final class FullScreenTransition: NSObject, NSWindowDelegate {
         window.delegate = transition
     }
 
-    override func responds(to selector: Selector!) -> Bool {
+    override func responds(to selector: Selector?) -> Bool {
         super.responds(to: selector) || (inner?.responds(to: selector) ?? false)
     }
 
-    override func forwardingTarget(for selector: Selector!) -> Any? {
+    override func forwardingTarget(for selector: Selector?) -> Any? {
         if let inner, inner.responds(to: selector) {
             return inner
         }

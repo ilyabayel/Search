@@ -12,7 +12,7 @@ final class LocalServersTests: XCTestCase {
 
     private let studio = URL(string: "https://studio.example.com/thread?x=1")!
 
-    func testOnlyThisMac() {
+    func testOnlyThisMac() throws {
         XCTAssertEqual(
             LocalServers.target(URL(string: "search-local://127.0.0.1:2024/runs?a=%20b")!)?.absoluteString,
             "http://127.0.0.1:2024/runs?a=%20b"
@@ -41,7 +41,7 @@ final class LocalServersTests: XCTestCase {
             "search-local://localhost.example.com/",
             "search-local://127.0.0.1%2Eexample.com/",
         ] {
-            XCTAssertNil(LocalServers.target(URL(string: other)!), other)
+            XCTAssertNil(LocalServers.target((try XCTUnwrap(URL(string: other)))), other)
         }
     }
 

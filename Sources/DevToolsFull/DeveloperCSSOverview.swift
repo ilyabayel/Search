@@ -126,8 +126,8 @@ struct DeveloperCSSColor: Equatable, Hashable {
             guard channels.count == 3 || (channels.count == 4 && alpha == nil) else {
                 return nil
             }
-            let rgb = channels.prefix(3).map { component($0, scale: 255) }
-            guard rgb.allSatisfy({ $0 != nil }) else {
+            let rgb = channels.prefix(3).compactMap { component($0, scale: 255) }
+            guard rgb.count == 3 else {
                 return nil
             }
             let alphaText = channels.count == 4 ? channels[3] : alpha
@@ -138,7 +138,7 @@ struct DeveloperCSSColor: Equatable, Hashable {
                 }
                 a = parsed
             }
-            return DeveloperCSSColor(red: rgb[0]!, green: rgb[1]!, blue: rgb[2]!, alpha: a)
+            return DeveloperCSSColor(red: rgb[0], green: rgb[1], blue: rgb[2], alpha: a)
         case "color":
             let (parts, alpha) = arguments(inner)
             guard parts.first == "srgb" else {
@@ -148,8 +148,8 @@ struct DeveloperCSSColor: Equatable, Hashable {
             guard channels.count == 3 else {
                 return nil
             }
-            let rgb = channels.map { component($0, scale: 1) }
-            guard rgb.allSatisfy({ $0 != nil }) else {
+            let rgb = channels.compactMap { component($0, scale: 1) }
+            guard rgb.count == 3 else {
                 return nil
             }
             var a = 1.0
@@ -159,7 +159,7 @@ struct DeveloperCSSColor: Equatable, Hashable {
                 }
                 a = parsed
             }
-            return DeveloperCSSColor(red: rgb[0]! * 255, green: rgb[1]! * 255, blue: rgb[2]! * 255, alpha: a)
+            return DeveloperCSSColor(red: rgb[0] * 255, green: rgb[1] * 255, blue: rgb[2] * 255, alpha: a)
         default:
             return nil
         }

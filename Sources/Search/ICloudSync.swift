@@ -2279,7 +2279,7 @@ final class CloudKitEngine: ICloudEngine, CKSyncEngineDelegate, @unchecked Senda
     // once, and cleared only by close().
     private nonisolated(unsafe) weak var owner: ICloudSync?
     private nonisolated(unsafe) var container: CKContainer
-    private nonisolated(unsafe) var engine: CKSyncEngine!
+    private nonisolated(unsafe) var engine: CKSyncEngine?
 
     @MainActor
     init(owner: ICloudSync, state: Data?) {
@@ -2294,7 +2294,7 @@ final class CloudKitEngine: ICloudEngine, CKSyncEngineDelegate, @unchecked Senda
         config.automaticallySync = true
         engine = CKSyncEngine(config)
         if serialization == nil {
-            engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitEngine.zoneID))])
+            engine?.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitEngine.zoneID))])
         }
         // CloudKit's pushes, so a change elsewhere arrives without waiting.
         NSApp.registerForRemoteNotifications()
@@ -2305,22 +2305,31 @@ final class CloudKitEngine: ICloudEngine, CKSyncEngineDelegate, @unchecked Senda
     }
 
     func save(_ keys: [String]) {
-        engine.state.add(pendingRecordZoneChanges: keys.map { .saveRecord(CloudKitEngine.id($0)) })
+        engine?.state.add(pendingRecordZoneChanges: keys.map { .saveRecord(CloudKitEngine.id($0)) })
     }
 
     func delete(_ keys: [String]) {
-        engine.state.add(pendingRecordZoneChanges: keys.map { .deleteRecord(CloudKitEngine.id($0)) })
+        engine?.state.add(pendingRecordZoneChanges: keys.map { .deleteRecord(CloudKitEngine.id($0)) })
     }
 
     func fetch() async throws {
+        guard let engine else {
+            throw CancellationError()
+        }
         try await engine.fetchChanges()
     }
 
     func send() async throws {
+        guard let engine else {
+            throw CancellationError()
+        }
         try await engine.sendChanges()
     }
 
     func eraseZone() async throws {
+        guard let engine else {
+            throw CancellationError()
+        }
         engine.state.add(pendingDatabaseChanges: [.deleteZone(CloudKitEngine.zoneID)])
         try await engine.sendChanges()
     }

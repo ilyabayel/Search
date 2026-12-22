@@ -80,7 +80,7 @@ final class BlockedPopupsTests: XCTestCase {
         XCTAssertFalse(BlockedPopups.allows(sites, top: nil, frameScheme: "https", frameHost: "app.hark.com"))
     }
 
-    func testListKeepsAFewOncePerAddress() {
+    func testListKeepsAFewOncePerAddress() throws {
         var list: [BlockedPopup] = []
         for n in 1...7 {
             list = BlockedPopups.noting(URL(string: "https://a.com/\(n)"), in: list) ?? list
@@ -88,7 +88,7 @@ final class BlockedPopupsTests: XCTestCase {
         XCTAssertEqual(list.map { $0.url?.lastPathComponent }, ["3", "4", "5", "6", "7"])
         XCTAssertNil(BlockedPopups.noting(URL(string: "https://a.com/7"), in: list))
         // A window with no address (window.open() to write into) is noted once.
-        let blank = BlockedPopups.noting(nil, in: [])!
+        let blank = (try XCTUnwrap(BlockedPopups.noting(nil, in: [])))
         XCTAssertEqual(blank.count, 1)
         XCTAssertNil(blank[0].url)
         XCTAssertNil(BlockedPopups.noting(URL(string: ""), in: blank))

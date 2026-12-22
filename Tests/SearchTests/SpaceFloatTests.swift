@@ -10,14 +10,14 @@ final class SpaceFloatTests: XCTestCase {
         super.setUp()
     }
 
-    func testOnlyOneRequestCanFinishAndOldAnswersCannotFinishANewOne() {
+    func testOnlyOneRequestCanFinishAndOldAnswersCannotFinishANewOne() throws {
         var requests = SpaceFloatRequest()
-        let first = requests.begin()!
+        let first = (try XCTUnwrap(requests.begin()))
         XCTAssertNil(requests.begin())
         XCTAssertFalse(requests.finish(UUID()))
         XCTAssertEqual(requests.pending, first)
         XCTAssertTrue(requests.finish(first))
-        let second = requests.begin()!
+        let second = (try XCTUnwrap(requests.begin()))
         XCTAssertFalse(requests.finish(first))
         XCTAssertEqual(requests.pending, second)
         XCTAssertTrue(requests.finish(second))

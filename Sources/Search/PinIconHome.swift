@@ -60,7 +60,7 @@ struct PinIconHome: ViewModifier {
                 // Before the row's own click: a gesture on the icon is asked
                 // first, so the row's click doesn't also open the address.
                 .onTapGesture {
-                    guard TabClick.flags.intersection([.command, .shift, .option, .control]).isEmpty else {
+                    guard TabClick.flags.isDisjoint(with: [.command, .shift, .option, .control]) else {
                         return
                     }
                     PinIconHome.clicked(tab, in: browser)

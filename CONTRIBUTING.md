@@ -45,7 +45,7 @@ swiftformat --lint .            # check formatting without modifying files
 swiftformat Sources/Search/Fold.swift  # format a file you are editing
 ```
 
-Both checks run on pull requests and on `main`. Formatting uses four spaces,
+Both checks run on pull requests and pushes to `main` and `develop`. Formatting uses four spaces,
 same-line opening braces, a 120-column wrapping target, and an explicit list
 of layout rules. SwiftLint checks unsafe optional access, delegate ownership,
 notification observers, collection operations and function complexity, among
@@ -54,13 +54,25 @@ Guidelines](https://www.swift.org/documentation/api-design-guidelines/) and
 [Airbnb Swift Style Guide](https://swift.airbnb.tech/) for the underlying
 principles.
 
-The initial SwiftLint baseline and SwiftFormat snapshot allow the existing
-code to be improved incrementally. SwiftLint flags new violations, and
-SwiftFormat checks new or edited files in full. Keep incidental formatting
-changes reviewable and remove resolved baseline entries when cleaning up a
-file. Changes to the formatter rules or tool versions should include an
-explicit review of the snapshot. Avoid adding new suppressions simply to
-make CI pass.
+SwiftFormat checks the entire repository. The SwiftLint baseline tracks
+existing complex functions and fixture or implementation invariants that
+need more targeted refactoring. SwiftLint flags new violations. Remove
+resolved baseline entries when cleaning up a file, and review baseline
+changes together with updates to the lint rules or tool versions. Avoid
+adding new suppressions simply to make CI pass.
+
+The informational `complexity-report` job identifies code worth reviewing
+against lower maintainability thresholds. Run
+`rtk proxy python3 scripts/report-complexity --base HEAD` for a local report
+against the last commit. See the [advisory report guide](docs/refactoring/VERIFICATION.md#advisory-complexity-report-f03)
+for threshold conventions and PR comparisons.
+
+The separate Search Verification check enforces module dependency boundaries,
+builds the Search executable and runs the module and focused suggestion suites. Run
+`rtk proxy python3 scripts/check-dependency-boundaries` and
+`rtk proxy python3 scripts/verify-search` from the repository root. See the
+[verification guide](docs/refactoring/VERIFICATION.md) for the Xcode version,
+dependency fixtures, test discovery checks and full-suite limitations.
 
 ## What doesn't
 

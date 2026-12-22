@@ -173,7 +173,7 @@ enum BookmarksFile {
         return parts.url
     }
 
-    private static let tagExpression = try! NSRegularExpression(
+    private static let tagExpression = NSRegularExpression.required(
         pattern: #"<(H3|A)\b([^>]*)>(.*?)</\1\s*>|<(/?)DL\b[^>]*>"#,
         options: [
             .caseInsensitive,
@@ -182,10 +182,13 @@ enum BookmarksFile {
     )
     private static let hrefExpression = attributeExpression("HREF")
     private static let toolbarExpression = attributeExpression("PERSONAL_TOOLBAR_FOLDER")
-    private static let numberedEntityExpression = try! NSRegularExpression(pattern: #"&#(x?)([0-9a-fA-F]+);"#)
+    private static let numberedEntityExpression = NSRegularExpression.required(pattern: #"&#(x?)([0-9a-fA-F]+);"#)
 
     private static func attributeExpression(_ name: String) -> NSRegularExpression {
-        try! NSRegularExpression(pattern: name + #"\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))"#, options: .caseInsensitive)
+        NSRegularExpression.required(
+            pattern: name + #"\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))"#,
+            options: .caseInsensitive
+        )
     }
 
     private static func attribute(_ expression: NSRegularExpression, in text: String) -> String? {

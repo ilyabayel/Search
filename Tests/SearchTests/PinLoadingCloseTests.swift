@@ -47,7 +47,7 @@ final class PinLoadingCloseTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(20))
         }
         let port = try XCTUnwrap(listener.port?.rawValue)
-        return URL(string: "http://127.0.0.1:\(port)/slow")!
+        return (try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/slow")))
     }
 
     private func loadingTab(_ url: URL) async throws -> Tab {

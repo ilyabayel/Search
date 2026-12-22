@@ -48,7 +48,7 @@ final class PinLookTests: XCTestCase {
         XCTAssertLessThan(PinCorner.rounded.ratio, PinCorner.round.ratio)
     }
 
-    func testSettingsRowsAreFindable() {
+    func testSettingsRowsAreFindable() throws {
         for (words, id) in [
             ("zen tiles", "pins.size"),
             ("pin corners", "pins.corner"),
@@ -60,8 +60,8 @@ final class PinLookTests: XCTestCase {
         let prefs = Preferences()
         prefs.sidebar = true
         prefs.sideIcons = false
-        XCTAssertTrue(SettingsIndex.applies(SettingsIndex.item("pins.size")!, prefs))
+        XCTAssertTrue(SettingsIndex.applies((try XCTUnwrap(SettingsIndex.item("pins.size"))), prefs))
         prefs.sidebar = false
-        XCTAssertFalse(SettingsIndex.applies(SettingsIndex.item("pins.size")!, prefs))
+        XCTAssertFalse(SettingsIndex.applies((try XCTUnwrap(SettingsIndex.item("pins.size"))), prefs))
     }
 }

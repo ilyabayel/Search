@@ -371,7 +371,7 @@ final class PeekMissionTests: XCTestCase {
         let owners = (0..<3).map { _ in browser.benchOpen(URL(string: "about:blank")!) }
         for (index, owner) in owners.enumerated() {
             browser.activeID = owner.id
-            browser.peek(URL(string: "https://example.com/\(index)")!, from: owner)
+            browser.peek((try XCTUnwrap(URL(string: "https://example.com/\(index)"))), from: owner)
         }
 
         let layout = PeekMissionLayout(
@@ -417,7 +417,7 @@ final class PeekMissionTests: XCTestCase {
         browser.activeID = one.id
         var top = one
         for index in 0..<4 {
-            browser.peek(URL(string: "https://example.com/one-\(index)")!, from: top)
+            browser.peek((try XCTUnwrap(URL(string: "https://example.com/one-\(index)"))), from: top)
             top = try XCTUnwrap(browser.peekTab)
         }
         let oneTop = top
@@ -425,7 +425,7 @@ final class PeekMissionTests: XCTestCase {
         browser.activeID = two.id
         top = two
         for index in 0..<2 {
-            browser.peek(URL(string: "https://example.com/two-\(index)")!, from: top)
+            browser.peek((try XCTUnwrap(URL(string: "https://example.com/two-\(index)"))), from: top)
             top = try XCTUnwrap(browser.peekTab)
         }
         let twoTop = top
@@ -481,7 +481,7 @@ final class PeekMissionTests: XCTestCase {
         browser.activeID = owner.id
         var top = owner
         for index in 0..<18 {
-            browser.peek(URL(string: "https://example.com/\(index)")!, from: top)
+            browser.peek((try XCTUnwrap(URL(string: "https://example.com/\(index)"))), from: top)
             top = try XCTUnwrap(browser.peekTab)
         }
         let size = CGSize(width: 1280, height: 800)
@@ -493,7 +493,7 @@ final class PeekMissionTests: XCTestCase {
         XCTAssertGreaterThan(fittingHeaderY, PeekMissionLayout.topSpace, "a fitting grid is centred in the window")
 
         for index in 18..<36 {
-            browser.peek(URL(string: "https://example.com/\(index)")!, from: top)
+            browser.peek((try XCTUnwrap(URL(string: "https://example.com/\(index)"))), from: top)
             top = try XCTUnwrap(browser.peekTab)
         }
         let overflowing = PeekMissionLayout(stacks: browser.peekStacks, size: size, pageRatio: 0.66)

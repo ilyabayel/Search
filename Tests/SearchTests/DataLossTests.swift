@@ -46,7 +46,7 @@ final class DataLossTests: XCTestCase {
         let space = UUID()
         Session.write(now: true, space: space, row(30))
         XCTAssertTrue(
-            copies("").filter { $0.first?.isNumber == true }.isEmpty,
+            !copies("").contains { $0.first?.isNumber == true },
             "nothing to keep before the first write"
         )
         Session.write(now: true, space: space, row(31))

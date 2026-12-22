@@ -31,7 +31,8 @@ enum MarkdownProbe {
         let doc = tab.markdown
         let editor = visible(NSTextView.self, in: root).first { $0.accessibilityLabel() == "Markdown source" }
         let page = visible(WKWebView.self, in: root).first {
-            !$0.bounds.isEmpty && !root.bounds.intersection($0.convert($0.bounds, to: root)).isEmpty &&
+            let intersection = root.bounds.intersection($0.convert($0.bounds, to: root))
+            return !$0.bounds.isEmpty && !intersection.isEmpty &&
             (doc == nil ? $0 === tab.built : $0.navigationDelegate is LocalMarkdownPreview.Coordinator)
         }
         func paneFrame(_ view: NSView?) -> [CGFloat]? {

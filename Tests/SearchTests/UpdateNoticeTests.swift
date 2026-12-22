@@ -69,7 +69,7 @@ final class UpdateNoticeTests: XCTestCase {
         let item = try XCTUnwrap(SettingsIndex.items.first { $0.id == "updates.notice" })
         XCTAssertEqual(item.keys, [UpdateNotice.key])
         XCTAssertEqual(item.page, .about)
-        let fresh = UserDefaults(suiteName: "update-notice-\(getpid())")!
+        let fresh = (try XCTUnwrap(UserDefaults(suiteName: "update-notice-\(getpid())")))
         XCTAssertNil(fresh.object(forKey: UpdateNotice.key))
         XCTAssertTrue(fresh.object(forKey: UpdateNotice.key) as? Bool ?? true, "on unless switched off")
     }

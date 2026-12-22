@@ -117,7 +117,7 @@ struct DeveloperPerformanceFilmstrip: View, Equatable {
             ZStack(alignment: .topLeading) {
                 ForEach(frames.indices, id: \.self) { index in
                     if let image = frames[index].shot.image {
-                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+                        Image(nsImage: image).resizable().scaledToFit()
                             .frame(width: slot - 2, height: height)
                             .border(Color.secondary.opacity(0.3), width: 0.5)
                             .offset(x: frames[index].x)

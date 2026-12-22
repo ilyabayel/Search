@@ -346,7 +346,10 @@ final class ExtensionProxyTests: XCTestCase {
 
     /// Opens a tunnel through the relay and says "ping" down it.
     private func ping(through relay: UInt16, to target: String, signIn: String) async throws -> (String, String) {
-        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: relay)!), using: .tcp)
+        let client = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: relay)))),
+            using: .tcp
+        )
         defer { client.cancel() }
         try await client.ready(on: .global())
         try await client.sendAll(Data("CONNECT \(target) HTTP/1.1\r\nHost: \(target)\r\n\(signIn)\r\n".utf8))
@@ -494,7 +497,10 @@ final class ExtensionProxyTests: XCTestCase {
         let port = try await start(relay)
         defer { relay.stop() }
 
-        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!), using: .tcp)
+        let client = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: port)))),
+            using: .tcp
+        )
         defer { client.cancel() }
         try await client.ready(on: .global())
         try await client
@@ -541,7 +547,10 @@ final class ExtensionProxyTests: XCTestCase {
         defer { relay.stop() }
 
         func ask(_ path: String) async throws -> String {
-            let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!), using: .tcp)
+            let client = NWConnection(
+                to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: port)))),
+                using: .tcp
+            )
             defer { client.cancel() }
             try await client.ready(on: .global())
             try await client
@@ -603,7 +612,10 @@ final class ExtensionProxyTests: XCTestCase {
         let port = try await start(relay)
         defer { relay.stop() }
 
-        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!), using: .tcp)
+        let client = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: port)))),
+            using: .tcp
+        )
         defer { client.cancel() }
         try await client.ready(on: .global())
         try await client
@@ -661,7 +673,10 @@ final class ExtensionProxyTests: XCTestCase {
         let port = try await start(relay)
         defer { relay.stop() }
 
-        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!), using: .tcp)
+        let client = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: port)))),
+            using: .tcp
+        )
         defer { client.cancel() }
         try await client.ready(on: .global())
         try await client
@@ -754,7 +769,10 @@ final class ExtensionProxyTests: XCTestCase {
 
     /// Sends `bytes` and reads what comes back until the relay closes.
     private func say(_ bytes: Data, to port: UInt16) async throws -> String {
-        let client = NWConnection(to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!), using: .tcp)
+        let client = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: port)))),
+            using: .tcp
+        )
         defer { client.cancel() }
         try await client.ready(on: .global())
         if !bytes.isEmpty {
@@ -848,7 +866,7 @@ final class ExtensionProxyTests: XCTestCase {
             var made: [NWConnection] = []
             for _ in 0..<count {
                 let connection = NWConnection(
-                    to: .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!),
+                    to: .hostPort(host: "127.0.0.1", port: (try XCTUnwrap(.init(rawValue: port)))),
                     using: .tcp
                 )
                 try await connection.ready(on: .global())

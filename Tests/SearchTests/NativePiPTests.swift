@@ -108,7 +108,7 @@ final class NativePiPTests: XCTestCase {
         }
     }
 
-    func testStageViewHoldsBackgroundPiPPageUnseenUntilPiPEnds() async {
+    func testStageViewHoldsBackgroundPiPPageUnseenUntilPiPEnds() async throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         let window = NSWindow(
@@ -152,7 +152,7 @@ final class NativePiPTests: XCTestCase {
 
         // Hit testing reaches the active tab, never the held PiP page.
         let hit = stage.hitTest(NSPoint(x: 320, y: 180))
-        XCTAssertTrue(hit != nil && (hit === otherWeb || hit!.isDescendant(of: otherWeb)))
+        XCTAssertTrue(hit.map { $0 === otherWeb || $0.isDescendant(of: otherWeb) } ?? false)
         XCTAssertFalse(hit === videoWeb || (hit?.isDescendant(of: videoWeb) == true))
 
         // Exiting PiP immediately detaches the background view.

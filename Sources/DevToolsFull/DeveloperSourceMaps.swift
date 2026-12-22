@@ -99,8 +99,14 @@ struct DeveloperSourceMap: Equatable {
         let all = mappings
         reverse = all.indices.filter { all[$0].source != nil }.sorted {
             let left = all[$0], right = all[$1]
-            return (left.source!, left.originalLine, left.originalColumn, left.generatedLine, left.generatedColumn)
-                < (right.source!, right.originalLine, right.originalColumn, right.generatedLine, right.generatedColumn)
+            return (left.source ?? -1, left.originalLine, left.originalColumn, left.generatedLine, left.generatedColumn)
+                < (
+                    right.source ?? -1,
+                    right.originalLine,
+                    right.originalColumn,
+                    right.generatedLine,
+                    right.generatedColumn
+                )
         }
     }
 
@@ -375,7 +381,7 @@ struct DeveloperSourceMap: Equatable {
         while low < high {
             let middle = (low + high) / 2
             let item = mappings[reverse[middle]]
-            if (item.source!, item.originalLine) < (source, line) {
+            if (item.source ?? -1, item.originalLine) < (source, line) {
                 low = middle + 1
             } else {
                 high = middle
@@ -403,7 +409,7 @@ struct DeveloperSourceMap: Equatable {
         for item in segments {
             first[item.generatedLine] = min(first[item.generatedLine] ?? .max, item.generatedColumn)
         }
-        return first.keys.sorted().map { Generated(line: $0, column: first[$0]!) }
+        return first.sorted { $0.key < $1.key }.map { Generated(line: $0.key, column: $0.value) }
     }
 
     /// The authored file's text, when the map carries it.
@@ -507,7 +513,7 @@ enum DeveloperSourceMapURL {
             return false
         }
         let scheme = address[..<colon]
-        return scheme.first!.isLetter && scheme.allSatisfy { $0.isLetter || $0.isNumber || "+.-".contains($0) }
+        return scheme.first?.isLetter == true && scheme.allSatisfy { $0.isLetter || $0.isNumber || "+.-".contains($0) }
     }
 
     /// `reference` resolved against `base`, as a browser resolves a link.
@@ -690,10 +696,10 @@ final class DeveloperSourceMaps {
     /// The page's map reads, cancelled when it navigates or the tools
     /// close: the queue then skips their maps instead of parsing them ahead
     /// of the new page's, or for no one.
-    // A finished read's handle stays until the page
-    // navigates: one per map, comment search and opened file, a few bytes
-    // each. Prune finished ones if a page that never navigates (an app that
-    // loads chunks for hours) shows them adding up.
+    /// A finished read's handle stays until the page
+    /// navigates: one per map, comment search and opened file, a few bytes
+    /// each. Prune finished ones if a page that never navigates (an app that
+    /// loads chunks for hours) shows them adding up.
     private var reads: [Task<Void, Never>] = []
     /// Every load made, for the Developer resources drawer tool.
     let resourceLog = DeveloperResourceLog()

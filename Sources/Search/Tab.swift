@@ -562,8 +562,10 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             built?.uiDelegate = uiDelegate(delegate)
         }
     }
-    /// An extension's page answers WebKit's question about recording the
-    /// screen itself (see ExtensionCapture); held here, as WebKit doesn't.
+    // An extension's page answers WebKit's question about recording the
+    // screen itself (see ExtensionCapture); held here, as WebKit doesn't.
+    // WebKit holds its delegate weakly.
+    // swiftlint:disable:next weak_delegate
     private var pageDelegate: NSObject?
 
     private func uiDelegate(_ delegate: (WKNavigationDelegate & WKUIDelegate)?) -> WKUIDelegate? {
@@ -4820,6 +4822,9 @@ final class AudioWatch: NSObject {
         self.web = nil
     }
 
+    // Observes dynamic Objective-C key paths.
+
+    // swiftlint:disable:next block_based_kvo
     override func observeValue(
         forKeyPath path: String?,
         of object: Any?,
@@ -5049,7 +5054,7 @@ final class PageView: WKWebView, NSTextContent {
     func handleMessageCodeEscape(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown,
               event.keyCode == 53,
-              event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]),
               event.window === window,
               hasCodeFocus else {
             return false

@@ -3510,8 +3510,11 @@ final class Bench {
                     ) else {
                         return nil
                     }
-                    if inverted {
-                        cg.setIntegerValueField(CGEventField(rawValue: 137)!, value: 1)
+                    if inverted, let invertedField = CGEventField(rawValue: 137) {
+                        cg.setIntegerValueField(
+                            invertedField,
+                            value: 1
+                        )
                     }
                     return NSEvent(cgEvent: cg)
                 }
@@ -3531,8 +3534,11 @@ final class Bench {
                 cg.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: Int64(x))
                 cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: y)
                 cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: x)
-                if inverted {
-                    cg.setIntegerValueField(CGEventField(rawValue: 137)!, value: 1)
+                if inverted, let invertedField = CGEventField(rawValue: 137) {
+                    cg.setIntegerValueField(
+                        invertedField,
+                        value: 1
+                    )
                 }
                 return NSEvent(cgEvent: cg)
             }
@@ -4441,17 +4447,19 @@ final class Bench {
                 }
             }
             func state(_ extra: [String: Any] = [:]) -> [String: Any] {
-                var out: [String: Any] = [
+                let out: [String: Any] = [
                     "typed": browser.typed,
                     "editing": browser.editing,
+                    // In the address line, or over the page.
+                    "inline": browser.editingInline,
                     "offers": browser.offers.map { [$0.key, kind($0), $0.url.absoluteString] },
                     // The grey rest of an address the field would finish to.
                     "ending": browser.ending ?? "",
                     // ⌘K's line when it has no page to offer.
                     "note": browser.switcherNote ?? "",
-                    "asked": browser.suggester.asked,
-                    "cancelled": browser.suggester.cancelled,
-                    "tooSlow": browser.suggester.tooSlow,
+                    "asked": browser.suggestionDiagnostics.asked,
+                    "cancelled": browser.suggestionDiagnostics.cancelled,
+                    "tooSlow": browser.suggestionDiagnostics.tooSlow,
                     "on": browser.prefs.engineSuggests,
                     "shy": browser.active?.shy ?? false,
                     "address": browser.active?.address?.absoluteString ?? "",
@@ -4462,8 +4470,7 @@ final class Bench {
                     // or the row walked to.
                     "completed": browser.completed,
                 ]
-                out.merge(extra) { _, new in new }
-                return out
+                return out.merging(extra) { _, new in new }
             }
             if let on = request["on"] as? Bool {
                 browser.prefs.engineSuggests = on
@@ -6838,17 +6845,17 @@ final class Bench {
                     return
                 }
                 cg.location = over
-                cg.setIntegerValueField(CGEventField(rawValue: 88)!, value: 1) // kCGScrollWheelEventIsContinuous
-                cg.setIntegerValueField(CGEventField(rawValue: 99)!, value: phase) // kCGScrollWheelEventScrollPhase
+                cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) // kCGScrollWheelEventIsContinuous
+                cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase) // kCGScrollWheelEventScrollPhase
                 cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
                 cg
                     .setIntegerValueField(
-                        CGEventField(rawValue: 97)!,
+                        .scrollWheelEventPointDeltaAxis2,
                         value: Int64(delta)
                     ) // kCGScrollWheelEventPointDeltaAxis2
                 cg
                     .setIntegerValueField(
-                        CGEventField(rawValue: 96)!,
+                        .scrollWheelEventPointDeltaAxis1,
                         value: Int64(vertical)
                     ) // kCGScrollWheelEventPointDeltaAxis1
                 if let event = NSEvent(cgEvent: cg) {
@@ -7362,7 +7369,9 @@ final class Bench {
                 }
             }
             let view = NSApp.mainMenu?.items.first(where: { $0.title == "View" })?.submenu
-            view?.delegate?.menuNeedsUpdate?(view!)
+            if let view {
+                view.delegate?.menuNeedsUpdate?(view)
+            }
             view?.update()
             // ⌘[ and ⌘] as this keyboard types them, beside which the two sit.
             let tabsMenu = NSApp.mainMenu?.items.first(where: { $0.title == "Tabs" })?.submenu

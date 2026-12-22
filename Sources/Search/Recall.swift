@@ -338,7 +338,7 @@ struct HistoryPanel: View {
         let grouped = Dictionary(grouping: traces) { calendar.startOfDay(for: $0.last) }
         var made: [Listed] = []
         for day in grouped.keys.sorted(by: >) {
-            let rows = grouped[day]!.sorted { $0.last > $1.last }
+            let rows = grouped[day, default: []].sorted { $0.last > $1.last }
             made.append(Listed(id: "day " + day.description, kind: .day(When.day(day))))
             for (index, trace) in rows.enumerated() {
                 made.append(Listed(id: trace.id, kind: .trace(trace, first: index == 0, last: index == rows.count - 1)))

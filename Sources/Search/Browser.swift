@@ -1,4 +1,5 @@
 import Combine
+import SearchSuggestions
 import Security
 import SwiftUI
 import UniformTypeIdentifiers
@@ -97,6 +98,7 @@ final class Browser: NSObject, ObservableObject {
             guard oldValue != activeID else {
                 return
             }
+            endSuggestions()
             if let oldValue {
                 tabs.first { $0.id == oldValue }?.built?.clearMessageCodeHint()
             }
@@ -724,6 +726,7 @@ final class Browser: NSObject, ObservableObject {
             }
             if !editing {
                 editingPeek = false
+                endSuggestions()
             }
         }
     }
@@ -774,10 +777,8 @@ final class Browser: NSObject, ObservableObject {
             guard siteChip != oldValue else {
                 return
             }
-            // What one place suggested, or was searched for, is no answer
-            // for another.
-            suggester.stop()
-            engineWords = ("", [])
+            // What one place was searched for is no answer for another. The
+            // suggestion session drops the last site's question and rows.
             pastSearches = nil
             guess()
         }
@@ -3035,7 +3036,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let groups = Dictionary(grouping: rows, by: \.host)
         return groups.keys.sorted().map { host in
-            SiteRow(host: host, logins: groups[host]!.sorted { $0.user < $1.user })
+            SiteRow(host: host, logins: groups[host, default: []].sorted { $0.user < $1.user })
         }
     }
 
@@ -4198,7 +4199,7 @@ final class Browser: NSObject, ObservableObject {
         }
 
         let home = tab.home ?? tab.address
-        let wandered = tab.home != nil && tab.address != nil && !Browser.samePage(tab.home!, tab.address)
+        let wandered = tab.home.map { home in tab.address != nil && !Browser.samePage(home, tab.address) } ?? false
 
         if wandered, let home {
             let wasActive = activeID == tab.id
@@ -5126,7 +5127,14 @@ final class Browser: NSObject, ObservableObject {
     /// The profile this window is in, for its whole life: its spaces, its
     /// sign-ins, its history and bookmarks.
     let profileID: UUID
-    @Published var spaceID = Space.firstID
+    @Published var spaceID = Space.firstID {
+        didSet {
+            if spaceID != oldValue {
+                endSuggestions()
+                pastSearches = nil
+            }
+        }
+    }
     /// The space on its way in while its rows slide into place, before the
     /// column takes it (SpaceSwipe.bring): drawn in the place beside this one.
     var spaceComing: UUID?
@@ -5296,6 +5304,8 @@ final class Browser: NSObject, ObservableObject {
         didSet {
             if oldValue, !shut {
                 wakeShown()
+            } else if shut {
+                endSuggestions()
             }
         }
     }
@@ -6274,11 +6284,7 @@ final class Browser: NSObject, ObservableObject {
             }
             .store(in: &bag)
 
-        // The window and the menus are drawn from this object; a setting that
-        // changes what they show has to be heard here.
-        prefs.objectWillChange
-            .sink { [weak self] in self?.objectWillChange.send() }
-            .store(in: &bag)
+        followPreferenceChanges()
 
         // Settings › Auto-play: every tab's next page view follows.
         prefs.$waitsForPlay.dropFirst().map { _ in () }
@@ -7224,6 +7230,7 @@ final class Browser: NSObject, ObservableObject {
         // Before it stops being one of the windows listing the same tabs.
         handOffLivePages()
         retired = true
+        endSuggestions()
         stopAwayWatch()
         dozing?.invalidate()
         dozing = nil
@@ -12470,7 +12477,7 @@ final class Browser: NSObject, ObservableObject {
     /// on top of that were in reports of the left side cut off and Scale
     /// doing nothing (idea 1670), and the shared settings stay untouched.
     static func printing(_ web: WKWebView, frame: AnyObject? = nil) -> NSPrintOperation {
-        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        let info = NSPrintInfo.shared.copy() as? NSPrintInfo ?? NSPrintInfo()
         let forFrame = NSSelectorFromString("_printOperationWithPrintInfo:forFrame:")
         let job: NSPrintOperation
         if let frame, web.responds(to: forFrame) {
@@ -13984,7 +13991,7 @@ final class Browser: NSObject, ObservableObject {
               CACurrentMediaTime() - asked < 0.5,
               fieldShowing,
               editingTab == nil,
-              event.modifierFlags.intersection([.command, .control]).isEmpty
+              event.modifierFlags.isDisjoint(with: [.command, .control])
         else {
             return false
         }
@@ -14082,8 +14089,7 @@ final class Browser: NSObject, ObservableObject {
     private func guess() {
         // ⌘K asks nobody (see askEngine, at the end).
         if summoning || typed.trimmingCharacters(in: .whitespaces).isEmpty {
-            suggester.stop()
-            engineWords = ("", [])
+            endSuggestions()
             // A field emptied starts again from the history as it is now.
             if siteChip == nil {
                 pastSearches = nil
@@ -14105,20 +14111,8 @@ final class Browser: NSObject, ObservableObject {
             return
         }
 
-        // A site in the field: its search for what is typed after it, what
-        // you searched it for before, and your engine's suggestions when the
-        // site is your engine (see engineQuestion).
         if let site = siteChip {
-            siteOffer = nil
-            ending = nil
-            picked = nil
-            let words = typed.trimmingCharacters(in: .whitespaces)
-            let search = site.url(for: words)
-                .map { [Suggestion(key: words, title: site.name, url: $0, kind: .search)] } ?? []
-            offers = search + searchedOffers(for: words, on: site)
-            if !words.isEmpty {
-                askEngine()
-            }
+            guess(on: site)
             return
         }
 
@@ -14174,6 +14168,20 @@ final class Browser: NSObject, ObservableObject {
             pickTop()
         }
         askEngine()
+    }
+
+    /// A site in the field: its search, history and eligible engine suggestions.
+    private func guess(on site: SearchSite) {
+        siteOffer = nil
+        ending = nil
+        picked = nil
+        let words = typed.trimmingCharacters(in: .whitespaces)
+        let search = site.url(for: words)
+            .map { [Suggestion(key: words, title: site.name, url: $0, kind: .search)] } ?? []
+        offers = search + searchedOffers(for: words, on: site)
+        if !words.isEmpty {
+            askEngine()
+        }
     }
 
     /// Settings › Browsing › Return takes the top suggestion (#1556): the
@@ -14288,54 +14296,75 @@ final class Browser: NSObject, ObservableObject {
 
     // MARK: - the engine's suggestions
 
-    /// Asks the engine for the words it would suggest, when Settings ›
-    /// General › Suggestions from your search engine is on and these words
-    /// may leave the Mac (EngineSuggest.sendable). What it said for the
-    /// words before stays, those that still fit, until it answers these:
-    /// rows that came and went with every key would be a list nobody could
-    /// read.
-    let suggester = EngineSuggester()
-    /// The engine's last words, and what they answered.
-    private var engineWords: (asked: String, words: [String]) = ("", [])
+    private let suggestionSession = SuggestionSession(request: { EngineSuggester.request($0, then: $1) })
+    /// The session's counters as they stand, for the test-only bench.
+    var suggestionDiagnostics: SuggestionSession.Diagnostics {
+        suggestionSession.diagnostics
+    }
 
-    /// The question this field may ask the engine, or nil when it may not:
-    /// the switch off, a private tab, ⌘K, a site or a shortcut in charge,
-    /// or words that look like anything but a search.
-    func engineQuestion(for typed: String) -> URL? {
-        guard prefs.engineSuggests,
-              !summoning,
-              active?.shy != true,
-              EngineSuggest.sendable(typed)
-        else {
-            return nil
-        }
-        let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let site = siteChip {
-            // A site in the field is asked only when it is your engine: the
-            // switch says your engine, so words typed to Reddit never go to
-            // Google, nor words typed to Google when DuckDuckGo is yours.
-            guard Engine.bareHost(of: prefs.engine.template(custom: prefs.customEngine)) == site.host
-            else {
-                return nil
-            }
-        } else if Keyword.match(typed, in: prefs.keywords) != nil {
-            return nil
-        }
-        return EngineSuggest.url(
-            for: words,
-            engine: prefs.engine,
-            custom: prefs.customSuggest,
-            test: EngineSuggest.testEndpoint
+    private func followPreferenceChanges() {
+        // The window and the menus are drawn from this object; a setting that
+        // changes what they show has to be heard here.
+        prefs.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &bag)
+
+        // A provider or eligibility change invalidates even a pending query
+        // whose text stays the same. Published values arrive before storage.
+        prefs.$engine.removeDuplicates().dropFirst().map { _ in () }
+            .merge(with: prefs.$customEngine.removeDuplicates().dropFirst().map { _ in () })
+            .merge(with: prefs.$customSuggest.removeDuplicates().dropFirst().map { _ in () })
+            .merge(with: prefs.$engineSuggests.removeDuplicates().dropFirst().map { _ in () })
+            .merge(with: prefs.$keywords.removeDuplicates().dropFirst().map { _ in () })
+            .sink { [weak self] in self?.endSuggestions() }
+            .store(in: &bag)
+    }
+
+    private func suggestionInput() -> SuggestionSession.Input {
+        SuggestionSession.Input(
+            policy: QueryPolicy(
+                typed: typed,
+                enabled: prefs.engineSuggests,
+                isPrivate: privateWindow || active?.shy == true,
+                isTabSwitcher: summoning,
+                siteHost: siteChip?.host
+            ),
+            context: SuggestionSession.Context(
+                profile: profileID,
+                space: spaceID,
+                engine: prefs.engine.rawValue,
+                engineTemplate: prefs.engine.template(custom: prefs.customEngine),
+                endpoint: EngineSuggest.requestEndpoint(
+                    for: prefs.engine,
+                    custom: prefs.customSuggest,
+                    test: EngineSuggest.testEndpoint
+                ),
+                siteHost: siteChip?.host,
+                siteTemplate: siteChip?.template
+            ),
+            isAddress: Address.url(from: typed) != nil,
+            matchesShortcut: Keyword.match(typed, in: prefs.keywords) != nil,
+            host: Engine.bareHost(of:),
+            expand: Engine.url(for:template:)
         )
     }
 
-    /// Where a suggestion taken from the list goes: the site in the field,
-    /// or the engine.
-    private func suggestionURL(for words: String) -> URL? {
-        if let site = siteChip {
-            return site.url(for: words)
+    private func suggestionField() -> SuggestionSession.Field {
+        SuggestionSession.Field(
+            input: suggestionInput(),
+            localKeys: offers.filter { $0.kind != .suggested }.map(\.key),
+            picked: picked
+        )
+    }
+
+    private func endSuggestions() {
+        suggestionSession.end()
+        if offers.contains(where: { $0.kind == .suggested }) {
+            if let picked, offers.indices.contains(picked), offers[picked].kind == .suggested {
+                self.picked = nil
+            }
+            offers.removeAll { $0.kind == .suggested }
         }
-        return searchURL(for: words)
     }
 
     /// Rows for what a site was searched for before: the last few before a
@@ -14369,46 +14398,30 @@ final class Browser: NSObject, ObservableObject {
     private var pastSearches: (template: String, words: [String])?
 
     private func askEngine() {
-        guard let question = engineQuestion(for: typed) else {
-            suggester.stop()
-            engineWords = ("", [])
+        guard !retired, !shut else {
             return
         }
-        let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Until the answer: last time's words that still begin with these.
-        let lower = words.lowercased()
-        let places = Set(offers.map { $0.key.lowercased() })
-        let still = engineWords.words.filter {
-            $0.lowercased().hasPrefix(lower) && $0.lowercased() != lower && !places.contains($0.lowercased())
+        let still = suggestionSession.update(suggestionField()) { [weak self] in
+            guard let self, fieldShowing, !retired, !shut else {
+                return nil
+            }
+            return suggestionField()
+        } replace: { [weak self] words in
+            guard let self else {
+                return
+            }
+            offers = offers.filter { $0.kind != .suggested } + engineOffers(words)
         }
         if !still.isEmpty {
             offers += engineOffers(still)
         }
-        suggester.ask(question, words: words, profile: profileID) { [weak self] answer in
-            guard let self else {
-                return
-            }
-            // Typed on since, or the field gone: nothing to answer.
-            guard self.typed.trimmingCharacters(in: .whitespacesAndNewlines) == words,
-                  self.fieldShowing,
-                  self.engineQuestion(for: self.typed) != nil
-            else {
-                return
-            }
-            let mine = self.offers.filter { $0.kind != .suggested }
-            // A row of the engine's that the arrow keys are on stays put.
-            if let picked = self.picked, picked >= mine.count {
-                return
-            }
-            self.engineWords = (words, answer)
-            let places = Set(mine.map { $0.key.lowercased() })
-            self.offers = mine + self.engineOffers(answer.filter { !places.contains($0.lowercased()) })
-        }
     }
 
     private func engineOffers(_ words: [String]) -> [Suggestion] {
-        words.prefix(EngineSuggest.most).compactMap { word in
-            suggestionURL(for: word).map { Suggestion(key: word, title: "", url: $0, kind: .suggested) }
+        let template = siteChip?.template ?? prefs.engine.template(custom: prefs.customEngine)
+        return words.compactMap { word in
+            Engine.url(for: word, template: template)
+                .map { Suggestion(key: word, title: "", url: $0, kind: .suggested) }
         }
     }
 
@@ -15046,7 +15059,6 @@ final class Browser: NSObject, ObservableObject {
         announce("\(Int((wanted * 100).rounded()))%")
     }
 
-    /// ⌘⇧R. The article, and nothing that was arranged around it.
     // MARK: - dark pages
 
     /// Whether ⇧⌘D has anything to do: on, not paused, and the frame dark,
@@ -15516,7 +15528,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         if prefs.pinLinksOpenTabs,
            action.navigationType == .linkActivated,
            action.targetFrame?.isMainFrame == true,
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            let from = tab(for: webView),
            from.pin != nil,
            Browser.pinWay(
@@ -15544,7 +15556,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // history.
         if action.navigationType == .linkActivated,
            action.targetFrame?.isMainFrame == true,
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            let from = tab(for: webView),
            peeksFromPin(url, in: from, on: webView.backForwardList.currentItem?.url) {
             decisionHandler(.cancel)
@@ -15682,7 +15694,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         return true
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
         if let page = webView as? PageView {
             page.documentIn = false
             page.pendingPage = page.startsNewPage ? navigation : nil
@@ -15710,7 +15722,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?) {
         SessionCookies.activity(in: webView.configuration.websiteDataStore)
         guard let navigation, let tab = tab(for: webView) else {
             return
@@ -16013,7 +16025,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
            peekInFront,
            opener === peekTab,
            [.linkActivated, .other].contains(action.navigationType),
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            !opener.popupGesture.held,
            let url = action.request.url,
            Browser.peekable(url) {
@@ -16038,7 +16050,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
            !peekInFront,
            opener.pin != nil,
            [.linkActivated, .other].contains(action.navigationType),
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            !opener.popupGesture.held, // a ⌘ or ⇧ press, whose flags WebKit drops (#1888)
            let url = action.request.url,
            Browser.pinWay(
@@ -16064,7 +16076,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
            !beside,
            !popup,
            action.navigationType == .linkActivated,
-           action.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty,
+           action.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
            !opener.popupGesture.held,
            (action.request.httpMethod ?? "GET").uppercased() == "GET",
            let url = action.request.url,
@@ -17121,7 +17133,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         let page = tab(for: webView)
         page?.extensionReturn.finished(navigation)
         _ = page?.finishTypedAddress(navigation)
@@ -17130,7 +17142,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
 
     func webView(
         _ webView: WKWebView,
-        didFailProvisionalNavigation navigation: WKNavigation!,
+        didFailProvisionalNavigation navigation: WKNavigation?,
         withError error: Error
     ) {
         if let view = webView as? PageView, view.pendingPage === navigation {
@@ -17193,7 +17205,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         close(tab)
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         if let view = webView as? PageView, view.pendingPage === navigation {
             view.pendingPage = nil
         }
@@ -17342,7 +17354,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         (webView as? PageView)?.documentIn = true
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         // A page with nothing to lay out never has a first frame. Done is
         // done, and it is shown.
         (webView as? PageView)?.showFirstFrame()

@@ -454,6 +454,9 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
         changed()
     }
 
+    // Observes dynamic Objective-C key paths.
+
+    // swiftlint:disable:next block_based_kvo
     override nonisolated func observeValue(
         forKeyPath keyPath: String?,
         of object: Any?,
@@ -628,11 +631,11 @@ final class ExtensionCapture: NSObject, WKScriptMessageHandlerWithReply, Observa
 final class ExtensionPageDelegate: NSObject, WKUIDelegate {
     weak var next: (WKNavigationDelegate & WKUIDelegate)?
 
-    override func responds(to selector: Selector!) -> Bool {
+    override func responds(to selector: Selector?) -> Bool {
         super.responds(to: selector) || (next?.responds(to: selector) ?? false)
     }
 
-    override func forwardingTarget(for selector: Selector!) -> Any? {
+    override func forwardingTarget(for selector: Selector?) -> Any? {
         next
     }
 

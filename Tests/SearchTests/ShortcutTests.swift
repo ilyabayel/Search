@@ -756,7 +756,7 @@ final class ShortcutTests: XCTestCase {
         default:
             NSLeftArrowFunctionKey
         }
-        let ch = String(UnicodeScalar(scalar)!)
+        let ch = String((try XCTUnwrap(UnicodeScalar(scalar))))
         return try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown,
             location: .zero,

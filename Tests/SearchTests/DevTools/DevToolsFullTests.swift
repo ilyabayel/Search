@@ -449,7 +449,7 @@ final class DevToolsFullTests: XCTestCase {
         extensions.setEnabled(id, false)
         try await waitUntil { [self] in
             let listed = try? await perform("extension.panels", [:], inspected)
-            return extensions.contexts[id] == nil && (listed?["panels"] as? [[String: Any]])?.count == 0
+            return extensions.contexts[id] == nil && (listed?["panels"] as? [[String: Any]])?.isEmpty == true
         }
         _ = try await perform("close", [:], inspected)
 

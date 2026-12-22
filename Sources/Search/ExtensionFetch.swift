@@ -276,7 +276,7 @@ enum ExtensionFetch {
     nonisolated static func setCookies(_ header: String, for url: URL) -> [SetCookie] {
         // URLSession joins several Set-Cookie headers with commas; an
         // Expires date has commas too, never followed by "name=".
-        let pattern = try! NSRegularExpression(pattern: #",(?=\s*[^;,=\s]+=)"#)
+        let pattern = NSRegularExpression.required(pattern: #",(?=\s*[^;,=\s]+=)"#)
         let range = NSRange(header.startIndex..., in: header)
         var pieces: [String] = []
         var start = header.startIndex

@@ -44,18 +44,18 @@ final class PinFoldersTests: XCTestCase {
         let folders = """
         {"\(space)":[{"id":"\(tech)","name":"Tech","collapsed":false},{"id":"\(inner)","name":"Reads","parent":"\(tech)","collapsed":true}]}
         """
-        let defs = try XCTUnwrap(Pins.decode(Data(pins.utf8))?.bySpace[UUID(uuidString: space)!])
+        let defs = try XCTUnwrap(Pins.decode(Data(pins.utf8))?.bySpace[(try XCTUnwrap(UUID(uuidString: space)))])
         XCTAssertEqual(defs.map(\.folder?.uuidString), [nil, tech, inner])
         XCTAssertEqual(defs.map(\.listed), [nil, true, true])
-        let read = try XCTUnwrap(PinFolders.decode(Data(folders.utf8))[UUID(uuidString: space)!])
+        let read = try XCTUnwrap(PinFolders.decode(Data(folders.utf8))[(try XCTUnwrap(UUID(uuidString: space)))])
         XCTAssertEqual(read.map(\.name), ["Tech", "Reads"])
         XCTAssertEqual(read[1].parent?.uuidString, tech)
         XCTAssertEqual(read[1].collapsed, true)
         let lines = PinTree.lines(pins: defs.filter { $0.listed == true }.map { ($0.id, $0.folder) }, folders: read)
         XCTAssertEqual(lines.count, 3, "Tech, Reads, and GitHub in Tech (Verge folded away in Reads)")
         // Written again as 1.0.24 writes them: the same folders.
-        let again = try XCTUnwrap(PinFolders.encode([UUID(uuidString: space)!: read]))
-        XCTAssertEqual(PinFolders.decode(again)[UUID(uuidString: space)!], read)
+        let again = try XCTUnwrap(PinFolders.encode([(try XCTUnwrap(UUID(uuidString: space))): read]))
+        XCTAssertEqual(PinFolders.decode(again)[(try XCTUnwrap(UUID(uuidString: space)))], read)
     }
 
     func testAPinInNoFolderIsWrittenAsItAlwaysWas() throws {

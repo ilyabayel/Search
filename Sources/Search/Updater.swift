@@ -76,7 +76,7 @@ final class Updater: ObservableObject {
             }
             let parts = need.split(separator: ".").map { Int($0) ?? 0 }
             let least = OperatingSystemVersion(
-                majorVersion: parts.count > 0 ? parts[0] : 0,
+                majorVersion: parts.first ?? 0,
                 minorVersion: parts.count > 1 ? parts[1] : 0,
                 patchVersion: parts.count > 2 ? parts[2] : 0
             )
@@ -126,11 +126,12 @@ final class Updater: ObservableObject {
     }
     /// Where a line goes when there is one to say, handed over at launch.
     private var say: ((String) -> Void)?
+    private var terminationObserver: NSObjectProtocol?
 
     private init() {
         // The bundle a swap set aside goes once this process is done with
         // it — see Swap.sweep for why not sooner.
-        NotificationCenter.default.addObserver(
+        terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil,
             queue: .main

@@ -116,7 +116,7 @@ enum TileAddress {
         }
         let rest = text[text.index(after: colon)...]
         let port = rest.prefix { $0.isNumber }
-        return !(port.count > 0 && (rest.count == port.count || "/?#".contains(rest[rest.index(
+        return !(!port.isEmpty && (rest.count == port.count || "/?#".contains(rest[rest.index(
             rest.startIndex,
             offsetBy: port.count
         )])))

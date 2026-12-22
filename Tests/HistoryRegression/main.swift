@@ -47,6 +47,8 @@ private func traces(_ history: History, host: String) -> [History.Trace] {
 }
 
 @MainActor
+// These standalone checks are invoked explicitly at the bottom of the harness.
+// swiftlint:disable:next private_unit_test
 private func testRecordAndTakeKeepCanonicalIdentityComponents() {
     Store.use("identity")
     let history = History()
@@ -104,6 +106,7 @@ private func testRecordAndTakeKeepCanonicalIdentityComponents() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testRetitleAndForgetUseIndependentIdentities() {
     Store.use("retitle-forget")
     let history = History()
@@ -131,6 +134,7 @@ private func testRetitleAndForgetUseIndependentIdentities() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testLegacyLoadRebuildsIdentityFromStoredURL() {
     Store.use("legacy-load")
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -178,6 +182,7 @@ private func testLegacyLoadRebuildsIdentityFromStoredURL() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testRootCreditsKeepOriginAndDirectRootCountsOnce() {
     Store.use("root-origins")
     let history = History()
@@ -227,6 +232,7 @@ private func testRootCreditsKeepOriginAndDirectRootCountsOnce() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testSuggestionIdsAndSafeCaseInsensitiveCompletion() {
     Store.use("suggestions")
     let history = History()
@@ -307,6 +313,7 @@ private func savedFile() -> String {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testCredentialsNeverReachTheFile() {
     Store.use("credentials")
     let history = History()
@@ -383,12 +390,15 @@ private func testCredentialsNeverReachTheFile() {
         "counts from a hand-edited file are held, added to without overflowing"
     )
     Checks.expect(
+        // The visit count is a number, not a collection.
+        // swiftlint:disable:next empty_count
         traces(big, host: "neg.example.test").first?.count == 0,
         "a negative count from a hand-edited file becomes none"
     )
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testLegacyCreditsMoveToTheOriginTheirPagesUsed() {
     Store.use("legacy-credits")
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -468,6 +478,7 @@ private func testLegacyCreditsMoveToTheOriginTheirPagesUsed() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testCompletionFinishesWWWSitesWithoutTheirWWW() {
     Store.use("www-completion")
     let history = History()
@@ -499,6 +510,7 @@ private func testCompletionFinishesWWWSitesWithoutTheirWWW() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testOneLetterCompletesOnlyTheTopVisitedSite() {
     Store.use("one-letter")
     let history = History()
@@ -534,6 +546,7 @@ private func testOneLetterCompletesOnlyTheTopVisitedSite() {
 }
 
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testTitlesPathsAndSlipsFillWhatTheAddressLeaves() {
     Store.use("loose")
     let history = History()
@@ -674,6 +687,7 @@ private func testTitlesPathsAndSlipsFillWhatTheAddressLeaves() {
 /// A title that keeps changing — an inbox counting its mail — waits for the
 /// next write instead of making one; the first title a page lands with doesn't.
 @MainActor
+// swiftlint:disable:next private_unit_test
 private func testTitleChurnWaitsForTheNextWrite() {
     Store.use("title-churn")
     let file = Store.file("history.json")

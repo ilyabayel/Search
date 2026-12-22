@@ -1112,8 +1112,7 @@ struct Mark: View {
                 // in the row's ink, light or dark.
                 Image(nsImage: icon)
                     .renderingMode(.template)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .resizable().scaledToFit()
                     .foregroundStyle(Palette.ink.opacity(0.75))
                     .padding(size * 0.06)
                     .frame(width: size, height: size)
@@ -1391,21 +1390,21 @@ final class SVGIcons: NSObject, WKNavigationDelegate {
         decisionHandler(action.request.url?.absoluteString == "about:blank" ? .allow : .cancel)
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         guard webView === web else {
             return
         }
         ready(true)
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         guard webView === web else {
             return
         }
         letGo()
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         guard webView === web else {
             return
         }

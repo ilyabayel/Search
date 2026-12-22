@@ -357,6 +357,8 @@ final class SidePanelPages: NSObject {
 
     private final class Page {
         let web: WKWebView
+        // This page owns its WebKit delegate.
+        // swiftlint:disable:next weak_delegate
         let delegate: NSObject
         /// The extension it is a page of, and the address it was opened on;
         /// nil for a website's.
@@ -431,8 +433,9 @@ final class SidePanelPages: NSObject {
             return true
         }
         // This tab's own panel, kept while another tab was in front.
-        if let tab, let index = parked[key]?.firstIndex(where: { $0.tab == tab }) {
-            let kept = parked[key]!.remove(at: index).page
+        if let tab, var parkedPages = parked[key], let index = parkedPages.firstIndex(where: { $0.tab == tab }) {
+            let kept = parkedPages.remove(at: index).page
+            parked[key] = parkedPages
             if kept.owner == context.uniqueIdentifier, kept.first == url {
                 drop(in: browser)
                 pages[key] = kept
@@ -665,7 +668,7 @@ private final class SitePanelDelegate: NSObject, ObservableObject, WKNavigationD
             .port == b.port
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         arrived = webView.url
         // Back and Forward can restore an old document without running its
         // start scripts. Pick up edits made while it was away.
@@ -717,7 +720,7 @@ private final class SitePanelDelegate: NSObject, ObservableObject, WKNavigationD
         controller.addUserScript(script)
     }
 
-    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?) {
         prepareStyle(for: webView.url, in: webView)
     }
 
@@ -728,11 +731,11 @@ private final class SitePanelDelegate: NSObject, ObservableObject, WKNavigationD
         }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         SidePanelPages.showFirstFrame(webView)
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         SidePanelPages.showFirstFrame(webView)
     }
 
@@ -869,7 +872,7 @@ private final class PanelDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         self.first = first
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         loaded = true
         SidePanelPages.showFirstFrame(webView)
     }
@@ -899,11 +902,11 @@ private final class PanelDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     /// The panel's page never came up (a missing file, a page WebKit
     /// refuses): it opens as a tab instead, as it did before the panel.
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         fellThrough(error)
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         fellThrough(error)
     }
 

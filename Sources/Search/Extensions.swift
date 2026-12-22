@@ -3622,10 +3622,10 @@ extension Extensions: WKWebExtensionControllerDelegate {
         toApplicationWithIdentifier applicationIdentifier: String?,
         for extensionContext: WKWebExtensionContext
     ) async throws -> Any? {
-        if applicationIdentifier == nil || applicationIdentifier == ExtensionShims.application {
+        guard let host = applicationIdentifier, host != ExtensionShims.application else {
             return try await ExtensionShims.answer(message, from: extensionContext, owner: self)
         }
-        let id = extensionContext.uniqueIdentifier, host = applicationIdentifier!
+        let id = extensionContext.uniqueIdentifier
         // WebKit's nativeMessaging is granted to every extension, for the
         // line to Search above; an app on this Mac only to one whose
         // manifest asks for it, as in Chrome.
@@ -4599,13 +4599,13 @@ private final class HiddenPage: NSObject, WKNavigationDelegate {
         loaded = nil
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         finish(true)
     }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
         finish(false)
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         finish(false)
     }
 }

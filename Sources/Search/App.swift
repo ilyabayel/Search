@@ -769,7 +769,9 @@ private struct MenuLine: View {
 
     /// The cached icon is sixty-four points across; a menu wants sixteen.
     private static func small(_ icon: NSImage) -> NSImage {
-        let copy = icon.copy() as! NSImage
+        guard let copy = icon.copy() as? NSImage else {
+            return icon
+        }
         copy.size = NSSize(width: 16, height: 16)
         return copy
     }
@@ -2780,7 +2782,7 @@ struct ContentView: View {
                 browser.closePeekMission()
                 return true
             }
-            if flags.intersection([.command, .option, .control]).isEmpty {
+            if flags.isDisjoint(with: [.command, .option, .control]) {
                 return true
             }
         }
@@ -2851,7 +2853,7 @@ struct ContentView: View {
         if browser.suggesting != nil,
            let page = event.window?.firstResponder as? PageView,
            !((page as AnyObject as? NSTextInputClient)?.hasMarkedText() ?? false),
-           flags.intersection([.command, .option, .control]).isEmpty {
+           flags.isDisjoint(with: [.command, .option, .control]) {
             let shifted = flags.contains(.shift)
             switch event.keyCode {
             case 125 where !shifted:
@@ -3187,7 +3189,7 @@ struct ContentView: View {
         // none of ours use those. Never one of ours, nor one of the Mac's:
         // those an extension doesn't get (see ShortcutStore.adopt).
         if #available(macOS 15.4, *),
-           !flags.intersection([.command, .option, .control]).isEmpty,
+           !flags.isDisjoint(with: [.command, .option, .control]),
            KeyCombo(event: event).map({ !ShortcutStore.shared.keepsFromExtensions($0) }) ?? true,
            Extensions.front.take(event) {
             return true

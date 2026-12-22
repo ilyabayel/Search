@@ -594,7 +594,7 @@ private struct Breath: NSViewRepresentable {
 
         @available(*, unavailable)
         required init?(coder: NSCoder) {
-            fatalError()
+            fatalError("init(coder:) is not supported")
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
@@ -1353,7 +1353,9 @@ private final class AddressEditor: NSTextView {
             return native
         }
 
-        let menu = native.copy() as! NSMenu
+        guard let menu = native.copy() as? NSMenu else {
+            return native
+        }
         let item = NSMenuItem(title: "Paste and Go", action: #selector(go(_:)), keyEquivalent: "")
         item.target = self
         if let paste = menu.items.firstIndex(where: { $0.action == #selector(NSText.paste(_:)) }) {

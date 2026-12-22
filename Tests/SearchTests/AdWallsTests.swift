@@ -31,8 +31,8 @@ final class AdWallsTests: XCTestCase {
       return r && "function" != typeof googletag.getVersion || o && ("undefined" == typeof adsbygoogle || null == adsbygoogle); })()
     """
 
-    func testGoogleStandInsPassHeymaticsTestWhoeverSetsGoogletag() {
-        let site = try! XCTUnwrap(AdWalls.site(for: "www.chimica-online.it"))
+    func testGoogleStandInsPassHeymaticsTestWhoeverSetsGoogletag() throws {
+        let site = try XCTUnwrap(AdWalls.site(for: "www.chimica-online.it"))
         // Without the script: the stub a site writes before gpt.js fails the test.
         let bare = context(host: "www.chimica-online.it")
         bare.evaluateScript("var googletag = googletag || { cmd: [] };")

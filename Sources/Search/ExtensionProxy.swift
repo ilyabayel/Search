@@ -258,7 +258,7 @@ struct ExtensionProxyRules: @unchecked Sendable {
                 return [plain ?? .direct]
             }
             guard let plain else {
-                return [secure!]
+                return secure.map { [$0] } ?? [.direct]
             }
             guard let secure else {
                 return [plain]
@@ -341,8 +341,9 @@ struct ExtensionProxyRules: @unchecked Sendable {
 
     /// localhost, a name under .localhost, 127.0.0.0/8 or ::1.
     static func loopback(_ host: String) -> Bool {
-        host == "localhost" || host.hasSuffix(".localhost") || CIDR("127.0.0.0/8")!.contains(host) || CIDR("::1/128")!
-            .contains(host)
+        host == "localhost" || host
+            .hasSuffix(".localhost") || (CIDR("127.0.0.0/8")?.contains(host) == true) ||
+            (CIDR("::1/128")?.contains(host) == true)
     }
 
     /// Shell-style * and ? against a whole string, as a bypass entry's wildcards read.

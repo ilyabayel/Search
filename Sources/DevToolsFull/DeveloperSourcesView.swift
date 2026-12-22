@@ -1201,7 +1201,7 @@ final class SourceContainerView: NSView {
     }
 
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     /// Reports how far down the code is scrolled, for the document to keep.
@@ -1414,7 +1414,7 @@ final class SourceTextView: NSTextView {
     }
 
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     func show(_ text: String, lineStarts: [Int], id: Int, caret: Int?) {
@@ -2577,7 +2577,7 @@ final class SourceGutterView: NSRulerView {
     }
 
     required init(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     override var isFlipped: Bool {

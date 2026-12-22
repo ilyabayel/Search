@@ -2,9 +2,9 @@ name: Swift Format
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   push:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
@@ -30,3 +30,43 @@ jobs:
 
       - name: SwiftFormat
         run: swiftformat --lint --relative-paths --reporter github-actions-log .
+
+  complexity-report:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pinned SwiftLint
+        run: scripts/install-swift-tools swiftlint
+
+      - name: Verify advisory thresholds and strict lint independence
+        run: python3 -m unittest discover -s scripts/tests -p test_complexity_report.py
+
+      - name: Generate advisory report
+        id: report
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BASE"
+          if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]]; then
+            base=HEAD
+          fi
+          python3 scripts/report-complexity --base "$base" > "$RUNNER_TEMP/complexity-report.md"
+          cat "$RUNNER_TEMP/complexity-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload complexity report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: complexity-report
+          path: ${{ runner.temp }}/complexity-report.md
+          if-no-files-found: error
+
+      - name: Flag missing report
+        if: ${{ !cancelled() && steps.report.outcome != 'success' }}
+        run: |
+          echo "::warning::Complexity report unavailable. Inspect the failed step in this job."
+          echo "## Complexity report unavailable" >> "$GITHUB_STEP_SUMMARY"

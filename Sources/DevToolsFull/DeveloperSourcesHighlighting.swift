@@ -277,7 +277,10 @@ struct JSKeyword: OptionSet {
 
     static func pack(_ word: String) -> UInt64 {
         let units = Array(word.utf16)
-        return units.withUnsafeBufferPointer { pack($0, 0, $0.count)! }
+        guard let packed = units.withUnsafeBufferPointer({ pack($0, 0, $0.count) }) else {
+            preconditionFailure("Invalid JavaScript keyword: \(word)")
+        }
+        return packed
     }
 
     static let table: [UInt64: JSKeyword] = {

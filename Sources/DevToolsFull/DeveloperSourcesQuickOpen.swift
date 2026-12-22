@@ -78,7 +78,9 @@ enum SourceOutline {
             var parts: [String] = []
             var k = n
             while k < lexemes.count {
-                let t = text(k)!
+                guard let t = text(k) else {
+                    break
+                }
                 if t == "(" || t == "[" || t == "{" {
                     depth += 1
                 }
@@ -99,17 +101,19 @@ enum SourceOutline {
         var n = 0
         while n < lexemes.count {
             defer { n += 1 }
-            let t = text(n)!
+            guard let t = text(n) else {
+                continue
+            }
             if lexemes[n].kind == .keyword, t == "function" {
                 var name = n + 1
                 if text(name) == "*" {
                     name += 1
                 }
-                if isWord(name), let (params, _) = parameters(name + 1) {
-                    symbols.append(SourceSymbol(name: text(name)! + params, offset: lexemes[name].start))
+                if isWord(name), let nameText = text(name), let (params, _) = parameters(name + 1) {
+                    symbols.append(SourceSymbol(name: nameText + params, offset: lexemes[name].start))
                 }
-            } else if lexemes[n].kind == .keyword, t == "class", isWord(n + 1) {
-                symbols.append(SourceSymbol(name: "class " + text(n + 1)!, offset: lexemes[n + 1].start))
+            } else if lexemes[n].kind == .keyword, t == "class", isWord(n + 1), let className = text(n + 1) {
+                symbols.append(SourceSymbol(name: "class " + className, offset: lexemes[n + 1].start))
             } else if isWord(n) || (lexemes[n].kind == .keyword && n > 0 && (text(n - 1) == ".")) {
                 let next = text(n + 1)
                 // name = function (…), name: function (…), name = (…) =>, name = x =>
@@ -130,8 +134,8 @@ enum SourceOutline {
                         params = parameters(p)?.0
                     } else if let (list, after) = parameters(k), text(after) == "=>" {
                         params = list
-                    } else if isWord(k), text(k + 1) == "=>" {
-                        params = "(" + text(k)! + ")"
+                    } else if isWord(k), text(k + 1) == "=>", let parameter = text(k) {
+                        params = "(" + parameter + ")"
                     }
                     if let params {
                         // a.b.c = function …: the whole name.
@@ -303,7 +307,7 @@ final class SourceQuickOpenView: NSView, NSTextFieldDelegate, NSTableViewDataSou
     private let table = NSTableView()
     private let scroll = NSScrollView()
     private var rows: [Row] = []
-    private var heightConstraint: NSLayoutConstraint!
+    private lazy var heightConstraint = scroll.heightAnchor.constraint(equalToConstant: 0)
 
     var files: () -> [QuickOpenFile] = { [] }
     var symbols: () -> [SourceSymbol] = { [] }
@@ -351,7 +355,6 @@ final class SourceQuickOpenView: NSView, NSTextFieldDelegate, NSTableViewDataSou
 
         addSubview(field)
         addSubview(scroll)
-        heightConstraint = scroll.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             field.topAnchor.constraint(equalTo: topAnchor, constant: 6),
             field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
@@ -365,7 +368,7 @@ final class SourceQuickOpenView: NSView, NSTextFieldDelegate, NSTableViewDataSou
     }
 
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     func start(_ prefix: String) {

@@ -805,8 +805,7 @@ struct SpotifyArtworkView: View {
             if let image {
                 Image(nsImage: image)
                     .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
+                    .interpolation(.high).scaledToFill()
             } else {
                 Image(systemName: "music.note")
                     .font(.system(size: side * 0.36, weight: .medium))

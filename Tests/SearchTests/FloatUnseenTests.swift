@@ -113,7 +113,7 @@ final class FloatUnseenTests: XCTestCase {
     /// out, as Discord does as its window loses focus, keeps the rest of
     /// the page hidden: the class comes back, and goes once it lands (#2379).
     func testPageRewritingItsRootClassStaysIsolated() async throws {
-        try await withPlayer(style: .search, audible: true) { browser, owner, tab, floating in
+        try await withPlayer(style: .search, audible: true) { browser, _, tab, floating in
             browser.appLeft()
             try await waitFor { floating() }
             XCTAssertTrue(floating(), "leaving the app floats the video")

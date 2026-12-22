@@ -39,12 +39,12 @@ final class SideBookmarksTests: XCTestCase {
         XCTAssertFalse(prefs.sideBookmarks, "with the tabs across the top the bar stays above the page")
     }
 
-    func testOnlyWithTheBarShown() {
+    func testOnlyWithTheBarShown() throws {
         Store.settings.set(true, forKey: "sidebar")
         let prefs = Preferences()
         prefs.bookmarksInSidebar = true
         XCTAssertFalse(prefs.sideBookmarks, "the bar hidden is hidden in the column too")
-        let item = try! XCTUnwrap(SettingsIndex.item("bookmarks.side"))
+        let item = try XCTUnwrap(SettingsIndex.item("bookmarks.side"))
         XCTAssertFalse(SettingsIndex.applies(item, prefs), "out of its section, dimmed in search, under a hidden bar")
         prefs.bookmarksBar = true
         XCTAssertTrue(prefs.sideBookmarks)

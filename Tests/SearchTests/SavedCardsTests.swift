@@ -67,7 +67,7 @@ final class SavedCardsTests: XCTestCase {
         XCTAssertEqual(CardNumber.masked("4242"), "•••• 4242")
     }
 
-    func testExpiryAsWritten() {
+    func testExpiryAsWritten() throws {
         let august29 = CardExpiry(month: 8, year: 2029)
         for text in ["08/29", "8/2029", "08 / 29", "0829", "082029", "2029-08", "8/29"] {
             XCTAssertEqual(CardExpiry.parse(text), august29, text)
@@ -76,18 +76,25 @@ final class SavedCardsTests: XCTestCase {
         XCTAssertNil(CardExpiry.parse("08/2"))
         XCTAssertNil(CardExpiry.parse("soon"))
         XCTAssertEqual(august29?.short, "08/29")
-        let june2026 = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 6, day: 30))!
-        XCTAssertFalse(CardExpiry(month: 6, year: 2026)!.expired(at: june2026), "good through its month's last day")
-        XCTAssertTrue(CardExpiry(month: 5, year: 2026)!.expired(at: june2026))
+        let june2026 = (try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(
+            year: 2026,
+            month: 6,
+            day: 30
+        ))))
+        XCTAssertFalse(
+            (try XCTUnwrap(CardExpiry(month: 6, year: 2026))).expired(at: june2026),
+            "good through its month's last day"
+        )
+        XCTAssertTrue((try XCTUnwrap(CardExpiry(month: 5, year: 2026))).expired(at: june2026))
     }
 
     /// The number never prints, and a fill hands over only the kinds asked
     /// for, never a security code.
-    func testASecretPrintsAsNothingAndGivesOnlyWhatIsAsked() {
+    func testASecretPrintsAsNothingAndGivesOnlyWhatIsAsked() throws {
         let secret = CardSecret(
             number: "4242424242424242",
             holder: "Ada King Lovelace",
-            expiry: CardExpiry(month: 8, year: 2029)!
+            expiry: (try XCTUnwrap(CardExpiry(month: 8, year: 2029)))
         )
         XCTAssertFalse("\(secret)".contains("4242"))
         XCTAssertFalse(String(reflecting: secret).contains("4242"))
@@ -101,9 +108,13 @@ final class SavedCardsTests: XCTestCase {
 
     // MARK: - the test run's shelf
 
-    func testTheShelfHandsASecretOnlyWithAProvenContext() {
+    func testTheShelfHandsASecretOnlyWithAProvenContext() throws {
         let shelf = MemoryShelf()
-        let secret = CardSecret(number: "5555555555554444", holder: "A", expiry: CardExpiry(month: 1, year: 2030)!)
+        let secret = CardSecret(
+            number: "5555555555554444",
+            holder: "A",
+            expiry: (try XCTUnwrap(CardExpiry(month: 1, year: 2030)))
+        )
         XCTAssertNil(
             shelf.keep(
                 CardSecret(number: "5555555555554440", holder: "", expiry: secret.expiry),
@@ -305,7 +316,7 @@ final class SavedCardsTests: XCTestCase {
         let secret = CardSecret(
             number: "4242424242424242",
             holder: "Ada Lovelace",
-            expiry: CardExpiry(month: 8, year: 2029)!
+            expiry: (try XCTUnwrap(CardExpiry(month: 8, year: 2029)))
         )
         let values = secret.fields(for: Set(kinds ?? []))
         let filled = try await call(

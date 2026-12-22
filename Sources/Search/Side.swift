@@ -4304,7 +4304,7 @@ private struct PinSquare: View, Equatable {
             browser.select(tab, taking: true)
         })
         .modifier(OneClick(double: false) {
-            guard !selectedOnPress, TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+            guard !selectedOnPress, TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                 return
             }
             // The pin you're on, its video full screen elsewhere: the video
@@ -4870,7 +4870,7 @@ private struct SideRow: View, Equatable {
             .modifier(Give(pressed: pressed && prefs.tabsGive))
             .contentShape(RoundedRectangle(cornerRadius: rowCorner, style: .continuous))
             .modifier(OneClick(double: false, standsAside: { CornerSpeaker.hovered.contains(tab.id) }) {
-                guard !selectedOnPress, TabClick.flags.intersection([.command, .shift, .option]).isEmpty else {
+                guard !selectedOnPress, TabClick.flags.isDisjoint(with: [.command, .shift, .option]) else {
                     return
                 }
                 browser.clearTabSelection()

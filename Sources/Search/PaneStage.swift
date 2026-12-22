@@ -765,9 +765,10 @@ final class PaneStage: NSView {
             return
         }
         // Of two side by side, as kept, as it always was.
-        live = shape.isRow && tabs.count == 2 ? Live(sizes: shape.sizes, across: shape.across) : drawnShares()
+        let shares = shape.isRow && tabs.count == 2 ? Live(sizes: shape.sizes, across: shape.across) : drawnShares()
+        live = shares
         liveSeam = seam
-        if let pair = neighbours(seam, in: live!) {
+        if let pair = neighbours(seam, in: shares) {
             snapped = abs(pair.first - (pair.first + pair.second) / 2) < 0.0001
         }
     }

@@ -447,9 +447,12 @@ final class SourceFoldLayout: NSObject, NSLayoutManagerDelegate {
             properties[index] = charIndexes[index] == range.location ? .controlCharacter : .null
         }
         properties.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else {
+                return
+            }
             layoutManager.setGlyphs(
                 glyphs,
-                properties: buffer.baseAddress!,
+                properties: base,
                 characterIndexes: charIndexes,
                 font: aFont,
                 forGlyphRange: glyphRange

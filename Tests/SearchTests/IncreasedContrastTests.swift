@@ -160,12 +160,12 @@ final class IncreasedContrastTests: XCTestCase {
                 // The edge is a ring of ink around the live ground: well over
                 // a hundred pixels at twice the points, nothing else changed.
                 XCTAssertGreaterThan(
-                    differs(column[false]!, column[true]!),
+                    differs((try XCTUnwrap(column[false])), (try XCTUnwrap(column[true]))),
                     150,
                     "\(look): the column's live \(what) gains its edge"
                 )
                 XCTAssertGreaterThan(
-                    differs(strip[false]!, strip[true]!),
+                    differs((try XCTUnwrap(strip[false])), (try XCTUnwrap(strip[true]))),
                     100,
                     "\(look): the strip's live \(what) gains its edge"
                 )
@@ -251,7 +251,7 @@ final class IncreasedContrastTests: XCTestCase {
                 close(side)
             }
             XCTAssertGreaterThan(
-                count(column[true]!, beyond: column[false]!) {
+                count((try XCTUnwrap(column[true])), beyond: (try XCTUnwrap(column[false]))) {
                     abs(($0.redComponent + $0.greenComponent + $0.blueComponent) / 3 - ground) > 0.6
                 },
                 100,
@@ -279,7 +279,7 @@ final class IncreasedContrastTests: XCTestCase {
             close(side)
         }
         XCTAssertGreaterThan(
-            count(plain[true]!, beyond: plain[false]!) { self.redness($0) > 0.25 },
+            count((try XCTUnwrap(plain[true])), beyond: (try XCTUnwrap(plain[false]))) { self.redness($0) > 0.25 },
             100,
             "a red border round the live square"
         )
@@ -354,8 +354,12 @@ final class IncreasedContrastTests: XCTestCase {
                     ))
                 close(host)
             }
-            XCTAssertLessThan(middle[false]!, 0.02, "\(dark ? "dark" : "light"): the ground at rest")
-            XCTAssertGreaterThan(middle[true]!, 0.05, "\(dark ? "dark" : "light"): red through it on hover")
+            XCTAssertLessThan((try XCTUnwrap(middle[false])), 0.02, "\(dark ? "dark" : "light"): the ground at rest")
+            XCTAssertGreaterThan(
+                (try XCTUnwrap(middle[true])),
+                0.05,
+                "\(dark ? "dark" : "light"): red through it on hover"
+            )
         }
     }
 

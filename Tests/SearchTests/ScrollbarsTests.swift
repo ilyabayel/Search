@@ -26,8 +26,8 @@ final class ScrollbarsTests: XCTestCase {
         wait(for: [heard], timeout: 1)
     }
 
-    func testOffByDefault() {
-        let store = UserDefaults(suiteName: "scrollbars-\(UUID().uuidString)")!
+    func testOffByDefault() throws {
+        let store = (try XCTUnwrap(UserDefaults(suiteName: "scrollbars-\(UUID().uuidString)")))
         XCTAssertFalse(store.bool(forKey: "scrollbars.fade"))
         XCTAssertNotNil(SettingsIndex.items.first { $0.id == "scrollbars.fade" })
     }

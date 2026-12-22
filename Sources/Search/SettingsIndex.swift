@@ -4632,7 +4632,7 @@ enum SettingsIndex {
         return sought
             .filter { row in
                 zip(words, bytes).allSatisfy { word, bytes in
-                    word.count == 1 ? row.starts.contains(word.first!) : Self.holds(row.hay, bytes)
+                    word.count == 1 ? word.first.map(row.starts.contains) ?? false : Self.holds(row.hay, bytes)
                 }
             }
             .map(\.item)
@@ -4988,7 +4988,7 @@ enum SleepChoice: String, CaseIterable, Identifiable {
         rawValue
     }
     var title: String {
-        self == .never ? "Never" : pace!.title
+        pace?.title ?? "Never"
     }
     var pace: SleepPace? {
         SleepPace(rawValue: rawValue)
@@ -5045,7 +5045,7 @@ enum PeekChoice: String, CaseIterable, Identifiable {
         rawValue
     }
     var title: String {
-        self == .off ? "Off" : click!.title
+        click?.title ?? "Off"
     }
     var click: PeekClick? {
         PeekClick(rawValue: rawValue)

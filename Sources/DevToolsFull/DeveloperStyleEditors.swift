@@ -43,7 +43,10 @@ enum DeveloperColorFormats {
         }
         let hexDigits = bytes.map { String(format: "%02x", $0) } + (opaque ? [] : [String(format: "%02x", alphaByte)])
         if hexDigits.allSatisfy({ $0.first == $0.last }) {
-            add("#" + hexDigits.map { String($0.first!) }.joined(), 0)
+            add(
+                "#" + hexDigits.compactMap(\.first).map(String.init).joined(),
+                0
+            )
         }
         add("#" + hexDigits.joined(), 0)
         let slash = opaque ? "" : " / " + number(alpha)
@@ -479,7 +482,9 @@ struct DeveloperShadowSwatch: View {
     @State private var shown = false
 
     var body: some View {
-        if ["box-shadow", "text-shadow"].contains(property), DeveloperShadow(developerSplitLayers(value)[0]) != nil {
+        if ["box-shadow", "text-shadow"].contains(property),
+           let first = developerSplitLayers(value).first,
+           let shadow = DeveloperShadow(first) {
             Button {
                 if onChange != nil {
                     shown = true
@@ -492,7 +497,7 @@ struct DeveloperShadowSwatch: View {
             .accessibilityLabel("Open shadow editor")
             .popover(isPresented: $shown, arrowEdge: .bottom) {
                 DeveloperShadowEditor(
-                    shadow: DeveloperShadow(developerSplitLayers(value)[0])!,
+                    shadow: shadow,
                     spread: property == "box-shadow"
                 ) { layer in
                     var layers = developerSplitLayers(value)

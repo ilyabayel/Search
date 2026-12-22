@@ -116,7 +116,7 @@ final class IconBackdropTests: XCTestCase {
                 height: 128,
                 bitsPerComponent: 8,
                 bytesPerRow: 512,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                space: (try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ))
             context.draw(picture, in: CGRect(x: 0, y: 0, width: 128, height: 128))

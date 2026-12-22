@@ -69,7 +69,7 @@ final class TabBarCrossTests: XCTestCase {
             if browser.tabs.last?.isBlank == false {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://example.com/\(i)")!, title: "tab \(i)")
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "https://example.com/\(i)"))), title: "tab \(i)")
         }
         let window = NSWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: Metrics.strip),
@@ -133,7 +133,7 @@ final class TabBarCrossTests: XCTestCase {
             if browser.tabs.last?.isBlank == false {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "https://example.com/\(i)")!, title: "tab \(i)")
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "https://example.com/\(i)"))), title: "tab \(i)")
         }
         let window = NSWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: Metrics.strip),

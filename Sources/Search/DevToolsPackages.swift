@@ -640,10 +640,8 @@ final class DevToolsPackages: ObservableObject {
             return
         }
         guard offer.api == SearchDevToolsAPI.version else {
-            states[id] = .failed(
-                offer.api > SearchDevToolsAPI.version ? Refused.searchTooOld.errorDescription!
-                    : Refused.packageTooOld.errorDescription!
-            )
+            let refusal: Refused = offer.api > SearchDevToolsAPI.version ? .searchTooOld : .packageTooOld
+            states[id] = .failed(refusal.localizedDescription)
             return
         }
         let wasLoaded = loaded[id] != nil

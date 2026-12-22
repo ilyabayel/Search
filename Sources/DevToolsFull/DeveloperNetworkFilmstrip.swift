@@ -206,8 +206,7 @@ struct DeveloperNetworkFilmstripView: View {
         let chosen = selected == frame.time
         return VStack(spacing: 2) {
             Image(nsImage: frame.image)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
+                .resizable().scaledToFit()
                 .frame(maxHeight: Self.height - 26)
                 .overlay {
                     RoundedRectangle(cornerRadius: 2)
@@ -236,8 +235,7 @@ struct DeveloperNetworkFilmstripView: View {
         }), arrowEdge: .bottom) {
             VStack(spacing: 4) {
                 Image(nsImage: frame.image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .resizable().scaledToFit()
                     .frame(width: 420)
                 Text(label(frame)).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
             }

@@ -75,7 +75,9 @@ enum DeveloperFontEditor {
             return properties + added
         }
         var result = properties.enumerated().filter { $0.element.name != name || $0.offset == at }.map(\.element)
-        let index = result.firstIndex { $0.name == name }!
+        guard let index = result.firstIndex(where: { $0.name == name }) else {
+            return result + added
+        }
         result.replaceSubrange(index...index, with: added)
         return result
     }

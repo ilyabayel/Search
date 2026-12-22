@@ -237,9 +237,9 @@ final class LiveFoldersTests: XCTestCase {
         XCTAssertEqual(PinFolderMenu.entries(folders).map(\.folder.id), [work.id])
     }
 
-    func testAPinLetGoOverOneOrItsPostsMovesNothing() {
+    func testAPinLetGoOverOneOrItsPostsMovesNothing() throws {
         let live = liveFolder()
-        let item = live.items![0]
+        let item = (try XCTUnwrap(live.items))[0]
         let carried = UUID()
         let lines: [(line: PinTree.Line, frame: CGRect)] = [
             (.folder(live, depth: 0), CGRect(x: 0, y: 0, width: 200, height: 24)),

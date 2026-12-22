@@ -156,7 +156,7 @@ final class SplitZonesTests: XCTestCase {
             if browser.tabs.last?.isBlank == false {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(word)")!, title: word)
+            browser.tabs.last?.restore(url: (try XCTUnwrap(URL(string: "about:blank#\(word)"))), title: word)
         }
         let t = browser.tabs
         browser.select(t[0])

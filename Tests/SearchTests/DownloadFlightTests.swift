@@ -51,9 +51,9 @@ final class DownloadFlightTests: XCTestCase {
         XCTAssertEqual(DownloadFlight.opacity(at: 1), 0, accuracy: 0.001)
     }
 
-    func testItsOffUnlessTurnedOn() {
+    func testItsOffUnlessTurnedOn() throws {
         let suite = "DownloadFlightTests.\(UUID().uuidString)"
-        let store = UserDefaults(suiteName: suite)!
+        let store = (try XCTUnwrap(UserDefaults(suiteName: suite)))
         defer { store.removePersistentDomain(forName: suite) }
         XCTAssertFalse(store.bool(forKey: "motion.downloads"))
     }

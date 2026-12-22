@@ -117,7 +117,7 @@ final class DevModeTests: XCTestCase {
 
     /// The bar's address: the host it emphasises is the one the address
     /// really goes to, whole, and the three pieces are the copied address.
-    func testBarAddressHost() {
+    func testBarAddressHost() throws {
         func parts(_ raw: String) -> DevAddress {
             DevAddress(URL(string: raw)!)
         }
@@ -155,7 +155,7 @@ final class DevModeTests: XCTestCase {
             "http://localhost:5173",
             "https://example.com/" + String(repeating: "long/", count: 80),
         ] {
-            let url = URL(string: raw)!
+            let url = (try XCTUnwrap(URL(string: raw)))
             XCTAssertEqual(DevAddress(url).joined, url.absoluteString, raw)
         }
     }

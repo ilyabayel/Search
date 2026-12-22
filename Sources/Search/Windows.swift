@@ -107,7 +107,7 @@ final class BrowserView: NSHostingView<ContentView> {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     /// How deep in its own layout passes it is now.
@@ -210,7 +210,7 @@ class WindowSlot: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError()
+        fatalError("init(coder:) is not supported")
     }
 
     /// Whether a slot makes its browser's live view as it is made. Not the

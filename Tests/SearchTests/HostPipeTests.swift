@@ -352,9 +352,10 @@ final class HostPipeTests: XCTestCase {
         let exits = Counter()
         let pipe = pipe(script, exits: exits)
         try pipe.start()
-        let reply = try await result(Task {
+        let request = Task {
             try await pipe.request(["hello": "made up"])
-        }).get() as? [String: Any]
+        }
+        let reply = try await result(request).get() as? [String: Any]
         XCTAssertEqual((reply?["pad"] as? String)?.count, HostPipe.frameCap - "{\"pad\": \"\"}".count)
         XCTAssertTrue(settle { exits.count == 1 })
         pipe.stop()
@@ -506,9 +507,10 @@ final class HostPipeTests: XCTestCase {
             let exits = Counter()
             let pipe = pipe(script, exits: exits)
             try pipe.start()
-            let reply = try await result(Task {
+            let request = Task {
                 try await pipe.request(["n": n])
-            }, within: 5).get() as? [String: Any]
+            }
+            let reply = try await result(request, within: 5).get() as? [String: Any]
             XCTAssertEqual(reply?["echo"] as? Int, n)
             pipe.stop()
         }
@@ -521,11 +523,13 @@ final class HostPipeTests: XCTestCase {
         let pipe = pipe(script, exits: exits)
         try pipe.start()
         XCTAssertTrue(settle { exits.count == 1 })
-        for task in [Task {
+        let request = Task {
             try await pipe.request(["n": 1])
-        }, Task {
+        }
+        let read = Task {
             try await pipe.readOne()
-        }] {
+        }
+        for task in [request, read] {
             guard case .failure(let error) = await result(task, within: 1) else {
                 return XCTFail("got a reply")
             }
@@ -594,9 +598,10 @@ final class HostPipeTests: XCTestCase {
         try await Task.sleep(for: .seconds(HostPipe.exitGrace + 1))
         XCTAssertEqual(exits.count, 0, "the connection ended with the host's exit")
         for n in 0..<3 {
-            let reply = try await result(Task {
+            let request = Task {
                 try await pipe.request(["n": n])
-            }, within: 5).get() as? [String: Any]
+            }
+            let reply = try await result(request, within: 5).get() as? [String: Any]
             XCTAssertEqual(reply?["echo"] as? Int, n)
             XCTAssertEqual((reply?["from"] as? Int).map { pid_t($0) }, pid(childFile))
         }
@@ -623,9 +628,10 @@ final class HostPipeTests: XCTestCase {
         XCTAssertTrue(settle { self.alive(childFile) })
         try await Task.sleep(for: .seconds(HostPipe.exitGrace + 0.5))
         XCTAssertEqual(exits.count, 0)
-        let reply = try await result(Task {
+        let request = Task {
             try await pipe.request(["n": 7])
-        }, within: 5).get() as? [String: Any]
+        }
+        let reply = try await result(request, within: 5).get() as? [String: Any]
         XCTAssertEqual(reply?["bye"] as? Int, 7)
         XCTAssertTrue(settle { exits.count == 1 }, "the connection outlived its last process")
         pipe.stop()
@@ -785,9 +791,10 @@ extension HostPipeTests {
         XCTAssertTrue(settle { self.alive(bystanderPid) })
         try await Task.sleep(for: .seconds(HostPipe.exitGrace + 1))
         XCTAssertEqual(exits.count, 0, "the connection ended with the host's exit")
-        let reply = try await result(Task {
+        let request = Task {
             try await pipe.request(["n": 3])
-        }, within: 5).get() as? [String: Any]
+        }
+        let reply = try await result(request, within: 5).get() as? [String: Any]
         XCTAssertEqual(reply?["echo"] as? Int, 3)
         XCTAssertEqual((reply?["from"] as? Int).map { pid_t($0) }, child)
         pipe.stop()
@@ -848,9 +855,10 @@ extension HostPipeTests {
                 pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/")
             }
             try pipe.start()
-            let reply = try await result(Task {
+            let request = Task {
                 try await pipe.request(["n": n])
-            }, within: 10).get() as? [String: Any]
+            }
+            let reply = try await result(request, within: 10).get() as? [String: Any]
             XCTAssertEqual(reply?["echo"] as? Int, n)
             pipe.stop()
             kept.append(pipe)

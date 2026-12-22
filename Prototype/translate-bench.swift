@@ -40,7 +40,9 @@ import Translation
     let session = TranslationSession(installedSource: from, target: to)
     let marks = try NSRegularExpression(pattern: #"\[\d+\]"#)
     func count(_ s: String) -> [String] {
-        marks.matches(in: s, range: NSRange(s.startIndex..., in: s)).map { String(s[Range($0.range, in: s)!]) }
+        marks.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { match in
+            Range(match.range, in: s).map { String(s[$0]) }
+        }
     }
     let unique = Array(Set(strings))
     let start = Date()
@@ -56,8 +58,9 @@ import Translation
         let out = try await session.translations(from: part.map { TranslationSession.Request(sourceText: $0) })
         done += out.count
         if first == nil {
-            first = Date().timeIntervalSince(start)
-            print("first slice:", Int(first! * 1000), "ms —", out.prefix(3).map(\.targetText))
+            let elapsed = Date().timeIntervalSince(start)
+            first = elapsed
+            print("first slice:", Int(elapsed * 1000), "ms —", out.prefix(3).map(\.targetText))
         }
         for response in out where !count(response.sourceText).isEmpty {
             marked += 1

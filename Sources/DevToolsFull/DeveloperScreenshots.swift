@@ -274,7 +274,7 @@ extension DeveloperToolsSession {
             return
         }
         let host = pictureHost
-        web.takeSnapshot(with: nil) { [weak self] image, error in
+        web.takeSnapshot(with: nil) { [weak self] image, _ in
             MainActor.assumeIsolated {
                 guard let image else {
                     self?.screenshotFailed()
@@ -328,7 +328,7 @@ extension DeveloperToolsSession {
             }
             let configuration = WKSnapshotConfiguration()
             configuration.rect = rect
-            web.takeSnapshot(with: configuration) { [weak self] image, error in
+            web.takeSnapshot(with: configuration) { [weak self] image, _ in
                 MainActor.assumeIsolated {
                     guard let image else {
                         self?.screenshotFailed()

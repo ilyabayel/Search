@@ -26,7 +26,11 @@ final class ReloadSelectedTests: XCTestCase {
             if number > 1 {
                 browser.newTab()
             }
-            browser.tabs.last?.restore(url: URL(string: "about:blank#\(number)")!, title: "Tab \(number)")
+            guard let url = URL(string: "about:blank#\(number)")
+            else {
+                return XCTFail("Could not create tab fixture URL")
+            }
+            browser.tabs.last?.restore(url: url, title: "Tab \(number)")
         }
         try body(browser, browser.tabs)
     }

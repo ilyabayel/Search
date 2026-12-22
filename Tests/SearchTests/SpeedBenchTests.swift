@@ -350,7 +350,10 @@ final class SpeedBenchTests: XCTestCase {
                 if first.tabs.last?.isBlank == false {
                     first.newTab()
                 }
-                first.tabs.last?.restore(url: URL(string: "https://s\(n)t\(i).example/")!, title: "s\(n) \(i)")
+                first.tabs.last?.restore(
+                    url: (try XCTUnwrap(URL(string: "https://s\(n)t\(i).example/"))),
+                    title: "s\(n) \(i)"
+                )
             }
         }
         first.switchSpace(to: home)

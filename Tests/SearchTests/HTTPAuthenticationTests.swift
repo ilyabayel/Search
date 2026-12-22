@@ -555,7 +555,12 @@ final class HTTPAuthenticationTests: XCTestCase {
         }
         web.load(URLRequest(url: url))
         try await wait { web.url?.path == "/correct" && !web.isLoading }
-        let key = try space(protection(url.host()!, port: url.port ?? 80, scheme: url.scheme!, realm: "Test sign-in"))
+        let key = try space(protection(
+            (try XCTUnwrap(url.host())),
+            port: url.port ?? 80,
+            scheme: (try XCTUnwrap(url.scheme)),
+            realm: "Test sign-in"
+        ))
         rememberedSpace = key
         XCTAssertEqual(prompts, 1)
         XCTAssertTrue(

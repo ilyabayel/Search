@@ -129,7 +129,9 @@ final class ArchiveTests: XCTestCase {
         }
         XCTAssertEqual(Archive.fileName(of: Profile.personalID), "archive.json")
         XCTAssertNotEqual(Archive.fileName(of: mine), Archive.fileName(of: theirs))
-        XCTAssertTrue(Archive.of(mine) === Archive.of(mine), "one per profile")
+        let firstArchive = Archive.of(mine)
+        let secondArchive = Archive.of(mine)
+        XCTAssertTrue(firstArchive === secondArchive, "one per profile")
 
         Archive.of(mine).add(site(1), title: "Mine")
         Archive.of(theirs).add(site(2), title: "Theirs")

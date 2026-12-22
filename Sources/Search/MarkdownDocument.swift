@@ -47,7 +47,10 @@ final class MarkdownDocument: ObservableObject {
         var baseline = savedText
         return candidate.withUTF8 { textBytes in
             baseline.withUTF8 { saved in
-                memcmp(textBytes.baseAddress!, saved.baseAddress!, count) == 0
+                guard let text = textBytes.baseAddress, let original = saved.baseAddress else {
+                    return false
+                }
+                return memcmp(text, original, count) == 0
             }
         }
     }

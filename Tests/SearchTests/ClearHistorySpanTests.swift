@@ -55,7 +55,7 @@ final class ClearHistorySpanTests: XCTestCase {
         browser.clearHistory()
 
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = (try XCTUnwrap(TimeZone(secondsFromGMT: 0)))
         // Fixed reference point: 2026-11-30 15:00:00 UTC.
         let now = try XCTUnwrap(calendar.date(from: DateComponents(
             year: 2026,
@@ -122,7 +122,7 @@ final class ClearHistorySpanTests: XCTestCase {
 
     func testSpanCutoffsMatchSafariSemantics() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = (try XCTUnwrap(TimeZone(secondsFromGMT: 0)))
         let now = try XCTUnwrap(calendar.date(from: DateComponents(
             year: 2026,
             month: 11,
@@ -215,7 +215,7 @@ final class ClearHistorySpanTests: XCTestCase {
         try? files.removeItem(at: Backups.folder)
         defer { try? files.removeItem(at: Backups.folder) }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = (try XCTUnwrap(TimeZone(secondsFromGMT: 0)))
         let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 15)))
         for sub in ["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "latest", "shrunk", "deleted"] {
             let dir = Backups.folder.appendingPathComponent(sub, isDirectory: true)

@@ -10,14 +10,14 @@ final class MarkdownRoutingTests: XCTestCase {
         super.setUp()
     }
 
-    func testOnlyLocalMarkdownExtensions() {
+    func testOnlyLocalMarkdownExtensions() throws {
         for name in ["a.md", "b.MARKDOWN"] {
             let url = URL(fileURLWithPath: "/path/\(name)")
             XCTAssertTrue(LocalMarkdown.accepts(url, enabled: true))
             XCTAssertFalse(LocalMarkdown.accepts(url, enabled: false))
         }
         for address in ["https://example.org/README.md", "file://server/share/a.md", "file:///a.md.txt"] {
-            XCTAssertFalse(LocalMarkdown.accepts(URL(string: address)!, enabled: true))
+            XCTAssertFalse(LocalMarkdown.accepts((try XCTUnwrap(URL(string: address))), enabled: true))
         }
     }
 

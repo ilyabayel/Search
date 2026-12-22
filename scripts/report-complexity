@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Publish advisory SwiftLint findings compared with a Git revision."""
+
+import argparse
+from collections import Counter
+from difflib import SequenceMatcher
+from itertools import groupby
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+CONFIG = ".swiftlint-complexity.yml"
+SWIFTLINT = Path(__file__).resolve().parents[1] / ".build/swift-tools/swiftlint"
+
+
+def git(root, *args):
+    result = subprocess.run(["git", *args], cwd=root, check=True, text=True, stdout=subprocess.PIPE)
+    return result.stdout.strip()
+
+
+def findings(root):
+    result = subprocess.run(
+        [str(SWIFTLINT), "lint", "--config", CONFIG, "--lenient", "--quiet",
+         "--reporter", "json", "--no-cache"],
+        cwd=root, check=True, text=True, stdout=subprocess.PIPE,
+    )
+    violations = json.loads(result.stdout)
+    if not isinstance(violations, list):
+        raise ValueError("expected a SwiftLint JSON list")
+    for violation in violations:
+        violation["file"] = str(Path(violation["file"]).resolve().relative_to(root.resolve()))
+    violations.sort(key=lambda v: (v["file"], v["line"], v["character"], v["rule_id"]))
+    return violations
+
+
+def location(violation, line):
+    rule = violation["rule_id"]
+    if rule == "file_length":
+        return violation["file"], rule, 0, 0
+    return violation["file"], rule, line, violation["character"]
+
+
+def matching_lines(previous, current):
+    """Map unchanged current lines to their positions in the base file."""
+    if not previous.is_file():
+        return {}
+    old = previous.read_text().splitlines()
+    new = current.read_text().splitlines()
+    if old == new:
+        return {line: line for line in range(1, len(new) + 1)}
+    matcher = SequenceMatcher(None, old, new, autojunk=False)
+    return {new_start + offset + 1: old_start + offset + 1
+            for old_start, new_start, size in matcher.get_matching_blocks()
+            for offset in range(size)}
+
+
+def classify_findings(root, base):
+    with tempfile.TemporaryDirectory(prefix="complexity-report-") as directory:
+        checkout = Path(directory) / "base"
+        git(root, "worktree", "add", "--quiet", "--detach", str(checkout), base)
+        try:
+            # Measure both revisions with the same advisory configuration.
+            shutil.copyfile(root / CONFIG, checkout / CONFIG)
+            inherited = Counter(location(v, v["line"]) for v in findings(checkout))
+            groups = {"New": [], "Inherited": []}
+            for path, violations in groupby(findings(root), key=lambda v: v["file"]):
+                lines = matching_lines(checkout / path, root / path)
+                for violation in violations:
+                    key = location(violation, lines.get(violation["line"]))
+                    if inherited[key]:
+                        groups["Inherited"].append(violation)
+                        inherited[key] -= 1
+                    else:
+                        groups["New"].append(violation)
+            return groups
+        finally:
+            git(root, "worktree", "remove", "--force", str(checkout))
+
+
+def report(root, base):
+    base = git(root, "rev-parse", "--verify", f"{base}^{{commit}}")
+    groups = classify_findings(root, base)
+
+    print("# Swift complexity and maintainability (advisory)\n")
+    print(f"Compared with base revision `{base}` using SwiftLint "
+          f"{subprocess.check_output([str(SWIFTLINT), 'version'], text=True).strip()}.\n")
+    print("Review thresholds are greater than 400 file lines, 250 type-body lines, "
+          "50 function-body lines or complexity 10. File lines include comments and blank lines. "
+          "Body lengths exclude comment-only and blank lines and use SwiftLint's body boundaries. "
+          "Complexity counts SwiftLint's if, guard, loop and catch branches, with switch cases ignored "
+          "and no extra count for boolean operators or ternaries.\n")
+    print("Inherited findings match a base finding by file and rule, plus the mapped unchanged "
+          "declaration line and column for type and function findings. Changed or moved "
+          "declarations and renamed files can appear new.\n")
+    for label, violations in groups.items():
+        print(f"## {label} findings ({len(violations)})\n")
+        for v in violations:
+            print(f"    {v['file']}:{v['line']}:{v['character']} [{v['rule_id']}] {v['reason']}")
+        if not violations:
+            print("None.")
+        print()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", required=True, help="Git revision to compare against")
+    args = parser.parse_args()
+    try:
+        if not SWIFTLINT.is_file():
+            raise ValueError(f"missing {SWIFTLINT}; run scripts/install-swift-tools swiftlint")
+        report(Path.cwd(), args.base)
+    except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.CalledProcessError) as error:
+        print(f"Complexity report unavailable: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

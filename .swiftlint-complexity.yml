@@ -1,0 +1,36 @@
+# Advisory review thresholds. Swift Quality uses .swiftlint.yml independently.
+excluded:
+  - .build
+  - .swiftpm
+  - build
+  - DerivedData
+  - Sources/DevToolsFull/Shared
+  - Sources/DevToolsLite/Shared
+
+strict: false
+check_for_updates: false
+
+only_rules:
+  - file_length
+  - type_body_length
+  - function_body_length
+  - cyclomatic_complexity
+
+file_length:
+  warning: 400
+  error: 400
+  ignore_comment_only_lines: false
+
+type_body_length:
+  warning: 250
+  error: 250
+  excluded_types: []
+
+function_body_length:
+  warning: 50
+  error: 50
+
+cyclomatic_complexity:
+  warning: 10
+  error: 10
+  ignores_case_statements: true

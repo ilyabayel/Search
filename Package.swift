@@ -36,9 +36,16 @@ let package = Package(
             exclude: ["package.json"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // The address field's suggestion rules, ranking and window session.
+        // Search supplies the transport, engine templates and visible rows.
+        .target(
+            name: "SearchSuggestions",
+            path: "Sources/SearchSuggestions",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .executableTarget(
             name: "Search",
-            dependencies: ["SearchPluginAPI"],
+            dependencies: ["SearchPluginAPI", "SearchSuggestions"],
             path: "Sources/Search",
             // Same reasoning as the canvas app next door: the whole interface is
             // main-thread by nature, and Swift 6's strict isolation buys nothing
@@ -60,8 +67,14 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
+            name: "SearchSuggestionsTests",
+            dependencies: ["SearchSuggestions"],
+            path: "Tests/SearchSuggestionsTests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
             name: "SearchTests",
-            dependencies: ["Search", "NoWindows"],
+            dependencies: ["Search", "SearchSuggestions", "NoWindows"],
             path: "Tests/SearchTests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

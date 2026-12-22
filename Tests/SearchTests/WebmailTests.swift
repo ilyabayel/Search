@@ -77,14 +77,14 @@ final class WebmailTests: XCTestCase {
         XCTAssertEqual(draft("mailto:" + many).to.count, MailDraft.maxRecipients)
     }
 
-    func testGmail() {
+    func testGmail() throws {
         let url = Webmail.gmail
             .compose(
                 draft(
                     "mailto:a@example.com,user+tag@example.com?cc=c@example.com&bcc=d@example.com&subject=Hi%20%26%20bye&body=x%3Dy%0D%0Anext%20line%20%2B%20%C3%A9"
                 )
             )
-        XCTAssertTrue(url!.absoluteString.hasPrefix("https://mail.google.com/mail/?view=cm&fs=1&to="))
+        XCTAssertTrue((try XCTUnwrap(url)).absoluteString.hasPrefix("https://mail.google.com/mail/?view=cm&fs=1&to="))
         let q = query(url)
         XCTAssertEqual(q["to"], "a@example.com,user+tag@example.com")
         XCTAssertEqual(q["cc"], "c@example.com")
@@ -92,10 +92,10 @@ final class WebmailTests: XCTestCase {
         XCTAssertEqual(q["su"], "Hi & bye")
         XCTAssertEqual(q["body"], "x=y\nnext line + é")
         // A `+` in an address is %2B, so the server can't read it as a space.
-        XCTAssertTrue(url!.absoluteString.contains("user%2Btag%40example.com"))
+        XCTAssertTrue((try XCTUnwrap(url)).absoluteString.contains("user%2Btag%40example.com"))
     }
 
-    func testNoInjection() {
+    func testNoInjection() throws {
         // Values that try to end their parameter and start another.
         let url = Webmail.outlook.compose(MailDraft(
             to: ["a@example.com&cc=evil@example.com"],
@@ -107,7 +107,7 @@ final class WebmailTests: XCTestCase {
         XCTAssertEqual(q["to"], "a@example.com&cc=evil@example.com")
         XCTAssertEqual(q["subject"], "x&to=evil@example.com#frag")
         XCTAssertEqual(q["body"], "?body=no")
-        XCTAssertNil(url!.fragment)
+        XCTAssertNil((try XCTUnwrap(url)).fragment)
     }
 
     func testOutlookAndFastmail() {
@@ -124,12 +124,14 @@ final class WebmailTests: XCTestCase {
         XCTAssertNil(Webmail.none.compose(d))
     }
 
-    func testProton() {
-        let url = Webmail.proton
-            .compose(draft("mailto:user+tag@example.com?cc=c@example.com&subject=Hi%20%26%20bye&body=a%0D%0Ab"))!
+    func testProton() throws {
+        let url = (try XCTUnwrap(
+            Webmail.proton
+                .compose(draft("mailto:user+tag@example.com?cc=c@example.com&subject=Hi%20%26%20bye&body=a%0D%0Ab"))
+        ))
         XCTAssertTrue(url.absoluteString.hasPrefix("https://mail.proton.me/inbox#mailto=mailto%3A"))
         // Proton decodes the fragment once and reads a mailto: back.
-        let inner = URLComponents(url: url, resolvingAgainstBaseURL: false)!.percentEncodedFragment!
+        let inner = (try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))).percentEncodedFragment!
             .dropFirst("mailto=".count).removingPercentEncoding!
         XCTAssertEqual(
             MailDraft(string: inner),
@@ -137,15 +139,15 @@ final class WebmailTests: XCTestCase {
         )
     }
 
-    func testLengthCap() {
+    func testLengthCap() throws {
         let body = String(repeating: "é and more text ", count: 2000)
         for mail in [Webmail.gmail, .outlook, .fastmail, .proton] {
-            let url = mail.compose(MailDraft(to: ["a@example.com"], subject: "S", body: body))!
+            let url = (try XCTUnwrap(mail.compose(MailDraft(to: ["a@example.com"], subject: "S", body: body))))
             XCTAssertLessThanOrEqual(url.absoluteString.utf8.count, MailDraft.maxLength, mail.rawValue)
             XCTAssertGreaterThan(url.absoluteString.utf8.count, MailDraft.maxLength - 200, mail.rawValue)
         }
         // A short one is never cut.
-        let short = Webmail.gmail.compose(MailDraft(body: "short"))!
+        let short = (try XCTUnwrap(Webmail.gmail.compose(MailDraft(body: "short"))))
         XCTAssertEqual(query(short)["body"], "short")
     }
 }
