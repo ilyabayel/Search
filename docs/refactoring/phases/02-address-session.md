@@ -191,7 +191,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. Implementation has not started. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded. A00's hosted runner check and lint correction remain, and no application code has changed. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -211,7 +211,124 @@ Use one branch and one reversible PR per task, from and into the development for
 
 **Verify and accept** — Failures, counts, commands, host and toolchain are recorded here.
 
-**Rollback** — Revert the documents.
+**Rollback** — Revert the documents and `Tests/field_redraws.py`.
+
+#### A00 evidence
+
+Recorded on 2026-12-22 at `42ecd071`, whose application and test sources are those of `0f5fda5f`. Mac15,6, Apple M3 Pro (11 CPUs, 18 GiB), macOS 27.3 (26C62), Xcode 27.2 (27B52), Swift 6.4.2 (swiftlang-6.4.2.1.9), arm64. SwiftPM debug configuration in a disposable worktree outside the home folder, with the application signed ad hoc. No application code changed.
+
+##### Test inventory
+
+The inventory has 3,410 cases: 3,389 in SearchTests, 17 in SearchSuggestionsTests and 4 in DevToolsFullUnitTests. The two smaller targets passed. SearchTests ran as in Phase 01, in 85 groups of classes, five processes at a time, in 380 s. Of its cases **3,341 passed, 26 were skipped and 22 failed**. None aborted or went unrun. Each failing case then ran alone in a fresh process.
+
+| Failing cases | Alone | Same group again |
+| --- | --- | --- |
+| `AgentTrustTests/testOnlyAlwaysTickedAgainLiftsIt`<br>`AgentTrustTests/testTheSwitchForgetsWhenTurnedOffOrOn`<br>`BookmarkMenuEverywhereTests/testTheDropdownAndTheManagerUseTheBarsMenu`<br>`FollowFileTests/testOnlyTheLookAndLayoutAreReadAgain`<br>`OptInTests/testCardAndWelcomeMarkItShown` | **Failed** | Not repeated |
+| `ExtensionPinnedTabTests/testAnExtensionsPinIsForThisRunOnlyAndNeverSaved`<br>`TabShortcutHintTests/testFoldedGroupHoldingNoPageIsPassedOver`<br>`UpdateNoticeTests/testDrawnOnlyWhileAnUpdateWaits`<br>`SidebarMergeTests/testCarriedThroughWithoutStoppingOnlyMoves`<br>`SidebarMergeTests/testEscapeCallsItOff`<br>`SidebarMergeTests/testHeldOverTheRightOfATabSplitsWithItOnTheRight`<br>`SidebarMergeTests/testMovedAcrossToTheLeftTakesTheLeft`<br>`SidebarMergeTests/testOntoAHalfOfAPairJoinsItBesideThatHalf`<br>`SidebarMergeTests/testSwitchedOffHeldOverAMiddleOnlyMoves`<br>`SidebarMergeTests/testTheMiddleHoldsTheRowsPlace`<br>`SidebarMergeTests/testWithoutSideBySideThePairIsStillMade` | Passed | Failed |
+| `HistoryLoadingTests/testClearDuringLoadingWinsAndTheNextVisitIsKept`<br>`HistoryLoadingTests/testCorruptFileIsQuarantinedBeforeEarlyVisitIsWritten`<br>`HistoryLoadingTests/testEarlyChangesWaitForTheFileAndReplayInOrder`<br>`HistoryLoadingTests/testHistoryInitTiming`<br>`HistoryLoadingTests/testInitReturnsBeforeLoadingAndKeepsAnEarlyVisit`<br>`HistoryLoadingTests/testRetirementDuringLoadingNeverRestoresTheFile` | Passed | Passed, once `.build` existed |
+
+- **The first five are the only failures that reproduce alone.** All five are in the [F00 list](../BASELINE.md#existing-failures). The other 26 cases on that list passed here, including the NewTabFieldFocusTests case and the OmniboxTransitionTests case. They have failed before, so a later failure of one is not by itself new.
+- The next 11 fail when they share a process with the classes in their group. Their classes pass when run alone.
+- **The six HistoryLoadingTests failures came from this worktree, not the application.** Their fixture writes into the checkout's `.build`, which a build with `--scratch-path` never creates. Another test created it later in the run. With `.build` removed all six fail again, and with it present they pass. The commands below create it first, so expect 16 failures from them.
+- None of the 22 belongs to a suite named in the [starting map](#starting-map).
+- Skipped: SPEED_OUT not set (13), no package named by SEARCH_TEST_DEVTOOLS (8), and one each for on-screen tests, a checkout outside the home folder, Claude, Node and a WebKit file pattern.
+
+To tell a new failure from an old one, run the case alone. If it fails and is not one of the first five, treat it as new and check it on `42ecd071`. If it passes alone, run its group on both revisions. Adding a class moves others to different groups, so give both revisions the same list.
+
+<details>
+<summary>Commands</summary>
+
+```sh
+run=$(rtk mktemp -d /tmp/search-a00.XXXXXX)
+rtk git worktree add --detach "$run/src" 42ecd071
+cd "$run/src" || exit 1
+rtk mkdir -p .build
+rtk proxy swift build --product Search --scratch-path ../b
+rtk proxy swift build --build-tests --scratch-path ../b
+rtk sed 's|^SWIFTFLAGS=.*|&; SWIFTFLAGS+=(--scratch-path ../b)|' build.sh > a00-build.sh
+rtk env SEARCH_SIGN_IDENTITY=- bash a00-build.sh debug
+rtk proxy swift test list --skip-build --scratch-path ../b > ../inventory.log
+rtk proxy swift test --skip-build --scratch-path ../b --disable-xctest --filter '^SearchSuggestionsTests\.'
+rtk proxy xcrun xctest ../b/out/Products/Debug/DevToolsFullUnitTests.xctest
+rtk proxy python3 - <<'PYTHON'
+import re, subprocess
+from concurrent.futures import ThreadPoolExecutor
+BUNDLE = "../b/out/Products/Debug/SearchTests.xctest"
+END = re.compile(r"Test Case '-\[SearchTests\.(\S+) (\S+)\]' (passed|failed|skipped)")
+cases = [line.strip().removeprefix("SearchTests.") for line in open("../inventory.log")
+         if line.startswith("SearchTests.")]
+classes = list(dict.fromkeys(case.split("/")[0] for case in cases))
+def run(names):
+    chosen = ",".join(f"SearchTests.{name}" for name in names)
+    out = subprocess.run(["xcrun", "xctest", "-XCTest", chosen, BUNDLE],
+                         capture_output=True, timeout=900)
+    text = (out.stdout + out.stderr).decode(errors="replace")
+    return {f"{suite}/{case}": result for suite, case, result in END.findall(text)}
+with ThreadPoolExecutor(5) as pool:
+    results = {}
+    for part in pool.map(run, [classes[i::85] for i in range(85)]):
+        results.update(part)
+    failing = [case for case in cases if results.get(case) not in ("passed", "skipped")]
+    for case, alone in zip(failing, pool.map(lambda case: run([case]), failing)):
+        print(case, results.get(case, "unrun"), "alone:", alone.get(case, "no result"))
+PYTHON
+```
+
+For the last column, call `run(classes[i::85])` for each group `i` that held a failing case. For a class alone, or a single case, pass its name:
+
+```sh
+rtk proxy xcrun xctest -XCTest SearchTests.SidebarMergeTests ../b/out/Products/Debug/SearchTests.xctest
+```
+
+</details>
+
+##### Redraw counts
+
+`rtk proxy python3 Tests/field_redraws.py` presses each key over three open pages in a hidden debug build, then types one letter and ten more, and reads `bodies` after each step. Suggestions from an engine are off. Three launches of each layout gave identical counts, and so did repeated runs. The probe drives `build/Search.app` in its own checkout and is newer than `42ecd071`, so copy it into a worktree of an older revision. With nothing pressed, every count is zero.
+
+| Step | `content` | `window` | `sidebar` | `tabbar` | `row` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ⌘K, ⌘L or ⌘T, tabs down the side | 2 | 2 | 2 | 0 | 0 |
+| ⌘T on an empty tab, tabs down the side | 2 | 2 | 2 | 0 | 4 |
+| ⌘K, ⌘L or ⌘T, tabs across the top | 2 | 0 | 0 | 2 | 0 |
+| Focus request and one letter, tabs down the side | 1 | 1 | 1 | 0 | 0 |
+| The same on an empty tab | 1 | 1 | 1 | 0 | 2 |
+| Focus request and one letter, tabs across the top | 1 | 0 | 0 | 1 | 0 |
+| Focus request and ten letters, tabs down the side, empty tab included | 1 | 1 | 1 | 0 | 0 |
+| Focus request and ten letters, tabs across the top | 1 | 0 | 0 | 1 | 0 |
+
+The counts with the address bar in sight, where ⌘L appears in it, equal those without it. ⌘T was measured as the floating field in every layout but the empty tab's. Each key also draws `app` once and, with tabs down the side, `map` twice.
+
+One letter and ten cost the same single pass, so **further letters already draw none of the five views**. The pass most likely comes from the focus request the probe makes before typing, which changes a published property of Browser. That request was not measured without a letter. The first letter on an empty tab also draws two rows. With suggestions off, A04 should therefore expect fewer draws for ⌘T, ⌘L and ⌘K, not for typing. The counters do not cover the field and its list, which have none.
+
+##### Field time per key
+
+Field step of the [baseline procedure](../BASELINE.md#hidden-application): `coffee shop near` typed into a fresh hidden world with `SEARCH_MEASURE` on and suggestions off, taking the median time until the run loop rests. Six launches, one at a time, before the test runs. Tab switching and memory follow typing there, so leaving them out does not affect it.
+
+| Launches in order (ms) | Median | Range | Span |
+| --- | ---: | --- | ---: |
+| 2.321, 2.054, 2.004, 2.027, 2.104, 1.935 | 2.041 | 1.935–2.321 | 0.386 |
+
+```sh
+rtk env PYTHONPATH=Tests python3 -u - <<'PYTHON'
+import statistics
+import split_view as sv
+for run in range(6):
+    sv.use(f"a00-{run}")
+    try:
+        sv.setup()
+        sv.launch(measure=True)
+        assert not sv.cmd({"do": "suggest", "on": False})["on"]
+        keys = sv.cmd({"do": "field", "text": "coffee shop near", "type": True})
+        assert keys["typed"] == "coffee shop near"
+        print(statistics.median(k[1] for k in keys["ms"]))
+    finally:
+        sv.quit()
+        sv.wipe()
+PYTHON
+```
+
+The tolerance for later tasks is the F00 baseline's span of **0.501 ms**. Phase 01 ended at 1.997 ms (1.757–2.160), so this is within tolerance of that record. Compare revisions side by side on this Mac, as the baseline requires, rather than against this table alone.
 
 ### A01 · Capture current behavior
 
