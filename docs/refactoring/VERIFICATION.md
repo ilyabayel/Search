@@ -46,7 +46,8 @@ SearchSuggestionsTests target (QueryPolicyTests, SuggestionRankingTests and
 SuggestionSessionTests) with Swift Testing in one process, which needs no
 TestWorld. It then runs each XCTest suite named in the script's `SUITES`
 in its own serial SwiftPM test process. They cover engine suggestions, field
-transitions and, since Phase 02, where the address field's submissions go. Discovery counts are printed for the module and each
+transitions and, since Phase 02, where the address field's submissions go and
+what Escape, focus, splits, extension pages and other windows do to it. Discovery counts are printed for the module and each
 suite. The command
 fails for a build error, an assertion failure, an empty required suite or
 a discrepancy between the discovered and passed cases.
@@ -58,7 +59,7 @@ TestWorld's temporary profile and local update feed. EngineSuggestTests
 constructs endpoint URLs, parses fixtures and exercises the field with a
 loopback HTTP origin and a local rejecting proxy. OmniboxTransitionTests uses
 an `about:blank` page and a fresh profile whose engine suggestions preference
-is off. The submission suites go to a closed loopback port, or to names under
+is off. The other address field suites go to a closed loopback port, or to names under
 the reserved `.example` domain that never resolve.
 
 On macOS 15.4 or newer, the same two-window proxy test also verifies

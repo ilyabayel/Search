@@ -21,6 +21,12 @@ SUITES = (
     "SummonHeldTests",
     "PeekAddressTests",
     "EmptyHalfOpenTabsTests",
+    # Escape, focus, splits, extension pages and windows under the address field.
+    "AddressEscapeTests",
+    "AddressFocusTests",
+    "AddressExtensionPageTests",
+    "AddressPlacesTests",
+    "AddressWindowsTests",
 )
 
 

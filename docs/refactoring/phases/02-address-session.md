@@ -64,7 +64,7 @@ Most of these transitions start outside the field's own keys. The table describe
 | The edited peek goes away | Closed | Cleared |
 | ⌘K dismissed on an empty tab | Closed | Words stay in the field. Rows are recalculated for an address. |
 
-Today `editing` is true on an empty split page and after a switch to a space with an empty tab in front. A01c must confirm that mapping both to Closed changes nothing visible before A03 relies on it.
+Today `editing` is true on an empty split page and after a switch to a space with an empty tab in front. Mapping both to Closed draws the same window, but [changes what three actions do](#closed-on-an-empty-page). A03 states those changes.
 
 ### Commands
 
@@ -101,6 +101,12 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D05 | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
 | D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
 | D07 | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
+| D10 | A letter typed within about 40 ms of ⌘L, ⌘T or ⌘K over a page is selected when the field asks for the keys a second time. The next letter replaces it. | Letters typed early stay, and the next one follows them |
+| D11 | ⌘K pressed twice on an empty tab leaves ⌘K's rows and picked row under the tab's own field. Return then goes to an open tab, even with nothing typed. | The rows are the address field's again, with none picked |
+| D12 | A tab moved into a window whose only tab is an empty one closes that tab, with the words typed in it | An empty tab holding words stays |
+| D13 | When a window's only tab moves to another window, the field stays behind over the new empty tab with its mode and words. A moved empty tab arrives without its words. | The field closes, and an empty tab's words go with it |
+| D14 | "red" in ⌘L, then ⌘K, still offers Reddit. Tab puts the site in tab search and clears the words. | ⌘K offers no site |
+| D15 | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -422,6 +428,95 @@ These hold today and are now protected. Some may surprise whoever writes A02:
 - `shift_return.py`, `new_tab_in_group.py`, `newtab_floating_group.py`, `peek_cmd_l.py` and `field_keys.py` passed in a hidden debug build.
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
 - A full SearchTests run in A00's groups had 17 failures. The five that fail alone are the same five. Eleven others were on A00's list and passed alone. The last, `ShortcutTests/testReboundArrowsMoveCaretInWebInputWithoutNavigating`, passed alone. Its group, which holds none of the suites changed here, failed again when repeated, so it depends on which older classes share a process. After that run only these tests changed, and the full run was not repeated.
+
+**Rollback** — Revert the commit. No application code depends on it.
+
+#### A01c evidence
+
+Recorded on 2026-12-22 on the application sources of `42ecd071`, with the [A00](#a00-evidence) host and toolchain. No application code changed.
+
+**The rest of D06 is confirmed, and D10 to D15 are new.** None is recorded as expected behavior, no committed test asserts them, and each fix brings its own test. The maintainer has not yet confirmed the new ones.
+
+D06 beyond the space switch: ⌘K is up over a page or an empty tab, and a page comes in front without passing through `select`, `newTab` or `submit`. Reproduced with a link from another app (`arrive`), `open` in front, a bookmark, `visit`, a private tab opened on an address, and a closed tab reopened. `editing` becomes false and `summoning` stays true, so ⌃Tab goes to the next tab instead of raising the switcher. `select`, `newTab` and `focusPane` end it. Dismissing, ⌘W, ⌘K again, Return and a clicked row always ended it.
+
+D10 depends on timing. In an offscreen window the first letter was lost in most tries when it came within 40 ms of the key, and never at 80 ms. In a hidden debug build, with keys posted to the app's own queue, it was lost in 2 of 8 tries with ⌘T and in none with ⌘L or ⌘K. An empty tab and an empty split page are not affected.
+
+##### Map
+
+Escape, ⌘W and Tab come from the window's key monitor in App.swift, ⌫ from the field's delegate, and ⌘W also from the menu. AET is short for AddressEscapeTests, AFT for AddressFocusTests, AXT for AddressExtensionPageTests, APT for AddressPlacesTests and AWT for AddressWindowsTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| Escape in `App.take` → direct writes, `dismiss`, `select`, `close` | Escape closes the wrong thing, or a tab with words | PeekAddressTests for one step over a peek, `escape_stops.py`, `new_tab_escape.py` | AET `testEscape…` | Yes |
+| `closeFront` | ⌘W closes the page instead of the field | CloseKeysTests, `field_close.py` | AET `testCommandW…` | Yes |
+| Tab → `lockSiteOffer`, ⌫ → no site | Words are lost, or the wrong site is searched | None for the keys | AET `testTabPuts…`, `testTheOtherTabs…`, `testTabSearchOffersNoSite`, `testDeleteTakes…` | Yes, apart from D14 |
+| `launch`, `edit`, `summon`, `dismiss` → mode, words, rows | Another key's rows, words lost, or the field in the wrong place | `field_keys.py`, in part | APT `testEachKey…`, `testWordsGo…`, `testTheLastKey…`, `testOnlyThePageAddress…`, `testANewTabField…`, `testDismiss…` | Yes, apart from D11 |
+| `focusRequest` → `focus` → `fieldFocused` | The keyboard has no target, or a letter replaces words | NewTabFieldFocusTests, `new_tab_focus.py` | AFT `testEveryWay…`, `testChangingTheKey…`, `testWhatIsSelected…` | Yes, apart from D10 |
+| Key monitor → `holdKey` → `letGo` | First letters go to the page, are lost or arrive out of order | `field_keeps_keys.py` | AFT `testTheFirstLetters…`, `testAnEarlyReturn…`, `testOnlyTyping…`, `testKeysHeld…` | Yes, apart from D10 |
+| `newTab`, `newTab(inGroup:)` → `coverExtensionNewTab`, page loaded → `watchOwnBox` | The field covers the page's own box, never comes, or closes under words | `newtab_extension_focus.py`, `newtab_extension_ownbox.py` | AXT, with a real extension | Yes |
+| `startSplit`, `addPaneToSplit`, `focusPane` | The field is in the wrong half, or keeps its mode or words | EmptyHalfOpenTabsTests in part | APT `testASplit…`, `testAddingAPage…`, `testTheFieldGoesWithTheHalf…` | Yes |
+| `followPeek`, `showPeek`, `closePeek`, `dismissPeek`, `keepPeek`, `openPeekMission` → `putAwayPeekField` | The peek's field edits the page after it, or another field closes | PeekAddressTests in part | APT `testTheFieldGoesWithItsPeek`, `testAPeekGone…`, `testLeavingAPeeksField…` | Yes, apart from D15 |
+| `moveToWindow` → `detach`, `receive` | A field closes or keeps words in the wrong window | None | AWT `testAnEmptyTab…`, `testATabMoved…`, `testAPageMoved…`, `testATabArriving…` | Yes, apart from D12 and D13 |
+| Move to Space → `finishMove` | The same, across spaces | None | AWT `testATabMovedToAnotherSpace` | Yes |
+| `twinsChanged`, `takeLivePage` → `swap` | A change in one window closes the other's field | None | AWT `testTheSameTabs…`, `testAnEmptyTabsWords…`, `testAPageTaken…` | Yes |
+| `Browsers.rehost` | Two browsers trading windows trade fields | None | AWT `testBrowsersTradingWindows…` | Yes |
+| Any field operation → another window | Mode, words, rows, drafts or focus cross over | None | AWT `testNothingDone…`, `testTheNextNewTabField…`, `testKeysAct…`, `testAWalkEnds…`, AFT `testAHeldKey…` | Yes |
+
+**Breaks.** 107 single faults in the paths above were built into a disposable worktree and switched on one at a time. **103 made at least one test in the five suites fail**, and the same build with none switched on passed. The first run found five gaps, in ⌘W after a walk, a draft emptied by Escape, one key pressed over another, a tab arriving over an empty one with words, and ⌘K's rows over an extension's page. The tests were strengthened and those faults then failed. Of the other four, two change nothing: `focus` selecting everything again, which AppKit has just done, and `holdKey` forgetting its request once it has expired. The last two are the two lines after a switch in `Spaces.enter`, which A01b-2 covers.
+
+##### Order of steps
+
+**Escape**, one step a press. The first that applies wins:
+
+1. A tab being renamed or edited.
+2. Over a peek: the picked row, then the field through `dismiss`, then the peek.
+3. The new space card, What's New and the other panels, a message code, sign-in suggestions, the assistant, hiding, capture, review, a site's style and the find bar.
+4. The picked row, unless it is ⌘T's default Open Blank Tab.
+5. The floating sidebar.
+6. On an empty tab, the site, the words and the draft together. ⌘K stays on.
+7. The site tiles, if they have the keys. The press is left to them.
+8. An empty tab without words, or an empty split page: `select` the tab looked at last, then `close`. Never the only tab.
+9. The field over a page, through `dismiss`.
+10. A loading page, if the setting asks for it. Otherwise the press is the page's.
+
+**⌘W**: peeks laid out by Mission Control, ⌘T's field through `dismiss`, a field over a page, the peek, a panel, the picked tabs, the tab. The field goes whole, with its picked row and its site. Escape puts a panel away before the field, and ⌘W the field before a panel, although a comment in `closeFront` says they agree.
+
+| Function | Order |
+| --- | --- |
+| `launch` | Private tab if new tabs are private. Window brought back. Put away if ⌘T is already up. `newTab` if the floating field is off, or over an empty tab, a peek or an extension's new tab page. Words taken from the field, or else the draft. Draft emptied. Bar, review and renaming ended. ⌘K off. Site removed. `editing`, `launching`, then the text, so that the rows are ⌘T's. Focus. |
+| `edit` | Bar or floating field chosen. Put away if ⌘L is already up over a page. Words taken. ⌘K and ⌘T off. Peek chosen, only without words. Text. `editing`, `editingPeek`. Focus. |
+| `summon` | Words taken. Review and renaming ended. ⌘T and the bar off. `summoning`, `summonHeld`, then the text, so that the rows are open tabs. `editing`. Focus. |
+| `dismiss` | ⌘K and the walk off. ⌘T: words kept as the draft, everything closed. A site: removed, and stop. An empty split page: closed with its words. The bar over an empty tab: closed, emptied, and the tab's own field asked to take the keys. An empty tab: stop, words and rows left as they are (D11). A page: closed and emptied. |
+
+##### Closed on an empty page
+
+**The plan's note holds for what is drawn and not for what some actions do.** In an offscreen window, an empty split page and an empty tab reached by a space switch were drawn with `editing` true and then false, with the address bar on and off and the field centred or not. All eight pairs of pictures were identical, and so were `fieldShowing`, `fieldMode`, `fieldOnWindow`, `windowBlankID`, the rows and focus. Closing the field there changes these:
+
+| Action | Today | Closed, as on any other empty tab |
+| --- | --- | --- |
+| Click the address bar | Nothing happens | The bar takes the field. Tried on a split page. |
+| An address loaded into the tab from outside the field, such as by an extension or a coding agent | The empty field stays up over the page | The field goes. Tried by calling `go(to:)`. |
+| ⇧⌘V while the field lacks the keys | Passed to whatever has them | Paste and Go. From reading `App.take` only. |
+
+A click on the empty tab itself already does the same in both. With Double click to rename on, its delayed click is dropped today and would raise the field, from reading `clickedTabOnScreen`. Each change makes these tabs act as other empty tabs do, so Closed looks right for A03. The maintainer decides, and A03's PR states them.
+
+##### Current behavior worth knowing
+
+- ⌘K always has a row picked, so Escape takes two presses. ⌘W takes one.
+- A site costs Escape a press in ⌘L and in `dismiss` on an empty split page. In ⌘T it goes with the field, and on an empty tab Escape clears it with the words.
+- ⌘L and ⌘K keep the site of the field they replace, from reading. ⌘T removes it.
+- Showing the field asks for the keys a second time, from `ContentView`'s `onChange(of: fieldShowing)`. Over a page the second request selects everything in the field again, which is D10.
+- On an extension's new tab page, words carried from ⌘L or ⌘K are dropped.
+- With the same tabs in every window, a page taken from under another window's field leaves that field up there, over the sleeping tab.
+
+##### Results
+
+- `rtk proxy python3 scripts/verify-search` passed 17 module tests and 166 XCTest cases. The five new suites add 70: AET 25, AFT 8, AXT 8, APT 16 and AWT 13. They take about 30 s, half of it in AXT, which waits for real pages, so the hosted job's 20-minute timeout stays as it is.
+- `field_keys.py`, `field_close.py`, `field_keeps_keys.py`, `new_tab_focus.py`, `new_tab_escape.py`, `escape_stops.py`, `peek_cmd_l.py`, `newtab_extension_focus.py` and `newtab_extension_ownbox.py` passed in a hidden debug build. `field_window_keys.py` failed all 6 checks. It expects the field's editor to be an `NSTextView` by name, and it is now an `AddressEditor`. The field had the keys, so the script is out of date.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
+- A full SearchTests run in A00's groups had 16 failures in 3,505 cases, all on A00's list. The five that fail alone are the same five, and the other 11 passed alone.
+
+**Not covered.** The window in these tests is never in front, so no test shows AppKit handing a real key to it. The plan's manual checks after A05 and in A07 remain. To see D10 by hand, start `SEARCH_PROBE=address ./fresh.sh`, open a page, press ⌘T and type two letters as fast as you can, several times. Sometimes only the second letter is left.
 
 **Rollback** — Revert the commit. No application code depends on it.
 
