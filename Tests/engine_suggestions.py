@@ -76,6 +76,13 @@ def sug(action="state", **f):
     return sv.cmd({"do": "suggest", "action": action, **f})
 
 
+def answered(text):
+    """The state once this has been typed and the engine has had time to answer."""
+    field(text, typed=True)
+    time.sleep(0.9)
+    return sug()
+
+
 def kinds(s):
     return [o[1] for o in s["offers"]]
 
@@ -92,7 +99,8 @@ def count():
 def main():
     t = sv.T()
     try:
-        sv.setup()
+        # The address line in sight, so ⌘L can edit there as well as float.
+        sv.setup(**{"address.shown": True})
         for k, v in [("search.engine", "custom"), ("search.custom", f"{BASE}/search?q=%s"),
                      ("search.customSuggest", f"{BASE}/sug?q=%s")]:
             subprocess.run(["defaults", "write", sv.SUITE, k, "-string", v])
@@ -144,6 +152,41 @@ def main():
         s = sug("go")
         where = s["address"] + " " + s["pending"]
         t.ok("Return on a row searches it", "/search?q=coffee%20one" in where, where)
+
+        # The same rows, pick and counters in the address line and floating
+        # over the page (the diagnostics handler's edit, walk, take, esc, state).
+        # Words not searched yet, which history would offer as rows of its own.
+        for floating, words in [(False, "harbour"), (True, "meadow")]:
+            where = "floating" if floating else "inline"
+            sug("esc")
+            s = sug("edit", floating=floating)
+            t.ok(f"{where}: edit raises that field", s["editing"] is True and s["inline"] is not floating, s)
+            c0 = sug()
+            s = answered(words)
+            six = [f"{words} {n}" for n in ["one", "two", "three", "four", "five", "six"]]
+            t.ok(f"{where}: six engine rows, nothing picked", suggested(s) == six and s["picked"] == -1, s)
+            t.ok(f"{where}: one more question asked, none too slow",
+                 (s["asked"], s["tooSlow"]) == (c0["asked"] + 1, c0["tooSlow"]), (c0, s))
+            first = kinds(s).index("suggested")
+            for _ in range(first + 1):
+                w = sug("walk", step=1)
+            t.ok(f"{where}: walk picks the first engine row",
+                 (w["picked"], w["completed"]) == (first, f"{words} one"), w)
+            same = sug()
+            t.ok(f"{where}: state reads without changing anything",
+                 all(same[k] == w[k] for k in ["picked", "completed", "offers", "asked", "cancelled", "tooSlow"]), (w, same))
+            s = sug("esc")
+            t.ok(f"{where}: esc puts away the field and its engine rows",
+                 s["editing"] is False and "suggested" not in kinds(s), s)
+            t.ok(f"{where}: an answered question isn't counted as cancelled",
+                 s["cancelled"] == same["cancelled"], (same, s))
+            sug("edit", floating=floating)
+            s = answered(words)
+            index = kinds(s).index("suggested") + 2
+            url = s["offers"][index][2]
+            t.ok(f"{where}: the row's destination is the engine's search", url == f"{BASE}/search?q={words}%20three", url)
+            s = sug("take", index=index)
+            t.ok(f"{where}: take goes there", url in (s["address"], s["pending"]), s)
 
         # The engine's cookie, and one a page on its host left in the
         # browser's own store, are never sent with a question.

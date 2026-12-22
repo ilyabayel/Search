@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 package final class SuggestionSession {
     static let debounce: Duration = .milliseconds(120)
+    /// An answer later than this is no use to someone typing.
     package nonisolated static let timeoutInterval: TimeInterval = 0.8
     static let timeout: Duration = .seconds(timeoutInterval)
 
@@ -96,6 +97,7 @@ package final class SuggestionSession {
         case timedOut
     }
 
+    /// A copy of the counters. Only the session can change its own.
     package struct Diagnostics {
         package fileprivate(set) var asked = 0
         package fileprivate(set) var cancelled = 0

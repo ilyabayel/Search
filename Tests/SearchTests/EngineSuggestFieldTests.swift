@@ -126,6 +126,73 @@ extension EngineSuggestTests {
         }
     }
 
+    func testAShortcutsWordsStayLocalWhileOtherWordsAreAsked() async throws {
+        let server = try LocalPageServer(["/cats": answer(#"["cats",["cats playing"]]"#)])
+        try await withSuggestionFields(server) { browser in
+            browser.prefs.keywords = [Keyword(keyword: "yt", template: "https://site.example/?q=%s")]
+            let before = server.requests
+            browser.typed = "yt cats"
+            try await Task.sleep(for: .milliseconds(250))
+            XCTAssertEqual(server.requests, before, "a shortcut's words go to its site, not the engine")
+            browser.typed = "cats"
+            try await waitFor { engineRows(browser) == ["cats playing"] }
+            XCTAssertEqual(server.requests, before + ["/cats"])
+        }
+    }
+
+    func testASiteInTheFieldIsAskedOnlyWhenItIsYourEngine() async throws {
+        let server = try LocalPageServer([
+            "/violet": answer(#"["violet",["violet fern"]]"#),
+            "/yt violet": answer(#"["yt violet",["yt violet fern"]]"#),
+        ])
+        try await withSuggestionFields(server) { browser in
+            browser.prefs.keywords = [Keyword(keyword: "yt", template: "https://site.example/?q=%s")]
+            let google = SearchSite(name: "Google", host: "google.com", template: "https://www.google.com/search?q=%s")
+            let reddit = SearchSite(
+                name: "Reddit",
+                host: "reddit.com",
+                template: "https://www.reddit.com/search/?q=%s"
+            )
+            browser.siteChip = google
+            browser.typed = "yt violet"
+            try await waitFor { engineRows(browser) == ["yt violet fern"] }
+            XCTAssertEqual(server.requests.last, "/yt violet", "after a chip, a shortcut's word is only words")
+
+            browser.typed = "violet"
+            try await waitFor { engineRows(browser) == ["violet fern"] }
+            let asked = server.requests
+            browser.siteChip = reddit
+            XCTAssertTrue(engineRows(browser).isEmpty, "one site's rows are no answer for another")
+            try await Task.sleep(for: .milliseconds(250))
+            XCTAssertEqual(server.requests, asked, "words typed to Reddit never go to the engine")
+
+            browser.prefs.engine = .duckduckgo
+            browser.siteChip = google
+            try await Task.sleep(for: .milliseconds(250))
+            XCTAssertEqual(server.requests, asked, "Google in the field isn't your engine")
+        }
+    }
+
+    func testChangingTheSiteCancelsAPendingQuestionOnce() async throws {
+        let pending = DispatchSemaphore(value: 0)
+        defer { pending.signal() }
+        let server = try LocalPageServer([
+            "/violet": answer(#"["violet",["violet fern"]]"#, gate: pending),
+        ])
+        try await withSuggestionFields(server) { browser in
+            let before = server.requests.count
+            browser.typed = "violet"
+            try await waitFor { server.requests.count == before + 1 }
+            let cancelled = browser.suggestionDiagnostics.cancelled
+            browser.siteChip = SearchSite(name: "Other", host: "site.example", template: "https://site.example/?q=%s")
+            XCTAssertEqual(browser.suggestionDiagnostics.cancelled, cancelled + 1)
+            pending.signal()
+            try await Task.sleep(for: .milliseconds(250))
+            XCTAssertEqual(browser.offers.map(\.key), ["violet"])
+            XCTAssertEqual(server.requests.count, before + 1)
+        }
+    }
+
     func testFieldKeepsSiteHistoryFirstAndDeduplicatesEngineRows() async throws {
         let pending = DispatchSemaphore(value: 0)
         defer { pending.signal() }
@@ -258,6 +325,20 @@ extension EngineSuggestTests {
                 }
             }
             XCTAssertEqual(browser.offers.first?.kind, .search)
+
+            // With no test address, the field asks the chosen engine's own.
+            // The route is known by now, and it doesn't fail over.
+            guard session.configuration.proxyConfigurations.allSatisfy({ !$0.allowFailover }) else {
+                return XCTFail("a direct connection could reach the provider")
+            }
+            Store.settings.removeObject(forKey: "suggest.testURL")
+            browser.prefs.engine = .duckduckgo
+            browser.typed = "violet fern"
+            try await waitFor {
+                server.requests.dropFirst(before).contains {
+                    server.header("Host", of: $0)?.contains("duckduckgo.com") == true
+                }
+            }
         }
     }
 

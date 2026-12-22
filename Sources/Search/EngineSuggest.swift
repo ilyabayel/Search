@@ -8,9 +8,6 @@ import SearchSuggestions
 /// looks like an address, a file, an email or a key: those are sent nowhere,
 /// whatever the switch says.
 enum EngineSuggest {
-    /// An answer later than this is no use to someone typing.
-    static let patience = SuggestionSession.timeoutInterval
-
     /// Where each engine answers, OpenSearch's JSON ["words", ["…", …]],
     /// each checked with a real request on 20 Oct 2026. A custom engine has
     /// none we could know unless one is given in Settings › Browsing ›
@@ -60,14 +57,10 @@ enum EngineSuggest {
         return written
     }
 
-    /// The question for these words, or nil when there is nowhere to ask.
+    /// Where this engine is asked, or nil when there is nowhere to ask.
     /// Only ever https — except, in a test run, a fake engine on this Mac
     /// (`suggest.testURL`, or a custom engine's own address, in the test
     /// world's settings).
-    static func url(for words: String, engine: Engine, custom: String = "", test: String? = nil) -> URL? {
-        requestEndpoint(for: engine, custom: custom, test: test)?.url(for: words, expand: Engine.url(for:template:))
-    }
-
     static func requestEndpoint(for engine: Engine, custom: String, test: String?) -> QueryPolicy.Endpoint? {
         guard let template = test ?? endpoint(for: engine, custom: custom) else {
             return nil
@@ -138,8 +131,8 @@ enum EngineSuggest {
         configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = patience
-        configuration.timeoutIntervalForResource = patience
+        configuration.timeoutIntervalForRequest = SuggestionSession.timeoutInterval
+        configuration.timeoutIntervalForResource = SuggestionSession.timeoutInterval
         configuration.httpMaximumConnectionsPerHost = 2
         // What you type goes to the engine the way a page would, or a proxy
         // would be given every word of every address bar question.
@@ -190,7 +183,7 @@ enum EngineSuggester {
             var request = URLRequest(
                 url: question.url,
                 cachePolicy: .reloadIgnoringLocalCacheData,
-                timeoutInterval: EngineSuggest.patience
+                timeoutInterval: SuggestionSession.timeoutInterval
             )
             request.httpShouldHandleCookies = false
             request.setValue("application/json, text/javascript;q=0.9", forHTTPHeaderField: "Accept")

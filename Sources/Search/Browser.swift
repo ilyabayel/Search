@@ -777,9 +777,8 @@ final class Browser: NSObject, ObservableObject {
             guard siteChip != oldValue else {
                 return
             }
-            // What one place suggested, or was searched for, is no answer
-            // for another.
-            endSuggestions()
+            // What one place was searched for is no answer for another. The
+            // suggestion session drops the last site's question and rows.
             pastSearches = nil
             guess()
         }
@@ -14298,6 +14297,7 @@ final class Browser: NSObject, ObservableObject {
     // MARK: - the engine's suggestions
 
     private let suggestionSession = SuggestionSession(request: { EngineSuggester.request($0, then: $1) })
+    /// The session's counters as they stand, for the test-only bench.
     var suggestionDiagnostics: SuggestionSession.Diagnostics {
         suggestionSession.diagnostics
     }
@@ -14320,10 +14320,10 @@ final class Browser: NSObject, ObservableObject {
             .store(in: &bag)
     }
 
-    private func suggestionInput(for text: String) -> SuggestionSession.Input {
+    private func suggestionInput() -> SuggestionSession.Input {
         SuggestionSession.Input(
             policy: QueryPolicy(
-                typed: text,
+                typed: typed,
                 enabled: prefs.engineSuggests,
                 isPrivate: privateWindow || active?.shy == true,
                 isTabSwitcher: summoning,
@@ -14342,21 +14342,16 @@ final class Browser: NSObject, ObservableObject {
                 siteHost: siteChip?.host,
                 siteTemplate: siteChip?.template
             ),
-            isAddress: Address.url(from: text) != nil,
-            matchesShortcut: Keyword.match(text, in: prefs.keywords) != nil,
+            isAddress: Address.url(from: typed) != nil,
+            matchesShortcut: Keyword.match(typed, in: prefs.keywords) != nil,
             host: Engine.bareHost(of:),
             expand: Engine.url(for:template:)
         )
     }
 
-    /// Kept for the existing eligibility characterization tests.
-    func engineQuestion(for typed: String) -> URL? {
-        suggestionInput(for: typed).question
-    }
-
     private func suggestionField() -> SuggestionSession.Field {
         SuggestionSession.Field(
-            input: suggestionInput(for: typed),
+            input: suggestionInput(),
             localKeys: offers.filter { $0.kind != .suggested }.map(\.key),
             picked: picked
         )

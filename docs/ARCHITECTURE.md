@@ -25,7 +25,9 @@ These three types and their values form the SearchSuggestions target, with
 `package` access for Search. Search passes in the operations the target needs:
 Engine's template expansion and host rules and EngineSuggester's transport.
 The network adapter, endpoint catalog and row conversion stay in Search.
-SearchSuggestionsTests uses Swift Testing and does not load Search.
+SearchSuggestionsTests uses Swift Testing and does not load Search. A change
+to an eligibility, ranking or session rule needs only this target and its
+tests. Browser changes only when a rule needs a new fact about the window.
 
 SuggestionRanking owns cached prefix matching, local-key deduplication,
 the engine row limit and the decision to retain a highlighted engine row.
@@ -33,8 +35,11 @@ Browser supplies the current local keys and selection and converts the
 returned words into rows with the current search destination. FieldState
 owns the displayed rows and selection in both field presentations.
 SuggestionSession owns the last compatible answer, debounce, timeout, request
-identity and diagnostics. Browser updates the session when the field changes
-and ends it when the field or window closes or its context changes. The session
+identity and diagnostics. Browser updates the session when the field or its
+site changes and ends it when the field or window closes, or when the tab,
+space, shortcuts or engine settings change under it. The session drops cached answers
+from another context by itself. Browser hands out a read-only copy of the
+counters, which Bench reports on test runs. The session
 checks the current field at dispatch and delivery and uses its latest local
 keys and selection. SuggestionSessionTests exercise these transitions with
 controlled time and a transport that can reply after cancellation.
@@ -76,7 +81,7 @@ These names describe planned responsibilities. A pure function may be enough for
 
 Start with test infrastructure and dependency checks. Then proceed in this order, reviewing the remaining sequence after each major extraction.
 
-1. Extract SuggestionSession. Keep the existing field state and verify privacy, cancellation and ranking.
+1. Extract SuggestionSession. Keep the existing field state and verify privacy, cancellation and ranking. Done in [Phase 01](refactoring/phases/01-suggestions.md#s05-audit-evidence).
 2. Move input handling and commands into AddressSession.
 3. Consolidate settings availability and live reload rules.
 4. Pair WebKit script registration with cleanup in ScriptRegistry.

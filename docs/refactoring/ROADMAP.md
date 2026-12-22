@@ -2,7 +2,7 @@
 
 [Specification](SPEC.md) · [Measurements](BASELINE.md) · [Acceptance](DEFINITION-OF-DONE.md)
 
-All stages are planned. Each row may take multiple independently reversible PRs. Follow this order initially. At each stage review the remaining dependencies and record any change of sequence here.
+Phase 01 is complete locally, and its hosted checks are pending. Later stages are planned. Each row may take multiple independently reversible PRs. Follow this order initially. At each stage review the remaining dependencies and record any change of sequence here.
 
 | Phase | Work | Exit evidence |
 | --- | --- | --- |
@@ -26,4 +26,4 @@ All stages are planned. Each row may take multiple independently reversible PRs.
 3. Attach test results, measured changes and a rollback procedure to the PR. If rollback spans dependent changes, revert consumers first.
 4. At the phase review, repeat the [baseline](BASELINE.md), inspect ownership and apply the [checklist](DEFINITION-OF-DONE.md). Record unresolved risks and detail the next phase using what the migration revealed.
 
-Only phases 00 and 01 are broken down into tasks. Before phase 02, verify whether FieldState can remain the sole source of displayed results and identify which address commands still require window access.
+Only phases 00 and 01 are broken down into tasks. The [Phase 02 handoff](phases/01-suggestions.md#phase-02-handoff) records whether FieldState can remain the sole source of displayed results and which address commands still require window access. The order of the remaining phases is unchanged.

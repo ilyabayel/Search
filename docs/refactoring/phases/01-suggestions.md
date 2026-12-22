@@ -69,7 +69,7 @@ Changing providers, enabling suggestions by default, changing ranking or network
 
 ## Further Notes
 
-**Status** — Planned after the [foundations review](00-foundations.md). One task per reversible PR. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md).
+**Status** — S01–S05 are complete locally. Hosted checks are pending. Started after the [foundations review](00-foundations.md). One task per reversible PR. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md).
 
 ### S01 · Capture current behavior
 
@@ -391,3 +391,146 @@ S03. There is no data or release-packaging change.
 **Verify and accept** — Run the module and focused suites, app build, dependency checks and lint. Exercise the test-only handler's edit, walk, take, esc and state actions in a disposable test run. Confirm consistent selection, URL and counters. Repeat the [baseline](../BASELINE.md) workloads. Document any unverified cases. Verify the original rule changes no longer require editing Browser. Apply the [module checklist](../DEFINITION-OF-DONE.md) and review phase 02.
 
 **Rollback** — Revert cleanup first. If the module itself must be unwound, revert S04 before S03, keeping the characterization tests.
+
+#### S05 audit evidence
+
+Starting revision `1bcd82d8`. The previous stages had already removed the
+engineWords storage and the old request path. This stage removes what only tests
+or repetition kept alive:
+
+| Removed | Now |
+| --- | --- |
+| `Browser.engineQuestion` and its free-text parameter | The session reads the field through one private input |
+| `EngineSuggest.url` | Tests resolve the endpoint the application resolves, `requestEndpoint` |
+| `EngineSuggest.patience` | `SuggestionSession.timeoutInterval` |
+| `endSuggestions` when the site in the field changes | The following update cancels the question and drops the other context's rows |
+
+`EngineSuggest.sendable` stays. It is the adapter that combines Search's address
+recognizer with the module's text rule for the test-only handler and
+EngineSuggestTests, and it holds no rule of its own. The remaining
+`endSuggestions` calls cover changes that no field update follows: the field,
+tab, space, window or preferences changing, and text that starts no question.
+`pastSearches`, the local history read for a site, stays with Browser.
+
+The three tests that called `engineQuestion` now observe requests from the live
+field, inline and floating. They cover shortcuts, a site matching or not matching
+the engine, and a single cancellation when the site changes. The profile-routing
+test also clears the test endpoint and observes the field asking DuckDuckGo's
+own host, through a local proxy that refuses the connection and allows no
+failover. The new site and shortcut tests passed before the removal as well.
+
+`Browser.suggestionDiagnostics` returns a copy of the counters. Their setters are
+private to the session's file. The test-only handler's state now also says
+whether the field is inline. `Tests/engine_suggestions.py`, against a hidden
+debug build in a disposable profile, passed all 54 checks. It drives edit, walk,
+take, esc and state in both presentations and checks rows, selection, destination
+and counters. `Tests/site_search_suggestions.py` passed its 21 checks.
+
+**Rule changes stay out of Browser.** Changing the length limit edited only
+QueryPolicy.swift. The verbose build recompiled that file and relinked Search,
+and restoring it restored the binary's hash. An eligibility, ranking or session
+rule needs only the module and its tests. A rule that needs a new fact about the
+window still needs Browser to supply it, and answer parsing and the endpoint
+catalog remain in EngineSuggest.
+
+##### Measurements
+
+2026-12-22 UTC on the F00 Mac, with Xcode 27.2, Swift 6.4.2 and arm64. Before is
+`65491018`, the revision F00 measured, rebuilt for this comparison. After is this
+change. Timed work ran one job at a time, alternating revisions.
+
+| Revision and workload | Before, median (range) | After, median (range) | Interpretation |
+| --- | --- | --- | --- |
+| Clean Search build (s) | 80.35 (79.84–83.99) | 78.62 (77.97–84.99) | No regression. Lint checks overlapped the slowest after sample. |
+| Incremental build after a rule edit (s) | 25.20 (24.49–25.27) | 1.08 (1.08–1.11) | The rule no longer recompiles Search |
+| Test build, one sample (s) | 108.55 | 95.82 | One sample, no conclusion |
+| Focused XCTest (s) | 8.239, 22 tests | 29.494, 32 tests | Not comparable. The added tests wait for loopback replies. |
+| Field rest per key (ms), six launches | 2.008 (1.966–2.110) | 1.997 (1.757–2.160) | No difference |
+| Tab selection (ms), six launches | 5.986 (5.683–6.383) | 6.161 (6.033–6.260) | No reproducible regression, see below |
+| Search footprint (MiB), six launches | 58.759 (58.517–58.876) | 58.838 (58.517–59.032) | Within the baseline span |
+
+The first three launches put tab selection 0.386 ms slower, just above the
+0.367 ms investigation tolerance. The series repeated in reverse order gave
+0.112 ms, and the ranges of all six overlap. The Instruments SwiftUI trace and
+visible first paint were not measured, so nothing is claimed about either.
+
+Search still has 308 top-level files and 50 that extend Browser. Browser.swift
+has 18,339 lines, against 18,326 at F00, and 83 `@Published` properties at both.
+The phase moved the rules and request state out, not the size of the file.
+
+##### Verification
+
+`rtk proxy python3 scripts/verify-search` built SearchSuggestions, Search and
+the tests, then passed 17 module tests and 32 integration tests.
+EngineSuggestTests, SuggestionRowWordsTests and OmniboxTransitionTests took
+21.658 s, 0.024 s and 8.214 s. The first grew by about 3.7 s over S04 with the
+live-field cases. The separate extension-owner test, dependency boundaries (nine
+targets), 18 script tests, SwiftLint and SwiftFormat passed with the lint
+baseline unchanged. The complexity report has no new findings.
+
+The full SearchTests inventory has 3,279 cases, run in 85 groups, five processes
+at a time, in under seven minutes. Of these 3,238 passed, 25 were skipped and 13
+failed. Ten failures were recorded in earlier runs. The other three,
+`NarrowColumnTests/testLongTitleEndsAsNearTheRightAsTheIconStartsOnTheLeft`,
+`TabGroupDropTests/testPositionalMovesAndSourceCleanup` and
+`TwinsTests/testTwoWindowsListTheSameTabs`, passed in fresh processes. The four
+DevToolsFullUnitTests passed. Afterwards only the test-only handler's state
+changed. The verification script, both probes and the two Bench suites passed again.
+
+The remaining three cases, all of BookmarksAfterHistoryTests, abort when the
+class runs alone and pass after another suite in the same process. The class
+never calls `TestWorld.enter`, so alone it runs outside the test world.
+`65491018` aborts identically. This is an existing defect to fix separately.
+
+##### Module checklist
+
+| Item | Evidence |
+| --- | --- |
+| One owner per mutable fact | The session owns the cached answer, pending request and counters. FieldState owns the displayed rows and selection. Browser owns the field's facts and past site searches. |
+| Explicit dependencies | The session receives values, a transport and a schedule. No Browser or Tab is passed. The target depends on nothing. |
+| Isolated rules, integrated adapters | 17 module tests load no Search code. EngineSuggestTests covers the transport, privacy cases and both presentations. |
+| Cancellation, stale results, repeated cleanup | SuggestionSessionTests, including replies delivered after cancellation and repeated end |
+| Final interface used by all callers | No forwarding remains. Bench and tests read the same diagnostics copy. |
+| Required checks | Passed locally. **Hosted CI has not run**, and the branch-protection setup from Phase 00 is still pending. |
+| Audit repeated | This section |
+
+Remaining risks: the full suite is not yet a reliable gate, hosted timings are
+unknown, and the per-request cookie flag and refused authentication challenges
+are still checked by inspection only.
+
+##### Rollback order
+
+Revert S05 first, then S04, then S03, one commit at a time. Each leaves a working
+application and no user data to migrate. Reverting S05 restores `engineQuestion`
+with the tests that call it. Keep the S01 characterization. In a
+disposable checkout, reverting S04 and then S03 from `1bcd82d8` applied cleanly
+and restored each parent's tree exactly.
+
+##### Phase 02 handoff
+
+The [roadmap](../ROADMAP.md) asks two questions before AddressSession starts.
+
+**Can FieldState remain the sole source of displayed results?** Yes for the
+address field in both presentations and the tab switcher, whose rows all pass
+through `offers` and `picked`. Three things need settling first:
+
+- App.swift and HomeTiles write `picked` directly, and Escape clears the field
+  by writing `picked`, `typed` and `siteChip` in turn. Give these commands before
+  moving the state.
+- The field in a tab keeps its own `tabOffers` and `tabPicked`, though it shares
+  `placeOffers`. The launcher
+  panel also keeps its own rows and pick. Decide whether each becomes another
+  AddressSession or stays apart.
+- `typed` recalculates the rows in its setter, so assignment order matters.
+  Characterize the order in `dismiss`, `summon` and `edit` before changing it.
+
+**Which address commands still need the window?**
+
+| Can move to AddressSession | Needs an operation from the window |
+| --- | --- |
+| Interpreting text, completion, walking rows, the site in the field, choosing the destination | Selecting or filling a tab, opening beside or in front, going to a peek, closing an empty split page |
+| Resetting the field's mode and draft | Focus requests, showing internal pages, running commands, handing a link to another application |
+
+Start by having `submit` return the chosen destination as a value and leaving the
+window to carry it out. SuggestionSession should then move under AddressSession
+unchanged.
