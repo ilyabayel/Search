@@ -21,6 +21,11 @@ SUITES = (
     "SummonHeldTests",
     "PeekAddressTests",
     "EmptyHalfOpenTabsTests",
+    # Which words an empty tab keeps, and which tabs are used again or closed.
+    "TabDraftTests",
+    "NewTabAndEscapeTests",
+    "LastTabNewTabTests",
+    "NewTabsPrivateTests",
 )
 
 
