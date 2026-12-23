@@ -605,6 +605,63 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// ⌘Return in ⌘T goes to the front, in no group, with a site as without.
+    func testD07CommandReturnWithASiteOpensInFrontInNoGroup() throws {
+        let field = try RaisedField(.newTab)
+        defer { field.close() }
+        field.type("otters", in: RaisedField.site)
+        field.go(.command)
+        field.assertWent(.newTab(front: true, grouped: false), to: "http://127.0.0.1:9/site?q=otters")
+        XCTAssertNil(field.browser.siteChip)
+    }
+
+    /// Searched for on the site, an address is no address typed, nor a guess.
+    func testD07AnAddressAfterASiteIsSearchedForThere() throws {
+        for typed in ["fresh.example", "https://fresh.example"] {
+            let field = try RaisedField(.newTab)
+            defer { field.close() }
+            field.type(typed, in: RaisedField.site)
+            let url = try XCTUnwrap(RaisedField.site.url(for: typed))
+            field.go(.command)
+            field.assertWent(.newTab(front: true, grouped: false), to: url.absoluteString, typed)
+            XCTAssertNil(field.landed.typedAddress, typed)
+            XCTAssertNil(field.landed.httpsGuess, typed)
+            XCTAssertTrue(retries(field.landed, url), "\(typed): no guess")
+        }
+    }
+
+    /// A row walked to is passed over, as without a site.
+    func testD07CommandReturnWithASitePassesOverThePickedRow() throws {
+        let field = try RaisedField(.newTab)
+        defer { field.close() }
+        // Its past searches are read from the history of its own host.
+        let site = SearchSite(name: "Site", host: "127.0.0.1", template: RaisedField.site.template)
+        let past = try XCTUnwrap(site.url(for: "otters at sea"))
+        field.browser.history.record(past, title: "Otters at sea")
+        defer { field.browser.history.forget(History.identity(for: past)) }
+        field.type("otters", in: site)
+        field.browser.picked = try XCTUnwrap(field.browser.offers.firstIndex { $0.url == past })
+        field.go(.command)
+        field.assertWent(.newTab(front: true, grouped: false), to: "http://127.0.0.1:9/site?q=otters")
+    }
+
+    func testD07TheGroupTheFieldWasRaisedForGetsTheSitesTab() throws {
+        let field = try RaisedField(.pageAddress)
+        defer { field.close() }
+        let browser = field.browser
+        browser.dismiss()
+        let group = browser.addTabGroup(containing: field.other)
+        browser.select(field.home)
+        browser.newTab(inGroup: group)
+        XCTAssertTrue(browser.launching)
+        field.type("otters", in: RaisedField.site)
+        field.go(.command)
+        let made = try XCTUnwrap(field.newTabs.first)
+        XCTAssertEqual(made.address?.absoluteString, "http://127.0.0.1:9/site?q=otters")
+        XCTAssertEqual(browser.activeID, made.id)
+        XCTAssertEqual(browser.tabs.filter { $0.groupID == group }.map(\.id), [field.other.id, made.id])
+    }
+
     // MARK: - ⌘ let go of
 
     /// ⌘K pressed once and let go: the list stays, nothing is picked for you.
