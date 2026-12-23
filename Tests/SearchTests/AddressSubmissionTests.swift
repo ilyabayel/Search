@@ -570,6 +570,41 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertNil(field.browser.siteChip)
     }
 
+    /// ⌘Return with a site in ⌘L or ⌘K, and ⇧⌘Return in any field: a tab in
+    /// the page's group, as for an address.
+    func testTheSiteInTheFieldGetsTheWordsInATabOfTheirOwn() throws {
+        for (mode, way, front) in [
+            (Mode.pageAddress, Way.command, false),
+            (.pageAddress, .shiftCommand, true),
+            (.tabSearch, .command, false),
+            (.newTab, .shiftCommand, true),
+        ] {
+            let field = try RaisedField(mode)
+            defer { field.close() }
+            field.type("otters", in: RaisedField.site)
+            field.go(way)
+            field.assertWent(
+                .newTab(front: front, grouped: true),
+                to: "http://127.0.0.1:9/site?q=otters",
+                "\(mode) \(way)"
+            )
+            XCTAssertNil(field.browser.siteChip, "\(mode) \(way)")
+        }
+    }
+
+    func testASiteWithNothingTypedIsRefused() throws {
+        for (mode, way) in [(Mode.pageAddress, Way.command), (.newTab, .plain), (.newTab, .command)] {
+            let field = try RaisedField(mode)
+            defer { field.close() }
+            field.type("", in: RaisedField.site)
+            let refusals = field.browser.refusals
+            field.go(way)
+            XCTAssertEqual(field.browser.refusals, refusals + 1, "\(mode) \(way)")
+            XCTAssertEqual(field.browser.siteChip, RaisedField.site, "\(mode) \(way)")
+            field.assertStayed(typed: "")
+        }
+    }
+
     // MARK: - ⌘ let go of
 
     /// ⌘K pressed once and let go: the list stays, nothing is picked for you.
@@ -749,6 +784,13 @@ final class AddressSubmissionTests: XCTestCase {
         /// The tab the field sent somewhere.
         var landed: Search.Tab {
             newTabs.first ?? here
+        }
+
+        /// Words typed after a site locked in the field.
+        func type(_ words: String, in site: SearchSite) {
+            browser.typed = ""
+            browser.siteChip = site
+            browser.typed = words
         }
 
         func go(_ way: Way) {
