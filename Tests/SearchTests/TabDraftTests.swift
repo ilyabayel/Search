@@ -361,6 +361,22 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    /// ⌘L's or ⌘T's field, up over the page before it.
+    func testAPageOpenedInFrontPutsTheFieldAway() throws {
+        for raise in [{ (browser: Browser) in browser.edit() }, { $0.launch() }] {
+            try withWindow(floating: true) { browser, home in
+                raise(browser)
+                browser.typed = "unfinished"
+                XCTAssertTrue(browser.editing)
+                browser.open(next, foreground: true)
+                XCTAssertNotEqual(browser.activeID, home.id)
+                XCTAssertFalse(browser.fieldShowing)
+                XCTAssertFalse(browser.launching)
+                XCTAssertEqual(browser.typed, "")
+            }
+        }
+    }
+
     // MARK: - tabs used again, and closed
 
     func testATabHoldingWordsIsNotUsedAgain() throws {
