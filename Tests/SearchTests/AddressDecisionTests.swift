@@ -1,7 +1,7 @@
 import XCTest
 @testable import Search
 
-/// Where Return, ⌘Return and ⇧⌘Return go, decided from values alone: no
+/// Where Return, ⌘Return, ⇧⌘Return, ⇧Return and a clicked row go, decided from values alone: no
 /// window, no tab, nothing opened. What the window does with each answer is
 /// in AddressSubmissionTests.
 @MainActor
@@ -163,6 +163,99 @@ final class AddressDecisionTests: XCTestCase {
         XCTAssertEqual(field.decision(for: .command), .open(search, .newTab(group: nil), .chosen))
     }
 
+    // MARK: - a clicked row
+
+    func testARowClickedGoesWhereTheFieldWasRaisedFor() {
+        let group = UUID()
+        for (purpose, overPage, overPeek, place) in Self.places(group) {
+            var field = submission("otters", purpose)
+            (field.overPage, field.overPeek) = (overPage, overPeek)
+            XCTAssertEqual(
+                field.decision(forClicked: row(.visited)),
+                .open(visited, place, .chosen),
+                "\(purpose), over a page: \(overPage), a peek: \(overPeek)"
+            )
+        }
+    }
+
+    /// Nor do a command on top, the ending, a site or an empty ⌘K matter.
+    func testARowClickedPassesOverAllElseInTheField() {
+        for words in ["", "vnc://127.0.0.1"] {
+            var field = submission(words, .tabSearch)
+            field.rows = [row(.command(.history)), row(.visited)]
+            field.picked = 0
+            field.ending = "mple"
+            field.site = site
+            field.otherApp = { URL(string: $0) }
+            XCTAssertEqual(
+                field.decision(forClicked: field.rows[1]),
+                .open(visited, .newTab(group: nil), .chosen),
+                words
+            )
+        }
+    }
+
+    func testAnOpenTabClickedIsGoneToOrBroughtIntoThePair() {
+        var field = submission("other", .tabSearch)
+        XCTAssertEqual(field.decision(forClicked: open(tab)), .open(visited, .newTab(group: nil), .chosen), "closed")
+        field.openTabs = [tab]
+        XCTAssertEqual(field.decision(forClicked: open(tab)), .goTo(tab))
+        field.tabsForEmptyHalf = [tab]
+        XCTAssertEqual(field.decision(forClicked: open(tab)), .fillEmptyHalf(with: tab))
+    }
+
+    func testACommandOrSearchsOwnPageClicked() {
+        let field = submission("history")
+        XCTAssertEqual(field.decision(forClicked: row(.command(.history))), .run(.history))
+        XCTAssertEqual(field.decision(forClicked: row(.command(.openBlankTab))), .run(.openBlankTab))
+        let settings = Suggestion(
+            key: "settings",
+            title: "",
+            url: Self.address("search://settings/privacy"),
+            kind: .known
+        )
+        XCTAssertEqual(field.decision(forClicked: settings), .show(InternalPage(.settings, "privacy")))
+    }
+
+    // MARK: - ⇧Return
+
+    func testShiftReturnGoesWhereTheFieldWasRaisedFor() {
+        let search = Self.address("http://127.0.0.1:9/shift?q=fresh.example")
+        for (purpose, overPage, overPeek, place) in Self.places(UUID()) {
+            var field = submission("fresh.example", purpose)
+            (field.overPage, field.overPeek) = (overPage, overPeek)
+            XCTAssertEqual(
+                field.decision(searchingWith: Self.shiftEngine),
+                .open(search, place, .chosen),
+                "\(purpose), over a page: \(overPage), a peek: \(overPeek)"
+            )
+        }
+    }
+
+    func testShiftReturnTakesTheWordsAlone() {
+        var field = submission("otters")
+        field.rows = [row(.command(.history)), open(tab)]
+        field.openTabs = [tab]
+        field.picked = 1
+        field.ending = "pool"
+        field.site = site
+        XCTAssertEqual(
+            field.decision(searchingWith: Self.shiftEngine),
+            .open(Self.address("http://127.0.0.1:9/shift?q=otters"), .tabInFront, .chosen)
+        )
+    }
+
+    /// ⌘K too, where Return with nothing typed puts the field away.
+    func testShiftReturnWithNothingTypedIsRefused() {
+        for purpose in [AddressSubmission.Purpose.pageAddress, .newTab(group: nil), .tabSearch] {
+            XCTAssertEqual(
+                submission(" ", purpose).decision(searchingWith: Self.shiftEngine),
+                .refuse,
+                "\(purpose)"
+            )
+        }
+    }
+
     // MARK: - an open tab
 
     func testAnOpenTabPickedIsGoneTo() {
@@ -272,6 +365,26 @@ final class AddressDecisionTests: XCTestCase {
     }
 
     // MARK: - the values
+
+    /// Where each field, over a page or a peek, sends what is chosen in it.
+    private static func places(
+        _ group: UUID
+    ) -> [(AddressSubmission.Purpose, overPage: Bool, overPeek: Bool, AddressDecision.Place)] {
+        [
+            (.pageAddress, true, false, .tabInFront),
+            (.pageAddress, false, false, .tabInFront),
+            (.pageAddress, true, true, .peek),
+            (.newTab(group: nil), true, false, .newTab(group: nil)),
+            (.newTab(group: group), true, false, .newTab(group: group)),
+            (.tabSearch, true, false, .newTab(group: nil)),
+            (.tabSearch, true, true, .newTab(group: nil)),
+            (.tabSearch, false, false, .tabInFront),
+        ]
+    }
+
+    private static func shiftEngine(_ words: String) -> URL? {
+        Engine.url(for: words, template: "http://127.0.0.1:9/shift?q=%s")
+    }
 
     /// The field over a page, in a window with no tab open but that one.
     private func submission(_ typed: String, _ purpose: AddressSubmission.Purpose = .pageAddress) -> AddressSubmission {

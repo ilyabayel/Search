@@ -40,8 +40,8 @@ enum AddressDecision: Equatable {
     }
 }
 
-/// What is in the address field as a key is pressed, and the rules for where
-/// that key takes it. Deciding changes nothing.
+/// What is in the address field as a key is pressed or a row clicked, and the
+/// rules for where that takes it. Deciding changes nothing.
 @MainActor
 struct AddressSubmission {
     /// What the field was raised for.
@@ -83,9 +83,8 @@ struct AddressSubmission {
         if takesWordsAlone(key) {
             return wordsAlone()
         }
-        // A page already open is switched to, not opened again.
-        if let id = pickedRow?.tab, openTabs.contains(id) {
-            return key == .plain && tabsForEmptyHalf.contains(id) ? .fillEmptyHalf(with: id) : .goTo(id)
+        if let decision = pickedRow.flatMap({ switching(to: $0, for: key) }) {
+            return decision
         }
         // ⌘K proposes only pages you have open, but takes an address or words
         // too: the fields look alike, and a Return that quietly does nothing
@@ -96,8 +95,8 @@ struct AddressSubmission {
         // The row the arrow keys chose, or else the top one: a command is
         // only ever on top, and there it is what Return does. Walked past,
         // Return goes where it always went.
-        if case .command(let command) = (pickedRow ?? rows.first)?.kind {
-            return command == .openBlankTab && key != .plain ? .nothing : .run(command)
+        if let decision = (pickedRow ?? rows.first).flatMap({ running($0, for: key) }) {
+            return decision
         }
         // vnc://, ssh://, an app's own link: typed for the app that opens
         // it, as Safari does (#1473), not searched for.
@@ -110,10 +109,40 @@ struct AddressSubmission {
         return going(to: url, place(for: key), origin)
     }
 
+    /// A row clicked in the list goes where Return on it would. The row the
+    /// arrow keys walked to, the ending and the words have no say.
+    func decision(forClicked row: Suggestion) -> AddressDecision {
+        switching(to: row, for: .plain)
+            ?? running(row, for: .plain)
+            ?? going(to: row.url, place(for: .plain), .chosen)
+    }
+
+    /// ⇧Return: exactly what was typed, searched for with an engine of its own
+    /// where Return would go. The row picked, the ending, a site in the field
+    /// and a site shortcut are all passed over.
+    func decision(searchingWith engine: (String) -> URL?) -> AddressDecision {
+        engine(typed).map { going(to: $0, place(for: .plain), .chosen) } ?? .refuse
+    }
+
     /// An explicit address skips draft completion, commands and site searches,
     /// but goes where Return would send an address from this field.
     func decision(toOpen address: URL) -> AddressDecision {
         .open(address, place(for: .plain), .typed)
+    }
+
+    /// A page already open is switched to, not opened again.
+    private func switching(to row: Suggestion, for key: Key) -> AddressDecision? {
+        guard let id = row.tab, openTabs.contains(id) else {
+            return nil
+        }
+        return key == .plain && tabsForEmptyHalf.contains(id) ? .fillEmptyHalf(with: id) : .goTo(id)
+    }
+
+    private func running(_ row: Suggestion, for key: Key) -> AddressDecision? {
+        guard case .command(let command) = row.kind else {
+            return nil
+        }
+        return command == .openBlankTab && key != .plain ? .nothing : .run(command)
     }
 
     /// ⌘Return in ⌘T's floating field: exactly what is in the field, in a tab

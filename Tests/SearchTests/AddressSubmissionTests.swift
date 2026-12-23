@@ -841,6 +841,26 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// The tab goes elsewhere before the address typed in it has answered.
+    func testAClickAndShiftReturnForgetTheAddressTypedBefore() throws {
+        for clicked in [true, false] {
+            let field = try RaisedField(.pageAddress)
+            defer { field.close() }
+            field.browser.typed = "fresh.example/story"
+            field.browser.submit()
+            XCTAssertEqual(field.home.httpsGuess, RaisedField.fresh)
+            field.browser.edit()
+            field.browser.typed = "kettlebell"
+            if clicked {
+                field.browser.take(try XCTUnwrap(field.browser.offers.first { $0.url == RaisedField.visited }))
+            } else {
+                XCTAssertTrue(field.browser.submitToShiftEngine())
+            }
+            XCTAssertNil(field.home.typedAddress, "clicked: \(clicked)")
+            XCTAssertNil(field.home.httpsGuess, "clicked: \(clicked)")
+        }
+    }
+
     func testAPrivateTabKeepsNoTypedAddress() throws {
         let field = try RaisedField(.pageAddress)
         defer { field.close() }
@@ -913,6 +933,29 @@ final class AddressSubmissionTests: XCTestCase {
                 XCTAssertEqual(field.newTabs.count, 1, "\(mode) \(words) \(way)")
                 XCTAssertEqual(field.home.address, RaisedField.page, "\(mode) \(words) \(way)")
                 XCTAssertFalse(field.browser.launching)
+            }
+        }
+    }
+
+    /// In ⌘K its address is a row, and a click on it goes where Return does:
+    /// the page's own tab, not the empty one or the page in front.
+    func testAnInternalPageClickedIsShownInItsOwnTab() throws {
+        for mode in [Mode.tabSearch, .tabSearchOnEmptyTab] {
+            for clicked in [true, false] {
+                let message = "\(mode), clicked: \(clicked)"
+                let field = try RaisedField(mode)
+                defer { field.close() }
+                let front = field.browser.activeID
+                field.browser.typed = "search://history"
+                if clicked {
+                    field.browser.take(try XCTUnwrap(field.browser.offers.first))
+                } else {
+                    field.browser.submit()
+                }
+                XCTAssertEqual(field.browser.active?.page?.kind, .history, message)
+                XCTAssertEqual(field.newTabs.map(\.id), [field.browser.activeID], message)
+                XCTAssertTrue(field.browser.tabs.contains { $0.id == front && $0.page == nil }, message)
+                field.assertFieldGone(message)
             }
         }
     }

@@ -55,13 +55,12 @@ in front. Words that picked a tab or ran a command are used up, and no draft is 
 (`spendingWords`).
 
 [AddressSubmission](../Sources/Search/Features/AddressField/AddressSubmission.swift)
-decides where Return, ⌘Return, ⇧⌘Return and Paste and Go take the field's words. It is
+decides where Return, ⌘Return, ⇧⌘Return, ⇧Return, Paste and Go and a clicked row lead. It is
 a value: Browser fills it with what is in the field and facts about the tabs, and gets back
 an AddressDecision that names the tab, its group and whether the address was typed or
 guessed. Deciding changes nothing. Browser's `carryOut` opens, selects or runs what was
-decided and leaves the field as that operation needs. ⇧Return and a clicked row still
-have rules of their own in Browser. AddressDecisionTests exercise the rules without a
-window. `destination(for:site:)` takes the site in the field from its caller.
+decided and leaves the field as that operation needs. AddressDecisionTests exercise the
+rules without a window. `destination(for:site:)` takes the site in the field from its caller.
 
 [Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
 taps and system sounds, and makes none on a test run, where it also stops AppKit's

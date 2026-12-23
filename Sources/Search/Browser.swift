@@ -14888,32 +14888,7 @@ final class Browser: NSObject, ObservableObject {
     /// same question but must not share an answer: a list that appears under a
     /// resting cursor would otherwise rewrite the field before you had moved.
     func take(_ offer: Suggestion) {
-        // ⌘K's own last row, chosen with the pointer: a new tab, as Return.
-        let aside = summoning && active?.isBlank == false
-        var words = ""
-        summoning = false
-        if case .command(let command) = offer.kind {
-            words = spendingWords { command.run(on: self) }
-        } else if let id = offer.tab, let tab = tabs.first(where: { $0.id == id }) {
-            // From the empty page of a pair, as Return takes it (submit):
-            // that tab comes into the pair.
-            if let blank = active,
-               blank.isBlank,
-               split(for: blank) != nil,
-               tab.shy == blank.shy,
-               split(for: tab)?.contains(blank.id) != true {
-                fill(blank, with: tab)
-            } else {
-                spendingWords { select(tab, taking: true) }
-            }
-        } else if launching || aside {
-            open(offer.url, foreground: true, from: active, loose: true, group: launchGroup)
-        } else {
-            pageOfField?.go(to: offer.url)
-        }
-        editing = false
-        typed = words
-        picked = nil
+        carryOut(addressSubmission.decision(forClicked: offer))
     }
 
     /// A backspace means the ending was not wanted. Recomputing it on the very
@@ -15006,12 +14981,6 @@ final class Browser: NSObject, ObservableObject {
         focusRequest += 1
     }
 
-    /// The page ⌘L's field, or an empty tab's, changes: the peek it was
-    /// raised over, or else the tab in front.
-    private var pageOfField: Tab? {
-        editingPeek && peekInFront ? peekTab : active ?? tabs.first
-    }
-
     func dismiss() {
         summoning = false
         cycling = false
@@ -15054,33 +15023,21 @@ final class Browser: NSObject, ObservableObject {
     }
 
     /// Shift-Return, once Settings › Browsing › Shift-Return searches with
-    /// has an engine (#848): exactly what was typed, searched there. The
-    /// row picked, the ending offered, a site in the field and a site
-    /// shortcut are all passed over — the words go as they are, the way a
-    /// search for an address someone typed would. False, with none chosen,
-    /// leaves the key to Return.
+    /// has an engine (#848). False, with none chosen, leaves the key to
+    /// Return.
     @discardableResult
     func submitToShiftEngine() -> Bool {
         guard let engine = prefs.shiftEngine else {
             return false
         }
-        guard let url = Engine.url(for: typed, template: engine.template(custom: prefs.shiftCustom)) else {
+        let template = engine.template(custom: prefs.shiftCustom)
+        let decision = addressSubmission.decision(searchingWith: { Engine.url(for: $0, template: template) })
+        guard decision != .refuse else {
+            // Unlike Return refused, it leaves ⌘K's list up (see carryOut).
             refusals += 1
             return true
         }
-        let fromSwitcher = summoning && active?.isBlank == false
-        summoning = false
-        siteChip = nil
-        picked = nil
-        if launching || fromSwitcher {
-            // The floating new tab, or ⌘K over a page, as Return: a tab of
-            // its own.
-            open(url, foreground: true, from: active, loose: true, group: launchGroup)
-        } else {
-            pageOfField?.go(to: url)
-        }
-        editing = false
-        typed = ""
+        carryOut(decision)
         return true
     }
 

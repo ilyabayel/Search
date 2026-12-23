@@ -206,7 +206,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07 and D16 are fixed. A02 has begun: [Return's destination is a value](#a02a-evidence), and ⇧Return and clicks follow. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07 and D16 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1088,6 +1088,56 @@ The three tests that recorded the old behavior for A02a now expect the new one, 
 - Dependency boundaries, SwiftFormat and strict SwiftLint passed. The full SearchTests run was not repeated.
 
 **Rollback** — Revert the fix with its tests. No saved data changes.
+
+#### A02b evidence
+
+Ticket 24, done on 2026-12-23 on top of `16ef95e5`, with the [A00](#a00-evidence) host and toolchain. It finishes A02.
+
+`take` and `submitToShiftEngine` now ask `AddressSubmission` and hand the answer to `carryOut`. Their own rules and `pageOfField` are gone. `decision(forClicked:)` shares the rules for an open tab, a command and a page with Return on that row. `decision(searchingWith:)` takes ⇧Return's engine as an operation.
+
+| What changes | Before | After |
+| --- | --- | --- |
+| ⌘K on an empty tab, a click on the address of one of Search's own pages | The page loads in the empty tab, even with that page open elsewhere | It is shown in its own tab, as for Return. The empty tab stays, and from a private window the page opens in a regular one. |
+| ⌘L, an address typed, then a click or ⇧Return in the same tab before it answers | The tab kept the typed address and its fallback to http | Both are forgotten, as for a row Return takes |
+
+Both follow from sharing Return's rules, which the ticket asks for. They are not in the list of defects. The second shows only if the address typed first is still loading, so the changelog names the first alone.
+
+##### Map
+
+Caller of `take`: a click on a row in Omnibox.swift. Of `submitToShiftEngine`: ⇧Return and ⇧Enter in App.swift. The test-only Bench also calls `take`. The launcher's functions of the same names are its own. ADT is AddressDecisionTests, AST AddressSubmissionTests, ASKT AddressSubmissionKeysTests, TDT TabDraftTests and APT AddressPrivacyTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| Click, ⇧Return → destination in each mode, over a page, an empty tab or a peek | The wrong page is replaced | AST `testAPlaceClicked…`, `testShiftReturn…`, `testD03…`, `testD04…` | ADT `testARowClickedGoesWhereTheFieldWasRaisedFor`, `testShiftReturnGoesWhereTheFieldWasRaisedFor` | Yes |
+| Click with another row picked, an ending or a site | Another row is opened | None | AST `testAClickPassesOverTheRowWalkedTo`, ADT `testARowClickedPassesOverAllElseInTheField` | Yes |
+| Click → open tab → `select`, `fill` | The page opens twice, or the pair takes the wrong tab | AST `testAnOpenTabPickedIsGoneTo`, EmptyHalfOpenTabsTests | ADT `testAnOpenTabClickedIsGoneToOrBroughtIntoThePair` | Yes |
+| Click on a place in the empty half of a pair | The other half is replaced | AST `testAnAddressFillsTheEmptyHalf`, for Return and ⇧Return | AST `testAPlaceClickedFillsTheEmptyHalf` | Yes |
+| Click or Return on a row whose tab has closed | Nothing opens, or a tab that is gone is selected | ADT `testATabNoLongerOpenIsAPlace`, for Return | AST `testARowWhoseTabHasClosedOpensItsPageAgain`, `testReturnOnARowWhoseTabHasClosedPutsTabSearchAway` | Yes |
+| Click → command → an empty tab with a draft | The arriving tab's words are erased | AST `testACommandClickedLeavesThePage`, APT `testACommandLeavesTheWordsWaitingInTheTabItGoesTo` | ADT `testACommandOrSearchsOwnPageClicked` | Yes |
+| Click → one of Search's own pages | The page takes the empty tab | None | AST `testAnInternalPageClickedIsShownInItsOwnTab`, ADT as above | Yes |
+| ⇧Return refused | The field goes, or ⌘K ends | AST `testShiftReturnWithNothingTypedIsRefused`, `testShiftReturnInTabSearchWithNothingTypedIsRefused` | ADT `testShiftReturnWithNothingTypedIsRefused` | Yes |
+| Click, ⇧Return → `typedAddress`, `httpsGuess` | An earlier address is remembered for the new page | None | AST `testAClickAndShiftReturnForgetTheAddressTypedBefore` | Yes |
+| Click, ⇧Return in ⌘T → the next ⌘T | Words already used come back | None | AST `testAClickAndShiftReturnLeaveNoNewTabDraft` | Yes |
+
+Another application's link is only ever what was typed, so a click never hands one over.
+
+**Breaks.** 27 single faults, in the rules, in Browser and in the wiring of the click and ⇧Return, were built into a disposable worktree and switched on one at a time. Each made at least one test fail, and the build with none switched on passed.
+
+##### Left as it is
+
+- In ⌘K with nothing typed, Return on a row whose tab has just closed puts the field away, while a click opens its page again.
+- ⇧Return refused leaves ⌘K up, as its test asks. Return refused ends ⌘K and leaves the field up over the page, so the next Return would change that page. It takes words with nowhere to go, such as a search engine without a usable address. Read, not tested. The maintainer may want one rule for both.
+
+##### Results
+
+- The gap tests passed on unchanged code and were committed first. No assertion of tickets 13–16 changed. On the sources of `16ef95e5` two of AST's 70 cases fail, one for each change above: `testAnInternalPageClickedIsShownInItsOwnTab`, for the click on an empty tab only, and `testAClickAndShiftReturnForgetTheAddressTypedBefore`.
+- `verify-search` passed with its 17 module tests and 365 XCTest cases. PeekStackTests, AddressCommandTests, FloatingAddressCommandTests, LauncherTests, SplitManyTests, ReopenHistoryTests, TabSwitcherTests, SiteSearchTests, MarkdownRoutingTests and GroupHeadingDropTests passed too. The hosted job [has not run](#hosted-runner). AddressDecisionTests has 26 cases and AddressSubmissionTests 70. The new cases are in suites it already runs, so `SUITES` is unchanged.
+- A full SearchTests run in A00's groups had 3,605 passes, 25 skips and 28 failures. The five that fail alone are the same five. The other 23 are in earlier records and passed alone. After that run two private functions in the rules were renamed. `verify-search` ran on the final code, the scenarios on the code before the rename.
+- `field_keys.py`, `engine_suggestions.py`, `site_search.py`, `site_search_suggestions.py`, `command_bar.py`, `tab_switcher.py`, `peek_cmd_l.py`, `newtab_floating_group.py`, `new_tab_in_group.py`, `new_tab_escape.py`, `new_tab_grouped_blank.py`, `new_tabs_private.py`, `shift_return.py`, `internal_pages.py`, `return_takes_top.py`, `bookmark_offers.py` and `split_view.py` passed in a hidden debug build.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The baseline is unchanged.
+- Not measured: field time per key and redraws. Neither typing nor drawing changed.
+
+**Rollback** — Revert the change. The gap tests, in their own commit before it, pass either way. No saved data changes.
 
 ### A03 · Give the field one mode
 
