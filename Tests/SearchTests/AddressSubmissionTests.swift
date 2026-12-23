@@ -957,6 +957,21 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// A command that opens nothing puts the field away by itself.
+    func testACommandThatStaysOnThePagePutsTheFieldAway() throws {
+        for mode in [Mode.pageAddress, .newTab] {
+            let field = try RaisedField(mode)
+            defer { field.close() }
+            let sidebar = field.browser.prefs.sidebar
+            defer { field.browser.prefs.sidebar = sidebar }
+            field.browser.typed = "toggle sidebar"
+            field.browser.submit()
+            XCTAssertNotEqual(field.browser.prefs.sidebar, sidebar, "\(mode)")
+            XCTAssertEqual(field.browser.activeID, field.home.id, "\(mode)")
+            field.assertFieldGone("\(mode)")
+        }
+    }
+
     /// In ⌘K its address is a row, and a click on it goes where Return does:
     /// the page's own tab, not the empty one or the page in front.
     func testAnInternalPageClickedIsShownInItsOwnTab() throws {

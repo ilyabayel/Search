@@ -266,6 +266,90 @@ final class AddressPlacesTests: AddressFieldCase {
 
     // MARK: - putting it away
 
+    /// Put away over a page, the field goes at once: it is no other key's on the way, which
+    /// the window would hear of and act on.
+    func testPuttingTheFieldAwayGoesThroughNoOtherMode() {
+        let keys: [(name: String, press: (Browser) -> Void)] = [
+            ("⌘T", { $0.launch() }),
+            ("⌘L", { $0.edit() }),
+            ("⌘K", { $0.searchTabsKey() }),
+        ]
+        for key in keys {
+            let ways: [(name: String, press: (Browser) -> Void)] = [
+                ("the same key", key.press),
+                ("Escape", { $0.dismiss() }),
+                ("⌘W", { $0.closeFront() }),
+            ]
+            for way in ways {
+                key.press(browser)
+                let raised = browser.addressMode
+                var heard: [AddressMode] = []
+                let watch = browser.objectWillChange.sink { [browser] in heard.append(browser.addressMode) }
+                way.press(browser)
+                watch.cancel()
+                field.assertClosed("\(key.name), \(way.name)")
+                XCTAssertEqual(heard.first, raised, "\(key.name), \(way.name)")
+                XCTAssertEqual(heard.filter { $0 != raised && $0 != .closed }, [], "\(key.name), \(way.name)")
+            }
+        }
+    }
+
+    /// ⌘T without the floating field, and ⇧⌘N: a new tab, or an empty one used
+    /// again, shows its own field and none of the key's before it.
+    func testANewTabPutsTheFieldAway() {
+        for (name, raise) in [("⌘T", { (b: Browser) in b.launch() }), ("⌘L", { $0.edit() }), ("⌘K", { $0.summon() })] {
+            for (kind, open) in [("regular", { (b: Browser) in b.newTab() }), ("private", { $0.newShyTab() })] {
+                let row = browser.tabs.count
+                for used in ["made", "used again"] {
+                    browser.select(field.home)
+                    raise(browser)
+                    browser.typed = "otters"
+                    let blank = open(browser)
+                    XCTAssertEqual(browser.activeID, blank.id)
+                    XCTAssertEqual(browser.tabs.count, row + 1, "\(name), \(kind), \(used)")
+                    XCTAssertEqual(browser.fieldMode, .blank)
+                    field.assertClosed("\(name), \(kind), \(used)")
+                }
+                if let blank = browser.active {
+                    browser.close(blank)
+                }
+            }
+        }
+    }
+
+    /// The same for a tab made in a group, without the floating field.
+    func testANewTabInAGroupPutsTheFieldAway() {
+        let group = browser.addTabGroup(containing: field.home)
+        for (name, raise) in [("⌘T", { (b: Browser) in b.launch() }), ("⌘L", { $0.edit() }), ("⌘K", { $0.summon() })] {
+            browser.select(field.home)
+            raise(browser)
+            browser.typed = "otters"
+            browser.newTab(inGroup: group, allowFloating: false)
+            XCTAssertEqual(browser.active?.groupID, group, name)
+            XCTAssertEqual(browser.fieldMode, .blank, name)
+            field.assertClosed(name)
+        }
+    }
+
+    /// ⌘W on the only tab, an empty one the window keeps: ⌘L's or ⌘K's field
+    /// goes, and the tab's own comes back empty and asks for the keys.
+    func testCommandWOnTheLastEmptyTabLeavesItsOwnField() {
+        browser.prefs.keepWindowAfterLast = true
+        let blank = browser.newTab()
+        browser.close(field.home)
+        for (name, raise) in [("⌘L", { (b: Browser) in b.edit() }), ("⌘K", { $0.summon() })] {
+            raise(browser)
+            browser.typed = "otters"
+            let asked = browser.focusRequest
+            browser.closeFront()
+            XCTAssertEqual(browser.tabs.map(\.id), [blank.id], name)
+            XCTAssertEqual(browser.fieldMode, .blank, name)
+            XCTAssertEqual(blank.draft, "", name)
+            XCTAssertEqual(browser.focusRequest, asked + 1, name)
+            field.assertClosed(name)
+        }
+    }
+
     /// One step each time: the site, then the field.
     func testDismissTakesTheSiteThenTheField() {
         browser.edit()

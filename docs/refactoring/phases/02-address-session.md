@@ -208,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 has begun: [the mode is one value](#a03a-evidence), and the callers move to its commands next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 has begun: [the mode is one value](#a03a-evidence), and [the keys and submission change it through commands](#a03b-evidence). The remaining callers move next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1217,6 +1217,46 @@ Readers and writers of the old flags outside Browser: Spaces.swift, Peek.swift, 
 - Every XCTest suite of `verify-search` passed, each in its own process and five at a time instead of through the script. With PeekStackTests, FloatingAddressCommandTests, TabSwitcherTests, SplitManyTests, CloseKeysTests, FindStageTests, LauncherTests, SnappySpacesTests and HomeTilesTests that is 450 cases. Three tests of APT, and a guard in `landSummon`, came after that run and the scenarios. APT (25), AMT, SummonHeldTests, AST, AddressEscapeTests and AddressWindowsTests passed again on the final code. AddressModeTests joined `SUITES`.
 - `field_keys.py`, `field_modes.py`, `field_close.py`, `escape_stops.py`, `tab_switcher.py`, `command_bar.py`, `peek_cmd_l.py`, `new_tab_escape.py`, `newtab_floating_group.py`, `new_tab_in_group.py`, `newtab_extension_ownbox.py` and `space_switch.py` passed in a hidden debug build.
 - Dependency boundaries, SwiftFormat and strict SwiftLint passed.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Nor were the 17 module tests, whose target is unchanged. The hosted job [has not run](#hosted-runner).
+
+**Rollback** — Revert the change. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### A03b evidence
+
+Ticket 26, done on 2026-12-23 on top of `7eaff6b7`, with the [A00](#a00-evidence) host and toolchain. It is the first migration batch of A03.
+
+⌘T, ⌘L, ⌘K, Escape, ⌘W and Return change the mode with `openField`, `closeField`, `endTabSearch`, `walk` and `letGoOfCommand`. `endTabSearch` is new: ⌘K is over and the field stays up for the page, as an empty tab's does. Nothing wrote `launching` any more, so its setter is gone. Those of `editing` and `summoning` stay for ticket 27.
+
+- **One visible difference, to the window alone.** ⌘T's and ⌘K's fields used to become the page's address for a moment on their way out, and the window was told each time. Put away over a page, they now close in one change. Return in ⌘K still passes through the page's address, because `select` and `open` read the field while they run.
+- **Everything else is as it was**, D11 included: ⌘K dismissed on an empty tab leaves its rows.
+
+##### Map
+
+APT is AddressPlacesTests here, AET AddressEscapeTests, AXT AddressExtensionPageTests, APrT AddressPrivacyTests, AST AddressSubmissionTests and TDT TabDraftTests.
+
+| Path moved | Existing test | Added test |
+| --- | --- | --- |
+| `putAway`: the same key again | APT `testTheTabSwitcherIsBack…`, SummonHeldTests | APT `testPuttingTheFieldAwayGoesThroughNoOtherMode` |
+| `dismiss`: Escape | AET, APT `testDismiss…` | The same, and APT `testDismissTakesTheSiteOutOfTabSearch` |
+| `closeFront`: ⌘W | AET `testCommandW…`, CloseKeysTests | APT `testPuttingTheFieldAway…` |
+| `keepEmpty`: ⌘W on the last empty tab | None found | APT `testCommandWOnTheLastEmptyTabLeavesItsOwnField` |
+| `newTab`, `addBlankPrivateTab`: ⌘T without the floating field, ⇧⌘N | AXT, TDT | APT `testANewTabPutsTheFieldAway` |
+| `newTab(inGroup:)`: Return on Open Blank Tab in a group's field | AXT `testNewTabInAGroup…` | APT `testANewTabInAGroupPutsTheFieldAway` |
+| `carryOut`, `openFromField`, `fill`: Return and clicked rows | AST, TDT | AST `testACommandThatStaysOnThePagePutsTheFieldAway` |
+| Typed words go from key to key, ⌘L's address does not | APT `testWordsGoFromKeyToKey…`, APrT `testWordsMoveToAPrivateTab…` | APrT `testThePagesAddressStaysOutOfAPrivateTab` |
+
+**Breaks.** 29 single faults, one for each command moved and one for the words carried, were built into a disposable worktree and switched on one at a time, against up to 13 suites. The build with none switched on passed. Existing tests and the first three added ones caught 18. Seven more were caught after four tests were added for them: a new tab, regular, private or in a group, ⌘W on the last empty tab, and a command that stays on the page. The last four change nothing, because the step beside them closes the field too: `close` after Escape in an empty half, `select` after a tab is picked, and `open` before a trusted extension page, alone or in a group.
+
+##### Left for ticket 27
+
+`select`, `showWithoutField`, `clearField`, `focusPane`, splits, spaces, peeks, bookmarks and links from other apps still write `editing` and `summoning`. Return and Escape reach `select` and `close` after their own command, as any other caller does.
+
+##### Results
+
+- `testDismissTakesTheSiteOutOfTabSearch` and `testThePagesAddressStaysOutOfAPrivateTab` passed on unchanged code and were committed first. `testPuttingTheFieldAwayGoesThroughNoOtherMode` failed there for ⌘T and ⌘K and passed after the change. The other four were added after a break got through. No existing assertion changed.
+- Every XCTest suite of `verify-search` passed, each in its own process and five at a time instead of through the script. With the same nine more as in [A03a](#a03a-evidence), that is 459 cases. APT `testANewTabInAGroupPutsTheFieldAway` came after that run, and APT (30) passed with it. The new tests are in suites `verify-search` already runs.
+- The twelve scenarios of A03a and `new_tabs_private.py` ran in a hidden debug build. All passed but the last check of `escape_stops.py`, a page's own Escape with no field up. It failed once while a build was running, and the script then passed three times out of three. `newtab_floating_group.py`, `new_tab_in_group.py`, `newtab_extension_ownbox.py` and `command_bar.py` passed again after `newTab(inGroup:)` moved, which came after the first run.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed.
 - Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Nor were the 17 module tests, whose target is unchanged. The hosted job [has not run](#hosted-runner).
 
 **Rollback** — Revert the change. The gap tests, in their own commit before it, pass either way. No saved data changes.
