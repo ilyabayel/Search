@@ -424,6 +424,99 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertEqual(field.home.address, RaisedField.page)
     }
 
+    /// A clicked row changes the peek, as Return on it does.
+    func testD03AClickedRowChangesThePeek() throws {
+        let (field, peek) = try peeking(.pageAddress)
+        defer { field.close() }
+        field.browser.typed = "kettlebell"
+        field.browser.take(try XCTUnwrap(field.browser.offers.first { $0.url == RaisedField.visited }))
+        assertOnlyThePeekWent(peek, to: RaisedField.visited.absoluteString, field)
+    }
+
+    func testD03ShiftReturnChangesThePeek() throws {
+        let (field, peek) = try peeking(.pageAddress)
+        defer { field.close() }
+        field.browser.typed = "otters"
+        XCTAssertTrue(field.browser.submitToShiftEngine())
+        assertOnlyThePeekWent(peek, to: "http://127.0.0.1:9/shift?q=otters", field)
+    }
+
+    /// Words from ⌘K, or from a ⌘T field the peek came up under, are the
+    /// peek's once ⌘L is pressed.
+    func testD03WordsCarriedToThePeeksFieldChangeThePeek() throws {
+        let ways: [(String, String, (Browser) throws -> Void)] = [
+            ("Return", RaisedField.fresh.absoluteString, { $0.submit() }),
+            ("⇧Return", "http://127.0.0.1:9/shift?q=fresh.example%2Fstory", { _ = $0.submitToShiftEngine() }),
+            ("Paste and Go", RaisedField.visited.absoluteString, { $0.submit(address: RaisedField.visited) }),
+            ("click", RaisedField.visited.absoluteString, { browser in
+                browser.typed = "kettlebell"
+                browser.take(try XCTUnwrap(browser.offers.first { $0.url == RaisedField.visited }))
+            }),
+        ]
+        for (name, address, go) in ways {
+            for fromNewTab in [false, true] {
+                let field: RaisedField
+                let peek: Search.Tab
+                if fromNewTab {
+                    field = try RaisedField(.newTab)
+                    field.browser.typed = "fresh.example/story"
+                    field.browser.peek(RaisedField.peeked, from: field.home)
+                    peek = try XCTUnwrap(field.browser.peekTab)
+                    XCTAssertTrue(field.browser.launching)
+                } else {
+                    (field, peek) = try peeking(.tabSearch)
+                    field.browser.typed = "fresh.example/story"
+                }
+                defer { field.close() }
+                field.browser.edit()
+                XCTAssertEqual(field.browser.typed, "fresh.example/story", name)
+                try go(field.browser)
+                assertOnlyThePeekWent(peek, to: address, field, "\(name), from ⌘T: \(fromNewTab)")
+            }
+        }
+    }
+
+    /// ⌘K after ⌘L compares the words with the peek's address, not with
+    /// that of the page under it.
+    func testD03ThePagesAddressTypedOverAPeekIsCarriedBack() throws {
+        let (field, _) = try peeking(.tabSearch)
+        defer { field.close() }
+        let words = Address.displayed(RaisedField.page)
+        field.browser.typed = words
+        field.browser.edit()
+        field.browser.summon()
+        XCTAssertEqual(field.browser.typed, words)
+    }
+
+    /// ⌘C over the peek's own address, typed in ⌘K, copies it whole.
+    func testD03CopyInThePeeksFieldKnowsThePeek() throws {
+        try XCTSkipUnless(InternationalDomain.canCheckDisplay)
+        let (field, peek) = try peeking(.tabSearch)
+        defer { field.close() }
+        let url = try XCTUnwrap(URL(string: "https://xn--wgv71a119e.test:8443/a"))
+        peek.restore(url: url, title: "Peek")
+        let words = Address.displayed(url)
+        XCTAssertNotEqual(words, url.absoluteString)
+        field.browser.typed = words
+        field.browser.edit()
+        let whole = NSRange(location: 0, length: words.utf16.count)
+        XCTAssertEqual(field.browser.copiedFieldAddress(words, selection: whole), url.absoluteString)
+    }
+
+    /// The peek's field goes with the peek, whatever words it was raised with:
+    /// left up, it would send them to the page under it.
+    func testD03TheFieldWithCarriedWordsGoesWithThePeek() throws {
+        for close in [{ (browser: Browser) in browser.closePeek() }, { $0.dismissPeek() }] {
+            let (field, _) = try peeking(.tabSearch)
+            defer { field.close() }
+            field.browser.typed = "otters"
+            field.browser.edit()
+            close(field.browser)
+            field.assertFieldGone()
+            XCTAssertEqual(field.home.address, RaisedField.page)
+        }
+    }
+
     // MARK: - where the tab goes, and whether it loads
 
     /// Over a page in no group, both kinds of tab come right after it.
@@ -751,6 +844,21 @@ final class AddressSubmissionTests: XCTestCase {
             field.browser.edit()
         }
         return (field, peek)
+    }
+
+    private func assertOnlyThePeekWent(
+        _ peek: Search.Tab,
+        to address: String,
+        _ field: RaisedField,
+        _ message: String = "",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertEqual(peek.address?.absoluteString, address, message, file: file, line: line)
+        XCTAssertEqual(field.home.address, RaisedField.page, message, file: file, line: line)
+        XCTAssertTrue(field.newTabs.isEmpty, message, file: file, line: line)
+        XCTAssertTrue(field.browser.peekInFront, message, file: file, line: line)
+        field.assertFieldGone(message, file: file, line: line)
     }
 
     /// Whether a lookup that fails now would be tried again by itself.
