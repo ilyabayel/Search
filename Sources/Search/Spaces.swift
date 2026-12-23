@@ -743,6 +743,7 @@ extension Browser {
         guard id != spaceID else {
             return
         }
+        keepWordsLeavingSpace()
         // A peek that stays with its tab belongs to a tab on this space. The
         // next space doesn't keep that page, or the ones waiting on other
         // tabs here, running out of sight.
@@ -838,8 +839,7 @@ extension Browser {
         // The space's pin in front, in a window that leaves them out: the
         // tab it left there instead (see Pinless.swift).
         leaveHiddenPin()
-        editing = active?.isBlank ?? true
-        typed = ""
+        showFieldOnArrival()
         // A row read from its file just now may hold tabs whose time ran out
         // while it wasn't in memory (see Closing.swift).
         closeLeftAlone()
@@ -864,6 +864,13 @@ extension Browser {
            ) {
             announce(space.name)
         }
+    }
+
+    /// The field on arriving in a space: up over an empty tab, with the words
+    /// left in it, and away over a page.
+    private func showFieldOnArrival() {
+        editing = active?.isBlank ?? true
+        typed = active.flatMap { $0.isBlank ? $0.draft : nil } ?? ""
     }
 
     /// The key a loose row of the column is drawn under: the tab's own, kept

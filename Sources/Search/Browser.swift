@@ -7970,6 +7970,7 @@ final class Browser: NSObject, ObservableObject {
             // Find stays open with what it was looking for, and looks in
             // this page instead (see activeID).
             cancelTabEdit()
+            keepDraft()
             summoning = false
             suggesting = nil
             looked = nil
@@ -8650,10 +8651,28 @@ final class Browser: NSObject, ObservableObject {
     }
 
     /// The blank in front keeps what was typed in it, for when it is gone
-    /// back to, as select() keeps it.
+    /// back to. Called before another tab takes its place, and before ⌘K is
+    /// put away: its words were for finding a tab.
     private func keepDraft() {
         if !summoning, let here = active, here.isBlank {
             here.draft = wordsToKeep
+        }
+    }
+
+    /// A page opened in front, with no field over it and no words left in it.
+    private func bringForward(_ tab: Tab) {
+        activeID = tab.id
+        editing = false
+        typed = ""
+    }
+
+    /// Before the window goes to another space: an empty tab's words wait in
+    /// it, and ⌘T's for the next one in the space being left.
+    func keepWordsLeavingSpace() {
+        if launching, active?.isBlank == false {
+            newTabDrafts.leave(wordsToKeep, at: draftPlace(isPrivate: fieldIsPrivate))
+        } else {
+            keepDraft()
         }
     }
 
@@ -8843,6 +8862,7 @@ final class Browser: NSObject, ObservableObject {
             prepare(tab)
             tab.groupID = id
             tabs.insert(tab, at: endOfGroup(id, in: tabs))
+            keepDraft()
             leaving()
             activeID = tab.id
             editing = false
@@ -8936,8 +8956,8 @@ final class Browser: NSObject, ObservableObject {
         }
         // Before ⌘K is put away below: its words were for finding a tab, not
         // a draft for the blank one it was pressed on.
-        if tab.id != activeID, !summoning, let here = active, here.isBlank {
-            here.draft = wordsToKeep
+        if tab.id != activeID {
+            keepDraft()
         }
         cancelTabEdit()
         summoning = false
@@ -9918,6 +9938,7 @@ final class Browser: NSObject, ObservableObject {
         if group.back {
             arrangeGroupedTabs()
         }
+        keepDraft()
         activeID = tab.id
         editing = false
         typed = ""
@@ -12004,12 +12025,12 @@ final class Browser: NSObject, ObservableObject {
         } else {
             tab.go(to: url)
         }
-        if foreground {
-            leaving()
-            activeID = tab.id
-            editing = false
-            typed = ""
+        guard foreground else {
+            return tab
         }
+        keepDraft()
+        leaving()
+        bringForward(tab)
         return tab
     }
 
@@ -12280,6 +12301,7 @@ final class Browser: NSObject, ObservableObject {
     }
 
     private func addPrivateTab(at url: URL) {
+        keepDraft()
         let tab = Tab(shy: true, configuration: Web.configuration(shy: true, space: spaceID))
         adopt(tab)
         tab.go(to: url)
@@ -15204,6 +15226,8 @@ final class Browser: NSObject, ObservableObject {
         guessed: Bool = false
     ) {
         var going: Tab?
+        // Used now: not a draft for an empty tab left behind (see keepDraft).
+        typed = ""
         if launching || fromSwitcher, !aside {
             // The floating new tab: what was typed gets a tab of its own, and
             // the page the field was raised over stays as it was. The same for
@@ -15227,7 +15251,6 @@ final class Browser: NSObject, ObservableObject {
         }
         going?.httpsGuess = guessed && url.scheme == "https" ? url : nil
         editing = false
-        typed = ""
     }
 
     // MARK: - the page
@@ -16368,8 +16391,8 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             }
             tabs.insert(tab, at: placeForLink(from: opener))
             noteLink(tab, from: opener)
-            activeID = tab.id
-            editing = false
+            keepDraft()
+            bringForward(tab)
         } else {
             // From a grouped tab it joins the group, as a link opened behind
             // does: Settings says a link from a group stays in it, and it
@@ -16387,8 +16410,8 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             if clicked, let run = destination.linkRun {
                 destination.runBeforeScript = (tab.id, run)
             }
-            destination.activeID = tab.id
-            destination.editing = false
+            destination.keepDraft()
+            destination.bringForward(tab)
         }
         // Returning the view is what makes it the target. WebKit loads the
         // request into it itself when the action carries one.
@@ -18498,12 +18521,13 @@ extension Browser {
         if launching {
             dismiss()
         }
-        summoning = false
-        editing = false
-        typed = ""
+        // Before the field is cleared: select keeps an empty tab's words.
         if activeID != tab.id {
             select(tab)
         }
+        summoning = false
+        editing = false
+        typed = ""
         writeSessionSoon()
         return tab
     }
