@@ -60,6 +60,10 @@ final class AddressSession {
     private(set) var pickedByTyping = false
     private(set) var siteOffer: SearchSite?
 
+    @ObservationIgnored private var newTabDrafts = NewTabDrafts()
+    /// The words in the field have picked a tab or named a command.
+    @ObservationIgnored private(set) var wordsSpent = false
+
     @ObservationIgnored private let changed: (Change) -> Void
 
     init(changed: @escaping (Change) -> Void) {
@@ -73,6 +77,15 @@ final class AddressSession {
     func open(_ mode: AddressMode, typed words: String) {
         self.mode = mode
         type(words)
+    }
+
+    /// ⌘T's field raised here, without a site: with the words given, or else
+    /// those it was put away with. The waiting words are taken either way, so
+    /// that they don't come back later.
+    func openNewTab(at place: NewTabDrafts.Place, carrying words: String?) {
+        let draft = takeNewTabDraft(at: place)
+        setSite(nil)
+        open(.newTab(), typed: words ?? draft)
     }
 
     /// The field put away takes its site with it. What was typed is left to
@@ -122,6 +135,41 @@ final class AddressSession {
         self.site = site
         changed(.site)
     }
+
+    // MARK: - words kept for later
+
+    /// The words in the field, for whatever keeps them as a draft: none once
+    /// they have picked a tab or named a command.
+    var wordsToKeep: String {
+        wordsSpent ? "" : typed
+    }
+
+    /// The draft of the empty tab in front, for the window to keep in it. None
+    /// of ⌘K's words: they were for finding a tab, and leave its draft alone.
+    var draftForEmptyTab: String? {
+        mode.tabSearch == nil ? wordsToKeep : nil
+    }
+
+    /// Does what the words asked for. They stay in the field meanwhile, as
+    /// where a tab or page opens goes by whether the one in front holds any,
+    /// but no draft is made of them.
+    func spendingWords(_ act: () -> Void) {
+        wordsSpent = true
+        defer { wordsSpent = false }
+        act()
+    }
+
+    /// ⌘T's words wait here for its next field.
+    func leaveNewTabDraft(at place: NewTabDrafts.Place) {
+        newTabDrafts.leave(wordsToKeep, at: place)
+    }
+
+    /// The words waiting for a field raised here, waiting no longer.
+    func takeNewTabDraft(at place: NewTabDrafts.Place) -> String {
+        newTabDrafts.take(for: place)
+    }
+
+    // MARK: - what answers it
 
     /// A row walked to, which the field shows, or let go of.
     func pick(_ row: Int?) {

@@ -44,15 +44,19 @@ checks the current field at dispatch and delivery and uses its latest local
 keys and selection. SuggestionSessionTests exercise these transitions with
 controlled time and a transport that can reply after cancellation.
 
-[NewTabDrafts](../Sources/Search/Features/AddressField/NewTabDrafts.swift) keeps
-the [new tab draft](../GLOSSARY.md) of each space in a window, private words apart
-from regular ones, and decides which words a raised field may show. Browser owns one
-per window until AddressSession takes it, and tells it the space and whether the field
-is private. Browser also clears the field when a private tab leaves a window that has
-no other tab. A switch of space leaves ⌘T's words in NewTabDrafts. An empty tab's own words are
-its [tab draft](../GLOSSARY.md): Browser's `keepDraft` stores them before another tab comes
-in front. Words that picked a tab or ran a command are used up, and no draft is kept of them
-(`spendingWords`).
+[NewTabDrafts](../Sources/Search/Features/AddressField/NewTabDrafts.swift) keeps the [new tab
+draft](../GLOSSARY.md) of each space in a window, private words apart from regular ones, and
+decides which words a raised field may show. AddressSession owns one per window. Browser names
+the place, the space and whether the field is private, as it raises the field with
+`openNewTab`, takes the words for a private tab with `takeNewTabDraft`, or leaves them there
+with `leaveNewTabDraft`, before the field closes or the space changes. Browser also clears the
+field when a private tab leaves a window that has no other tab. A switch of space leaves ⌘T's
+words in NewTabDrafts. An empty tab's own words are its [tab draft](../GLOSSARY.md): Browser's
+`keepDraft` stores them before another tab comes in front, as the session's `draftForEmptyTab`
+gives them. Words that picked a tab or ran a command are used up, and no draft is kept of them
+(`spendingWords`). With New tabs are private, ⌘T types the words into the session of the window
+that holds the new tab. That is the one way words reach another window's field, apart from an
+empty tab moved there with its own.
 
 [AddressSubmission](../Sources/Search/Features/AddressField/AddressSubmission.swift)
 decides where Return, ⌘Return, ⇧⌘Return, ⇧Return, Paste and Go and a clicked row lead. It is
@@ -62,14 +66,14 @@ guessed. Deciding changes nothing. Browser's `carryOut` opens, selects or runs w
 decided and leaves the field as that operation needs. AddressDecisionTests exercise the
 rules without a window. `destination(for:site:)` takes the site in the field from its caller.
 
-[AddressMode](../Sources/Search/Features/AddressField/AddressMode.swift) says what the
-address field is up for: closed, the page's address, a new tab or tab search, each with only
-its own facts. AddressSession changes it with `open`, `close`, `endTabSearch`, which leaves
-the field up for the page, `joinGroup`, a step down ⌘K's list and letting go of ⌘. Everything
-that raises or closes the field uses these, most through Browser's `openField`, `closeField`
-and `endTabSearch`. `editing`, `launching`, `summoning` and the other old
-flags are read from it and can't be set. An empty tab, in a split too, shows its own field
-while the mode is closed: Browser works that out in `fieldShowing`.
+[AddressMode](../Sources/Search/Features/AddressField/AddressMode.swift) says what the address
+field is up for: closed, the page's address, a new tab or tab search, each with only its own
+facts. AddressSession changes it with `open`, `openNewTab` for ⌘T, `close`, `endTabSearch`,
+which leaves the field up for the page, `joinGroup`, a step down ⌘K's list and letting go of ⌘.
+Everything that raises or closes the field uses these, most through Browser's `openField`,
+`closeField` and `endTabSearch`. `editing`, `launching`, `summoning` and the other old flags
+are read from it and can't be set. An empty tab, in a split too, shows its own field while the
+mode is closed: Browser works that out in `fieldShowing`.
 
 [AddressSession](../Sources/Search/Features/AddressField/AddressSession.swift) owns the mode,
 the site, the words, the rows and the selection of a window's field, one per window. They

@@ -160,7 +160,7 @@ final class Browser: NSObject, ObservableObject {
             left?.touch()
             // Let the caller finish using its tab indexes before removing
             // the field. A draft, a split or a page now owns a real tab.
-            if let left, left.isFloatingPlaceholder, activeID != nil, wordsToKeep.isEmpty {
+            if let left, left.isFloatingPlaceholder, activeID != nil, addressSession.wordsToKeep.isEmpty {
                 DispatchQueue.main.async { [weak self, weak left] in
                     guard let self,
                           let left,
@@ -8420,16 +8420,14 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         // From ⌘K or ⌘L the words already typed come along, only where they
-        // go changes; or else the words a ⌘T put away was left with, selected
-        // whole when the field takes the keys, so typing over them costs nothing.
-        // Taken even with words to carry: they replace it.
-        let draft = newTabDrafts.take(for: draftPlace(isPrivate: fieldIsPrivate))
-        let words = wordsToCarry ?? draft
+        // go changes.
+        let words = wordsToCarry
         reviewing = false
         cancelTabEdit()
-        siteChip = nil
+        // Or else the words a ⌘T put away was left with, selected whole when
+        // the field takes the keys, so typing over them costs nothing.
         // Over the page, even from the address line's field (#1374).
-        openField(.newTab(), typed: words)
+        addressSession.openNewTab(at: draftPlace(isPrivate: fieldIsPrivate), carrying: words)
         focusRequest += 1
     }
 
@@ -8439,7 +8437,7 @@ final class Browser: NSObject, ObservableObject {
         // Words typed into ⌘K or ⌘L move to the new tab, as they would into
         // ⌘T's floating field.
         // Taken even with words to carry: they replace it.
-        let draft = newTabDrafts.take(for: draftPlace(isPrivate: true))
+        let draft = addressSession.takeNewTabDraft(at: draftPlace(isPrivate: true))
         let words = wordsToCarry ?? draft
         if summoning || editing, active?.isBlank == false {
             putAway()
@@ -8453,31 +8451,18 @@ final class Browser: NSObject, ObservableObject {
             close(emptyInFront)
         }
         if !words.isEmpty, let holder {
-            holder.typed = words
+            // The tab may be in the private window, whose field takes them.
+            holder.addressSession.type(words)
             tab.draft = words
         }
     }
 
-    private var newTabDrafts = NewTabDrafts()
-
-    /// The words in the field, for whatever keeps them as a draft: none once
-    /// they have picked a tab or named a command.
-    private var wordsToKeep: String {
-        wordsSpent ? "" : typed
-    }
-
-    private var wordsSpent = false
-
-    /// Does what the words in the field asked for. They stay in the field
-    /// meanwhile, as where a tab or page opens goes by whether the one in
-    /// front holds any, but no draft is made of them. Returns what the field
+    /// Does what the words in the field asked for. Returns what the field
     /// holds next: the words waiting in an empty tab gone to, or none.
     @discardableResult
     private func spendingWords(_ act: () -> Void) -> String {
         let front = activeID
-        wordsSpent = true
-        defer { wordsSpent = false }
-        act()
+        addressSession.spendingWords(act)
         guard activeID != front, let here = active, here.isBlank else {
             return ""
         }
@@ -8510,7 +8495,7 @@ final class Browser: NSObject, ObservableObject {
     /// Never the page's own address, which ⌘L put there and nobody typed.
     private var wordsToCarry: String? {
         guard fieldShowing,
-              !wordsSpent,
+              !addressSession.wordsSpent,
               !typed.trimmingCharacters(in: .whitespaces).isEmpty,
               summoning || launching || typed != shownAddress(inPeek: editingPeek)
         else {
@@ -8637,8 +8622,8 @@ final class Browser: NSObject, ObservableObject {
     /// back to. Called before another tab takes its place, and before ⌘K is
     /// put away: its words were for finding a tab.
     private func keepDraft() {
-        if !summoning, let here = active, here.isBlank {
-            here.draft = wordsToKeep
+        if let here = active, here.isBlank, let words = addressSession.draftForEmptyTab {
+            here.draft = words
         }
     }
 
@@ -8653,7 +8638,7 @@ final class Browser: NSObject, ObservableObject {
     /// it, and ⌘T's for the next one in the space being left.
     func keepWordsLeavingSpace() {
         if launching, active?.isBlank == false {
-            newTabDrafts.leave(wordsToKeep, at: draftPlace(isPrivate: fieldIsPrivate))
+            addressSession.leaveNewTabDraft(at: draftPlace(isPrivate: fieldIsPrivate))
         } else {
             keepDraft()
         }
@@ -14937,7 +14922,7 @@ final class Browser: NSObject, ObservableObject {
         // The floating new tab was never a tab: nothing is left behind but
         // what was typed, for the next ⌘T to carry on with.
         if launching {
-            newTabDrafts.leave(wordsToKeep, at: draftPlace(isPrivate: fieldIsPrivate))
+            addressSession.leaveNewTabDraft(at: draftPlace(isPrivate: fieldIsPrivate))
             closeField()
             typed = ""
             return

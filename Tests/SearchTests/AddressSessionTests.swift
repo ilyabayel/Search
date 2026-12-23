@@ -162,7 +162,96 @@ final class AddressSessionTests: XCTestCase {
         wait(for: [told], timeout: 0)
     }
 
+    // MARK: - words kept for later
+
+    private let regular = NewTabDrafts.Place(space: UUID(), isPrivate: false)
+    private var secret: NewTabDrafts.Place {
+        NewTabDrafts.Place(space: regular.space, isPrivate: true)
+    }
+
+    private func putAway(_ words: String, at place: NewTabDrafts.Place, in session: AddressSession) {
+        session.open(.newTab(), typed: words)
+        session.leaveNewTabDraft(at: place)
+        session.close()
+        session.type("")
+    }
+
+    /// The window hears of the words once, with the mode in place and the site
+    /// of the field before gone.
+    func testANewTabFieldHasTheWordsItWasPutAwayWith() {
+        let session = makeSession()
+        putAway("otters", at: regular, in: session)
+        session.setSite(site)
+        (heard, held) = ([], [])
+        session.openNewTab(at: regular, carrying: nil)
+        XCTAssertEqual(session.mode, .newTab())
+        XCTAssertEqual(session.typed, "otters")
+        XCTAssertNil(session.site)
+        XCTAssertEqual(heard, [.site, .words])
+        XCTAssertEqual(held.last, "true otters -")
+        session.close()
+        session.openNewTab(at: regular, carrying: nil)
+        XCTAssertEqual(session.typed, "", "they waited once")
+    }
+
+    func testWordsCarriedAlongReplaceThoseWaiting() {
+        let session = makeSession()
+        putAway("otters", at: regular, in: session)
+        session.openNewTab(at: regular, carrying: "badgers")
+        XCTAssertEqual(session.typed, "badgers")
+        session.close()
+        session.openNewTab(at: regular, carrying: nil)
+        XCTAssertEqual(session.typed, "")
+    }
+
+    /// Private words wait for a private field, and each space's for its own.
+    func testWordsWaitWhereTheyWereTyped() {
+        let session = makeSession()
+        let elsewhere = NewTabDrafts.Place(space: UUID(), isPrivate: false)
+        putAway("hidden", at: secret, in: session)
+        XCTAssertEqual(session.takeNewTabDraft(at: regular), "")
+        XCTAssertEqual(session.takeNewTabDraft(at: elsewhere), "")
+        XCTAssertEqual(session.takeNewTabDraft(at: secret), "hidden")
+        putAway("plain", at: regular, in: session)
+        XCTAssertEqual(session.takeNewTabDraft(at: elsewhere), "")
+        XCTAssertEqual(session.takeNewTabDraft(at: secret), "plain")
+    }
+
+    /// ⌘K's words were for finding a tab. The empty tab keeps what it had.
+    func testTabSearchHasNoDraftForTheTab() {
+        let session = makeSession()
+        for mode in [AddressMode.closed, .pageAddress(), .newTab()] {
+            session.open(mode, typed: "otters")
+            XCTAssertEqual(session.draftForEmptyTab, "otters", "\(mode)")
+        }
+        session.open(.tabSearch(), typed: "otters")
+        XCTAssertNil(session.draftForEmptyTab)
+    }
+
+    /// They stay in the field while what they asked for is done.
+    func testWordsThatWereUsedAreNotKept() {
+        let session = makeSession()
+        session.open(.newTab(), typed: "settings")
+        session.spendingWords {
+            XCTAssertTrue(session.wordsSpent)
+            XCTAssertEqual(session.typed, "settings")
+            XCTAssertEqual(session.draftForEmptyTab, "")
+            session.leaveNewTabDraft(at: regular)
+        }
+        XCTAssertFalse(session.wordsSpent)
+        XCTAssertEqual(session.draftForEmptyTab, "settings")
+        XCTAssertEqual(session.takeNewTabDraft(at: regular), "")
+    }
+
     // MARK: - two windows
+
+    func testWordsPutAwayStayInTheirSession() {
+        let one = makeSession(), two = makeSession()
+        putAway("mine", at: regular, in: one)
+        two.openNewTab(at: regular, carrying: nil)
+        XCTAssertEqual(two.typed, "")
+        XCTAssertEqual(one.takeNewTabDraft(at: regular), "mine")
+    }
 
     func testTwoSessionsShareNothing() throws {
         var others = 0

@@ -208,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05 is half done: [AddressSession owns the field's state](#a05a-evidence), and the new tab draft is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05's code is done: AddressSession owns [the field's state](#a05a-evidence) and [the new tab draft](#a05b-evidence). The first manual focus check is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1444,6 +1444,57 @@ The writers of the mode are those of [A03c](#a03c-evidence), and the readers tho
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed, with the baseline as it was.
 - Two reviews of the change, one against the standards and one against this plan, found no change of behavior. They led to four of the breaks, the field time, a clearer name for `setSite` and corrections here. The XCTest suites ran again after that, the scenarios did not.
 - Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. macOS 14 was not exercised. The first manual focus check is ticket 31's. The hosted job [has not run](#hosted-runner).
+
+**Rollback** — Revert the change. The tests of its first commit pass either way. No saved data changes.
+
+#### A05b evidence
+
+Ticket 30, done on 2026-12-23 on top of `c5dfef85`, with the [A00](#a00-evidence) host and toolchain.
+
+NewTabDrafts, unchanged, is private to AddressSession. Whether the words in the field are used up is the session's too, and Browser only reads it. The window names the place, a space and whether the field is private, because only it knows the tab in front.
+
+- `openNewTab(at:carrying:)` raises ⌘T's field with the words brought along, or those waiting. The waiting ones are taken either way.
+- `leaveNewTabDraft(at:)` keeps the words as ⌘T is put away or its space is left.
+- `takeNewTabDraft(at:)` hands the waiting words to `launchPrivate`, for its private tab.
+- `draftForEmptyTab` is what the window keeps in an empty tab before another comes in front, and nil in ⌘K. `Tab.draft` stays the tab's own.
+- `spendingWords` moved from Browser. Browser's own still finds the words waiting in the tab gone to.
+- With New tabs are private, `launchPrivate` calls `type` on the session of the window that holds the new tab. Before, it assigned that window's `typed`.
+
+##### Map
+
+APT is AddressPrivacyTests, TDT TabDraftTests and AST AddressSessionTests. The callers are those traced for [D01](#d01-evidence), [D02](#d02-evidence) and [D05](#d05-evidence).
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| ⌘T put away → `leaveNewTabDraft` → `openNewTab` | Words are lost | APT `testWordsPutAwayComeBackOverTheSamePage` | AST `testANewTabFieldHasTheWordsItWasPutAwayWith` | Yes: left, taken |
+| The same, private or in another space | Private words are shown or sent | APT, the `testD01…` cases | AST `testWordsWaitWhereTheyWereTyped` | Yes: each |
+| ⌘L or ⌘K, then ⌘T with words waiting | Old words return | None | APT `testWordsBroughtAlongReplaceThoseWaiting`, AST `testWordsCarriedAlongReplaceThoseWaiting` | Yes |
+| ⌘T over a field with a site | The site takes the words | AddressPlacesTests `testANewTabFieldStartsWithoutTheSite` | AST `testANewTabFieldHasTheWordsItWasPutAwayWith` | Yes |
+| Leaving a space with ⌘T up | Words are lost | APT `testD02NewTabWordsWaitThroughASwitchOfSpace` | | Yes |
+| Another tab or space in front of an empty tab → `draftForEmptyTab` → `Tab.draft` | Words are lost, or ⌘K's are kept | TDT, 16 and 4 cases | AST `testTabSearchHasNoDraftForTheTab` | Yes: each |
+| A tab picked or a command run → `spendingWords` | The words return as a draft, or move to a private tab | APT and TDT, the `testD05…` cases | AST `testWordsThatWereUsedAreNotKept` | Yes: kept, carried, never ended |
+| ⌘T with New tabs are private → the holder's session | Words stay behind, or go to the wrong window | APT `testWordsMoveToAPrivateTabWithoutBeingSent`, `testWordsMoveToThePrivateWindow` | | Yes: waiting words, window |
+| The same → `Tab.draft` | ⌘K over the new tab loses them | None | APT `testWordsMovedToAPrivateTabOutlastATabSearch` | Yes |
+| A window's only private tab moves away | Its words are lost | APT `testD01PrivateWordsLeaveWithTheirEmptyTab` | | Yes |
+| The placeholder left by the last close | It goes with words, or stays without | TDT, the `testThePlaceholder…` cases | TDT `testThePlaceholderStaysForWordsLeftInTabSearch` | Yes |
+| Session and window files | Words not sent are saved | None | APT `testWaitingWordsAreNotSaved` | Yes |
+| Two windows | Words cross windows | AddressWindowsTests `testTheNextNewTabFieldHasItsOwnWindowsWords` | AST `testWordsPutAwayStayInTheirSession` | Yes |
+
+**Breaks.** The same 20 single faults were built into copies of the old and the new code. The window suites missed three at first on either: the waiting words left when others are brought along, the private tab without its draft, and the placeholder closed whatever the words. A test was added for each. The twentieth, a placeholder that stays without words, was added after review. Every fault is caught on both. AddressSessionTests alone caught the seven tried on it. The four tests in APT and TDT pass on the old code and were committed first.
+
+##### Left as it is
+
+- The placeholder stays for words left in ⌘K when a tab is picked by its row, though they are no draft. A search used in ⌘K lets it go ([D05](#d05-evidence)).
+- D08a–D08f, D12 and D13 still lose or misplace words as described in [Suspected Defects](#suspected-defects), and wait for the maintainer.
+
+##### Results
+
+- 54 XCTest suites, those of `verify-search` and others that use the field or a draft: 612 cases passed and 13 were skipped, each suite in its own process, four at a time instead of through the script. The new cases are in suites it already runs, so `SUITES` is unchanged. The 17 module tests passed.
+- 30 scenarios passed in a hidden debug build: those of [A05a](#a05a-evidence) and `engine_suggestions.py`, `new_tabs_private.py`, `private_tab_window.py`, `new_tab_in_group.py`, `newtab_floating_group.py`, `space_history.py`, `private_window_lone_blank.py` and `new_tab_grouped_blank.py`.
+- `testD05ThePlaceholderDoesNotStayForWordsUsedInTabSearch` failed once while faults ran in parallel, under a fault that should not affect it. It then passed 12 times alone on each version. It waits a fixed 0.05 s for the tab to go, which is the likely cause but not a proven one.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed, with the baseline as it was.
+- Two reviews of the change, one against the standards and one against this plan, found no change of behavior. They led to the name `draftForEmptyTab`, clearer comments, the twentieth fault and corrections here. The XCTest suites ran again after that, the scenarios did not.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. macOS 14 was not exercised. The hosted job [has not run](#hosted-runner).
 
 **Rollback** — Revert the change. The tests of its first commit pass either way. No saved data changes.
 
