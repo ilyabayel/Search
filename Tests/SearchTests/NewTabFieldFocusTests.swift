@@ -630,6 +630,8 @@ final class NewTabFieldFocusTests: XCTestCase {
         ))
         window.sendEvent(key)
         XCTAssertEqual(browser.typed, "q")
+        // Left in the field, it would wait in the empty tab for the next visit.
+        browser.typed = ""
     }
 
     private func openNewSpace(_ browser: Browser, in window: NSWindow) async throws {

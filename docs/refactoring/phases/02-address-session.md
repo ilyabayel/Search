@@ -996,6 +996,16 @@ Its one caller is ⇧Return or ⇧Enter in the app's key handler, and only with 
 
 **Rollback** — Revert the fix. The guard test, in its own commit before it, passes either way. No saved data changes.
 
+#### Full run before A02
+
+On 2026-12-23 a full SearchTests run in A00's groups on `49d693ae`, with every confirmed defect fixed, had 3,563 passes, 25 skips and 29 failures:
+
+- The five that fail alone are the same five, and ten others are in the [merged A01 record](#a01-merged) and passed alone.
+- Two NewTabFieldFocusTests cases were new and failed alone. They type a letter in an empty tab, visit another space and expect the field to be empty on return, which is the loss [D02](#d02-evidence) fixed. The helper that types the letter now clears it. No assertion changed, and the suite passed (14 cases). The runs for D02 and D06 did not include it, so `verify-search` now does.
+- All 12 NotificationTabTests cases were new and passed alone. ArcToolbarTests leaves a window on screen, which their teardown reports. FeedbackTests, added in `d1500136`, moved the two into one group. The same group fails the same way on `d1500136`, before these fixes. Neither suite was changed.
+
+The full run was not repeated after the change to the test helper.
+
 ### A02 · Return a decision
 
 **Depends on** — A01 and every confirmed fix.
