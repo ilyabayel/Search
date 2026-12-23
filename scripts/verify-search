@@ -15,6 +15,8 @@ SUITES = (
     "EngineSuggestTests",
     "SuggestionRowWordsTests",
     "OmniboxTransitionTests",
+    # What the address field is up for, as a value.
+    "AddressModeTests",
     # Where the address field's submissions go, decided and carried out.
     "AddressDecisionTests",
     "AddressSubmissionTests",

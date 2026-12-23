@@ -113,9 +113,10 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D12 | A tab moved into a window whose only tab is an empty one closes that tab, with the words typed in it | The same as D08b, which also covers a window with pins |
 | D13 | When a window's only tab moves to another window, and is not private ([D01](#d01-evidence)), the field stays behind over the new empty tab with its mode and words. A moved empty tab arrives without its words. | The field closes, and an empty tab's words go with it |
 | D14 | "red" in ⌘L, then ⌘K, still offers Reddit. Tab puts the site in tab search and clears the words. | ⌘K offers no site |
-| D15 | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
+| D15, [fixed](#a03a-evidence) | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
 | D16, [fixed](#d16-evidence) | A site left in the address field also takes words given elsewhere: Paste and Go, the tab editor, a small window's Paste and Go, and the launcher raised over another app. They are searched for on that site. [Found by A02](#a02a-evidence). | Only the address field searches its site. The maintainer confirmed this on 2026-12-23. |
 | D17, [fixed](#d17-evidence) | Return refused in ⌘K ends ⌘K but leaves the field up, so the next Return replaces the page. [Found by A02](#a02b-evidence). | A refusal leaves ⌘K as it was, as for ⇧Return. The maintainer confirmed this on 2026-12-23. |
+| D18, [fixed](#a03a-evidence) | A walk down ⌘K's list outlives ⌘K: with ⌘ still down, ⌘T and then letting go of ⌘ opens an empty tab. [Found by A03](#a03a-evidence). | Letting go of ⌘ takes a row only in ⌘K |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -207,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 has begun: [the mode is one value](#a03a-evidence), and the callers move to its commands next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1168,6 +1169,57 @@ Every XCTest suite of `verify-search` passed with its 17 module tests, each suit
 **Verify and accept** — Invalid combinations cannot be expressed. Every row of the transition table has a test. Opening a mode gives the same rows and selection as in A01. If a contradictory combination remains reachable after D06, document its visible effect before removing it.
 
 **Rollback** — Restore the flags and their writers together.
+
+#### A03a evidence
+
+Ticket 25, done on 2026-12-23 on top of `69154938`, with the [A00](#a00-evidence) host and toolchain. It is the expand step of A03.
+
+`AddressMode` holds what the field is up for, and Browser keeps one as `addressMode`. `openField` sets the mode and then the words, `closeField` closes it with its site, and `walk` and `letGoOfCommand` keep ⌘K's two facts. All the old flags are read from the mode. `editing`, `launching` and `summoning` keep temporary setters for tickets 26 and 27.
+
+- **Moved already.** `launch`, `edit` and `summon` open the field with `openField`. `edit` chose the bar before the field was up, which the mode cannot say, and the other two followed it. Ticket 26 has dismissing and submitting left.
+- **Left out of the mode.** Whether the field covers an extension's new tab page. Nothing would read it: `ownBoxWatch` stays with the window and knows its tab.
+- **Redraws.** One change to the mode sends one change to the window, where each flag sent its own. Changes within ⌘K send none, as before, and neither does letting go of ⌘ with no ⌘K up. The first version did, on every ⌘ let go of. Reading the change found it, and a test now holds it.
+
+##### Combinations removed
+
+The flags allowed these, and both could be reached. The mode cannot hold them.
+
+| Combination | Before | After |
+| --- | --- | --- |
+| `summoning` and `editingPeek`: ⌘L over a peek, then ⌘K (D15) | ⌘K and its words go when the peek does | They stay |
+| `cycling` without `summoning`: ⌘K walked, then ⌘T or ⌘L with ⌘ still down (D18) | After ⌘T, letting go of ⌘ opens an empty tab. After ⌘L nothing was seen, as no row is picked, unless Return takes the top suggestion. | Letting go of ⌘ does nothing |
+
+##### Map
+
+Readers and writers of the old flags outside Browser: Spaces.swift, Peek.swift, App.swift (`landSummon` on ⌘ released), Omnibox.swift, HomeTiles.swift, LiveFolders.swift and the test-only Bench. APT is AddressPlacesTests here, AMT AddressModeTests, APrT AddressPrivacyTests, AXT AddressExtensionPageTests, AST AddressSubmissionTests and TDT TabDraftTests.
+
+| Row of the transition table, or path | Existing test | Added test |
+| --- | --- | --- |
+| Space switch | APrT `testD06…`, `testD02…` | None needed |
+| New or added split page | APT `testASplitBringsAnEmptyFieldOfItsOwn`, `testAddingAPageToASplit` | None needed |
+| Page or link opens a tab in front | APT `testD06TabSearchEndsWhenAPageComesInFront`, TDT `testD02…`, `testD05…` | APT `testClosingTakesTheSiteFromEveryKey` |
+| Extension's new tab page | AXT | None needed |
+| The edited peek goes away | APT `testTheFieldGoesWithItsPeek`, `testAPeekGoneTakesNoOtherField` | APT `testD15TabSearchRaisedFromAPeeksFieldOutlastsThePeek` |
+| ⌘K dismissed on an empty tab | APT `testDismissLeavesAnEmptyTabAndItsWords` | None needed |
+| Each key raises its mode, rows and selection, alone or over another | APT `testEachKeyRaises…`, `testWordsGoFromKeyToKey…`, `testTheLastKeyPressedDecides`, `testOnlyThePageAddressIsEditedInTheBar` | AMT `testEachModeHasOnlyItsOwnFacts` |
+| ⌘ held, walked and let go of | SummonHeldTests, AST `testLettingGo…`, `testAWalk…` | APT `testAWalkEndsWithTheKeyThatReplacesIt`, `testAWalkDownTheListLeavesTheWindowAlone`, `testLettingGoOfCommandElsewhereLeavesTheWindowAlone`, and the other three in AMT |
+
+**Breaks.** 17 single faults were built into a disposable worktree and switched on one at a time, against the eight suites closest to the mode. 13 made a test fail at once, and the build with none switched on passed. Two more did after APT `testTheWindowIsToldOfEachChangeOfMode` and `testPickingTheTabInFrontTurnsTabSearchIntoThePageAddress` were added for them. The last two change nothing: `launching = false` closing the field, which `dismiss` does next, and `editing = true` over a mode already up, which no caller does.
+
+##### Left as it is
+
+- After a split or a switch to a space with an empty tab in front, the mode is still the page's address and not Closed. [Closing it changes three actions](#closed-on-an-empty-page), so it waits for ticket 27 and the maintainer.
+- ⌘K dismissed on an empty tab leaves the page's address up, with ⌘K's rows (D11).
+
+##### Results
+
+- The gap tests passed on unchanged code and were committed first. APT `testD15…` and `testAWalkEndsWithTheKeyThatReplacesIt` failed there and passed after the change. No existing assertion changed.
+- Every XCTest suite of `verify-search` passed, each in its own process and five at a time instead of through the script. With PeekStackTests, FloatingAddressCommandTests, TabSwitcherTests, SplitManyTests, CloseKeysTests, FindStageTests, LauncherTests, SnappySpacesTests and HomeTilesTests that is 450 cases. Three tests of APT, and a guard in `landSummon`, came after that run and the scenarios. APT (25), AMT, SummonHeldTests, AST, AddressEscapeTests and AddressWindowsTests passed again on the final code. AddressModeTests joined `SUITES`.
+- `field_keys.py`, `field_modes.py`, `field_close.py`, `escape_stops.py`, `tab_switcher.py`, `command_bar.py`, `peek_cmd_l.py`, `new_tab_escape.py`, `newtab_floating_group.py`, `new_tab_in_group.py`, `newtab_extension_ownbox.py` and `space_switch.py` passed in a hidden debug build.
+- Dependency boundaries, SwiftFormat and strict SwiftLint passed.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Nor were the 17 module tests, whose target is unchanged. The hosted job [has not run](#hosted-runner).
+
+**Rollback** — Revert the change. The gap tests, in their own commit before it, pass either way. No saved data changes.
 
 ### A04 · Observe field state by property
 

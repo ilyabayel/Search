@@ -154,6 +154,32 @@ final class AddressPlacesTests: AddressFieldCase {
         XCTAssertEqual(browser.fieldMode, .newTab)
     }
 
+    /// The window hears of the field coming up and going, or it would draw
+    /// neither.
+    func testTheWindowIsToldOfEachChangeOfMode() {
+        var told = 0
+        let watch = browser.objectWillChange.sink { told += 1 }
+        defer { watch.cancel() }
+        for mode in [AddressMode.pageAddress(), .newTab(), .tabSearch(), .pageAddress()] {
+            told = 0
+            browser.openField(mode, typed: "")
+            XCTAssertEqual(told, 1, "\(mode)")
+        }
+        told = 0
+        browser.closeField()
+        XCTAssertEqual(told, 1)
+    }
+
+    /// The tab in front picked in the row ends ⌘K, and the field stays, for
+    /// that page now.
+    func testPickingTheTabInFrontTurnsTabSearchIntoThePageAddress() {
+        browser.summon()
+        browser.typed = "otters"
+        browser.select(field.home)
+        XCTAssertEqual(browser.fieldMode, .thisTab)
+        XCTAssertEqual(browser.typed, "otters")
+    }
+
     // MARK: - walking ⌘K's list
 
     /// The window is drawn again only for what it shows: ⌘ held, let go of or
@@ -170,6 +196,50 @@ final class AddressPlacesTests: AddressFieldCase {
         browser.stepSummon()
         XCTAssertTrue(browser.cycling)
         XCTAssertEqual(drawn, 0)
+    }
+
+    /// ⌘ is let go of after every shortcut there is, mostly with no ⌘K up.
+    func testLettingGoOfCommandElsewhereLeavesTheWindowAlone() {
+        for raise in [{ (_: Browser) in }, { $0.edit() }, { $0.launch() }] {
+            raise(browser)
+            var drawn = 0
+            let watch = browser.objectWillChange.sink { drawn += 1 }
+            defer { watch.cancel() }
+            browser.landSummon()
+            XCTAssertEqual(drawn, 0, "\(browser.fieldMode)")
+        }
+    }
+
+    /// The walk is ⌘K's. Another key pressed with ⌘ still down ends it, and
+    /// letting go of ⌘ then takes nothing.
+    func testAWalkEndsWithTheKeyThatReplacesIt() {
+        field.addPage("other")
+        for (name, raise) in [("⌘T", { (b: Browser) in b.launch() }), ("⌘L", { $0.edit() })] {
+            let tabs = browser.tabs.map(\.id)
+            browser.summon()
+            browser.stepSummon()
+            raise(browser)
+            XCTAssertFalse(browser.cycling, name)
+            browser.landSummon()
+            XCTAssertEqual(browser.tabs.map(\.id), tabs, name)
+            XCTAssertTrue(browser.editing, name)
+            XCTAssertFalse(browser.summoning, name)
+            browser.typed = ""
+            browser.dismiss()
+            browser.select(field.home)
+        }
+    }
+
+    /// ⌘K out of a peek's field is no longer the peek's.
+    func testD15TabSearchRaisedFromAPeeksFieldOutlastsThePeek() {
+        browser.peek(AddressFieldWindow.page("peek"), from: field.home)
+        browser.edit()
+        browser.summon()
+        browser.typed = "otters"
+        XCTAssertFalse(browser.editingPeek)
+        browser.closePeek()
+        XCTAssertEqual(browser.fieldMode, .switcher)
+        XCTAssertEqual(browser.typed, "otters")
     }
 
     /// With a site in the field, any way of closing it takes the site too and

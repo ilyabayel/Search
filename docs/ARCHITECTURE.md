@@ -62,6 +62,14 @@ guessed. Deciding changes nothing. Browser's `carryOut` opens, selects or runs w
 decided and leaves the field as that operation needs. AddressDecisionTests exercise the
 rules without a window. `destination(for:site:)` takes the site in the field from its caller.
 
+[AddressMode](../Sources/Search/Features/AddressField/AddressMode.swift) says what the
+address field is up for: closed, the page's address, a new tab or tab search, each with
+only its own facts. Browser holds one per window as `addressMode` and changes it with
+`openField`, `closeField`, a step down ⌘K's list and letting go of ⌘. `editing`,
+`launching`, `summoning` and the other old flags are read from it. The setters left on the
+first three are for callers not moved yet. Browser still works out whether an empty tab
+shows its field.
+
 [Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
 taps and system sounds, and makes none on a test run, where it also stops AppKit's
 beep for a key nothing took. New taps and beeps go through it. DevToolsFull, a

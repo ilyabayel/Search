@@ -715,54 +715,71 @@ final class Browser: NSObject, ObservableObject {
     @Published var fadeHeld = false
     var fadeTicket = 0
 
+    /// What the address field is up for. The flags below are read from it.
+    private(set) var addressMode = AddressMode.closed {
+        willSet {
+            // The list draws its own walk: the whole window isn't drawn again.
+            if !newValue.onlyWalks(from: addressMode) {
+                objectWillChange.send()
+            }
+        }
+    }
+
+    /// The field raised, or changed from one key to another, with its words.
+    /// The mode is set first, so the rows are worked out once and are its own.
+    func openField(_ mode: AddressMode, typed words: String) {
+        addressMode = mode
+        typed = words
+    }
+
+    /// The field put away takes its site with it. What was typed is left to
+    /// the caller, as an empty tab's words may be coming in its place.
+    func closeField() {
+        addressMode = .closed
+        if siteChip != nil {
+            siteChip = nil
+        }
+        endSuggestions()
+    }
+
+    // The setters below are for callers not moved to the commands yet. Each
+    // changes the mode as the flag it stands for did.
+
     /// The address field, raised over a page by ⌘L. A blank tab shows it
     /// without being asked — there is nothing else for that tab to show.
-    @Published var editing = false {
-        // The field put away takes its chip with it.
-        didSet {
-            if !editing, siteChip != nil {
-                siteChip = nil
-            }
-            if !editing, launching {
-                launching = false
-            }
-            // Nor is it tab search any longer, whatever came in front of it:
-            // left on, ⌃Tab brought no switcher up, and ⌘ let go of after a
-            // walk went to the row picked, off the page just opened.
-            if !editing, summoning {
-                summoning = false
-                cycling = false
-            }
-            // The field put away is no longer the address line's: left set,
-            // the next ⌘T or ⌘K came up in the line instead of over the
-            // page, and with the line turned off, nowhere at all (#1374).
-            if !editing, inlineEdit {
-                inlineEdit = false
-            }
-            if !editing {
-                editingPeek = false
-                endSuggestions()
+    var editing: Bool {
+        get { addressMode.isOpen }
+        set {
+            if newValue {
+                addressMode = addressMode.isOpen ? addressMode : .pageAddress()
+            } else {
+                closeField()
             }
         }
     }
     /// The field was raised by ⌘L over a peek: it shows the peek's address,
     /// and Return takes the peek there, not the tab underneath (idea 691).
-    private(set) var editingPeek = false
+    var editingPeek: Bool {
+        addressMode.pageAddress?.editsPeek ?? false
+    }
     /// True while the field is up over a page for a tab that doesn't exist
     /// yet (Settings › General › New tab in a floating field): Return opens
     /// what was typed in a new tab, and putting the field away leaves the
     /// page you were on as it was.
-    @Published private(set) var launching = false {
-        didSet {
-            if !launching {
-                launchGroup = nil
+    private(set) var launching: Bool {
+        get { addressMode.isNewTab }
+        set {
+            if newValue != launching {
+                addressMode = newValue ? .newTab() : .pageAddress()
             }
         }
     }
     /// The group the floating field was raised for, by New Tab in Group
     /// (newTab(inGroup:)): the tab Return makes goes to its end. Gone with
     /// the field.
-    private(set) var launchGroup: UUID?
+    var launchGroup: UUID? {
+        addressMode.newTabGroup
+    }
     /// The page links were last opened behind from, and the last of them:
     /// the next one from that page goes after it (see placeForLink).
     private struct LinkRun {
@@ -875,9 +892,18 @@ final class Browser: NSObject, ObservableObject {
     /// True while the field is a switcher rather than an address bar. ⌘K asks
     /// one question — which of the pages I already have open — and answering it
     /// with somewhere you went last week would be answering a different one.
-    @Published private(set) var summoning = false
-    /// True between the first ⌘K and letting go of ⌘.
-    var cycling = false
+    private(set) var summoning: Bool {
+        get { addressMode.tabSearch != nil }
+        set {
+            if newValue != summoning {
+                addressMode = newValue ? .tabSearch() : .pageAddress()
+            }
+        }
+    }
+    /// True between a second ⌘K, with ⌘ still down, and letting go of ⌘.
+    var cycling: Bool {
+        addressMode.tabSearch?.walked ?? false
+    }
 
     /// Asked for many times in each pass of the column (every row, the
     /// stage, the field): the last answer is kept until the row or the
@@ -919,7 +945,9 @@ final class Browser: NSObject, ObservableObject {
     }
     /// The editing was started in the address line (AddressLine.swift), not
     /// by ⌘L: the field is that line's, and its suggestions hang under it.
-    @Published var inlineEdit = false
+    var inlineEdit: Bool {
+        addressMode.pageAddress?.inAddressLine ?? false
+    }
     var editingInline: Bool {
         editing && inlineEdit
     }
@@ -8444,16 +8472,11 @@ final class Browser: NSObject, ObservableObject {
         // Taken even with words to carry: they replace it.
         let draft = newTabDrafts.take(for: draftPlace(isPrivate: fieldIsPrivate))
         let words = wordsToCarry ?? draft
-        // Over the page, even from the address line's field (#1374).
-        inlineEdit = false
         reviewing = false
         cancelTabEdit()
-        summoning = false
         siteChip = nil
-        editing = true
-        launching = true
-        // After launching, so the list it works out is ⌘T's (see guess()).
-        typed = words
+        // Over the page, even from the address line's field (#1374).
+        openField(.newTab(), typed: words)
         focusRequest += 1
     }
 
@@ -8517,7 +8540,6 @@ final class Browser: NSObject, ObservableObject {
             tab.draft = typed
         }
         summoning = false
-        cycling = false
         editing = false
         typed = ""
     }
@@ -8580,7 +8602,6 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         summoning = false
-        cycling = false
         guard active?.isBlank == false else {
             return
         }
@@ -8857,7 +8878,7 @@ final class Browser: NSObject, ObservableObject {
                     launch(mayBePrivate: false)
                 }
                 if launching {
-                    launchGroup = id
+                    addressMode = .newTab(group: id)
                     return
                 }
             }
@@ -9063,7 +9084,6 @@ final class Browser: NSObject, ObservableObject {
         // the page goes with its field, as in Safari (#1840).
         if editing, let tab = active, !tab.isBlank {
             summoning = false
-            cycling = false
             editing = false
             typed = ""
             if !prefs.closeUnderField {
@@ -14260,18 +14280,14 @@ final class Browser: NSObject, ObservableObject {
 
     /// ⌘K again, with ⌘ still down: one step further down the list.
     func stepSummon() {
-        cycling = true
+        addressMode.walk()
         walk(1)
     }
 
     /// ⌘ let go of: take whatever the walk landed on.
     func landSummon() {
-        summonHeld = false
-        guard cycling else {
-            return
-        }
-        cycling = false
-        guard picked != nil else {
+        // Called for every ⌘ let go of: calling on the mode tells the window.
+        guard summoning, addressMode.letGoOfCommand(), picked != nil else {
             return
         }
         submit()
@@ -14282,20 +14298,12 @@ final class Browser: NSObject, ObservableObject {
         let words = wordsToCarry ?? ""
         reviewing = false
         cancelTabEdit()
-        launching = false
-        inlineEdit = false
-        summoning = true
         // Search Tabs… clicked in the menu raises it with ⌘ up, and no
         // release would come to say so: the next ⌘K walked the list.
-        summonHeld = NSApp.currentEvent?.modifierFlags.contains(.command) == true
-        typed = words
-        editing = true
+        let held = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+        openField(.tabSearch(AddressMode.TabSearch(commandHeld: held)), typed: words)
         focusRequest += 1
     }
-
-    /// True from ⌘K raising the switcher until ⌘ is let go of; false when it
-    /// was raised with ⌘ up.
-    private var summonHeld = false
 
     /// ⌘K pressed, by its key or its menu item. With ⌘ still down from the
     /// press that raised the switcher, a step down its list, as ⌘Tab walks;
@@ -14303,9 +14311,9 @@ final class Browser: NSObject, ObservableObject {
     /// It used to walk on a fresh press too, so ⌘K, let go, ⌘K switched to
     /// the second page in the list with no list left to say so.
     func searchTabsKey() {
-        if summoning, editing, summonHeld, !offers.isEmpty {
+        if addressMode.tabSearch?.commandHeld == true, !offers.isEmpty {
             stepSummon()
-        } else if summoning, editing {
+        } else if summoning {
             // Back to the blank tab's own field, or the page as it was.
             if active?.isBlank == false {
                 putAway()
@@ -14961,7 +14969,6 @@ final class Browser: NSObject, ObservableObject {
     /// the keys unless the floating field was chosen in Settings (#2200).
     /// A click in the bar edits there, including when it is over the page.
     func edit(inAddressLine: Bool = false, floating: Bool = false) {
-        inlineEdit = !floating && (inAddressLine || (addressLineInSight && !prefs.floatingAddressOnCommand))
         // Again while it is up over the page: put away, as Escape would.
         if editing, !summoning, !launching, active?.isBlank == false {
             putAway()
@@ -14969,21 +14976,20 @@ final class Browser: NSObject, ObservableObject {
         }
         // From ⌘T or ⌘K, what was typed stays, for this page now.
         let words = wordsToCarry
-        summoning = false
-        launching = false
+        let inLine = !floating && (inAddressLine || (addressLineInSight && !prefs.floatingAddressOnCommand))
         // A peek in front is the page being read: its address, not the
         // one of the tab underneath (idea 691), and where words typed in ⌘T
         // or ⌘K go too.
         let peek = peekInFront && addressForField(inPeek: true) != nil
-        typed = words ?? shownAddress(inPeek: peek)
-        editing = true
-        editingPeek = peek
+        openField(
+            .pageAddress(AddressMode.PageAddress(inAddressLine: inLine, editsPeek: peek)),
+            typed: words ?? shownAddress(inPeek: peek)
+        )
         focusRequest += 1
     }
 
     func dismiss() {
         summoning = false
-        cycling = false
         // The floating new tab was never a tab: nothing is left behind but
         // what was typed, for the next ⌘T to carry on with.
         if launching {

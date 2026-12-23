@@ -22,6 +22,7 @@ in [ROADMAP.md](ROADMAP.md).
 - A site put in the address field with Tab is searched only for what you type there. Paste and Go, an address typed in a tab, a small window's Paste and Go and the field raised from another app searched it too. `swift test --filter 'AddressSubmissionTests|LauncherTests'`
 - In ⌘K on an empty tab, a click on the address of one of Search's own pages, such as `search://history`, goes to that page's own tab, as Return does. It used to load the page in the empty tab, even with that page already open. `swift test --filter AddressSubmissionTests`
 - Return in ⌘K with nothing it can open or search for, such as a lone line break, leaves ⌘K up. The field used to turn into the page's own, and the next Return replaced that page. `swift test --filter AddressSubmissionTests`
+- ⌘K walked down with ⌘ held, then ⌘T: letting go of ⌘ no longer opens an empty tab by itself. ⌘K pressed from the address of a peek stays up, words and all, when the peek goes. `swift test --filter AddressPlacesTests`
 
 ### Held back
 
