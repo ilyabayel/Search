@@ -133,6 +133,8 @@ Exercise real framework and storage behavior in integration tests. Keep TestWorl
 
 ### Concurrency and resources
 
+Follow [ADR 0004](adr/0004-resource-budgets.md) for timers, background work and resource budgets, and [ADR 0005](adr/0005-fast-feedback.md) for build and test times.
+
 Use Swift 6 language mode in new independent targets. Migrate existing Swift 5 targets individually. Keep UI and web view access on MainActor. Use value types for pure rules, Sendable values across isolation domains and actors for shared mutable state that needs isolation. Choose the execution context for expensive work explicitly. Prefer structured concurrency. Document the reason for detached tasks, unchecked Sendable conformances or unsafe isolation exceptions. Retain working dispatch queues where migration has no concrete benefit.
 
 The owner cancels outstanding operations when their lifetime ends. Check that results still belong to the current request or page before applying them, including when the same query is repeated. Keep registration and cleanup together. Own subscriptions explicitly, make repeated stops safe and use deinitialization as a fallback. Test sleep, wake, close and recreation with shared WebKit resources.

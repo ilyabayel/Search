@@ -10,6 +10,8 @@ Use the first section for each PR and both sections when a module is declared mi
 - [ ] Run the affected builds, tests and CI checks. Attach commands, toolchain, results and any unverified scenarios.
 - [ ] Review new dependency edges and any global mutable state. Explain concurrency exceptions. Add no new violations or blanket lint suppressions.
 - [ ] Compare affected workloads with the [baseline](BASELINE.md). Investigate material regressions before merging.
+- [ ] For new timers, background work, observers or live pages, attach idle measurements before and after, as [ADR 0004](../adr/0004-resource-budgets.md) describes.
+- [ ] Test new rules without TestWorld, windows or fixed waits, or explain why that is impossible. See [ADR 0005](../adr/0005-fast-feedback.md).
 - [ ] Update ownership, paths, vocabulary and architecture documents when affected.
 
 ## Each completed module

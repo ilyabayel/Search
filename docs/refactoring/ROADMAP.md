@@ -19,6 +19,22 @@ Phase 01 is complete locally, and its hosted checks are pending. The Phase 02 de
 | 10 | Remaining Browser responsibilities | Inventory each extension. Assign feature logic to named owners and document justified exceptions. |
 | 11 | WindowCoordinator | Review remaining dependencies, remove obsolete forwarding, rename the coordinator and repeat end-to-end checks. |
 
+## Speed and resource work
+
+This work supports [ADR 0004](../adr/0004-resource-budgets.md) and [ADR 0005](../adr/0005-fast-feedback.md). It runs beside the phases and does not change their order. All of it is planned. Take the measurements on an idle machine, in a clean checkout.
+
+| Task | Work | Depends on | Exit evidence |
+| --- | --- | --- | --- |
+| P01 | Measure idle CPU, wakeups, energy and memory with 1, 10 and 40 tabs | None | Repeated runs of `Tests/idle_energy.py`, with and without `--plain`, in the [baseline](BASELINE.md) |
+| P02 | Measure build and test times | None | Repeated clean and incremental builds, covering a body edit and a new declaration in Search and in a module, plus the complete suite |
+| P03 | Set limits for both | P01, P02 | Limits with their medians and spreads recorded beside the baseline |
+| P04 | Add the grouped runner for the complete suite to `scripts/` | None | One documented command runs every case and reports any that did not run |
+| P05 | Remove shared state and fixed waits from tests, slowest and least stable suites first | P02, P04 | Cases that failed only beside others pass in their groups, with the same coverage |
+| P06 | Review repeating timers against ADR 0004 | P01 | Each has an owner, an end and a tolerance, or a recorded reason |
+| P07 | Replace the iCloud sync check of the tab rows with an event | Phase 08 | No 30 second row check, and a tab change still reaches other Macs |
+| P08 | Choose the next target to extract by how much build and test time it saves | P02, each phase review | The phase review names the candidate and its expected saving |
+| P09 | Add automated gates | P03, hosted runner | Limits hold across independent runs on the machine that enforces them |
+
 ## How to run a phase
 
 1. Take the next task whose dependencies have passed. Record the starting revision and the tests that protect it.

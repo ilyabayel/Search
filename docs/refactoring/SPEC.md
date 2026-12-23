@@ -63,6 +63,6 @@ A wholesale rewrite, a universal shared store, a mandatory third-party framework
 
 **Status** — Design agreed. Implementation pending. Start with [Foundations](phases/00-foundations.md). See the [roadmap](ROADMAP.md), [baseline](BASELINE.md) and [completion checklist](DEFINITION-OF-DONE.md). See [Search suggestions](phases/01-suggestions.md) for the first feature contract.
 
-Follow the [architecture map](../ARCHITECTURE.md) and [glossary](../../GLOSSARY.md). The guiding decisions are [incremental feature modules](../adr/0001-feature-modules.md), [state ownership](../adr/0002-state-ownership.md) and [window bindings](../adr/0003-tab-window-binding.md).
+Follow the [architecture map](../ARCHITECTURE.md) and [glossary](../../GLOSSARY.md). The guiding decisions are [incremental feature modules](../adr/0001-feature-modules.md), [state ownership](../adr/0002-state-ownership.md), [window bindings](../adr/0003-tab-window-binding.md), [resource budgets](../adr/0004-resource-budgets.md) and [fast feedback](../adr/0005-fast-feedback.md).
 
 Apply the [module checklist](DEFINITION-OF-DONE.md) at each handoff. The program ends when Browser only assembles and coordinates its window, Tab can exist without a live page, feature rules are independently testable and the final audit records evidence for the invariants above. Renaming a type alone does not meet these criteria.
