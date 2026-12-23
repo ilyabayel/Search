@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import XCTest
 @testable import Search
 
@@ -151,6 +152,46 @@ final class AddressPlacesTests: AddressFieldCase {
         XCTAssertNil(browser.siteChip)
         XCTAssertEqual(browser.typed, "otters")
         XCTAssertEqual(browser.fieldMode, .newTab)
+    }
+
+    // MARK: - walking ⌘K's list
+
+    /// The window is drawn again only for what it shows: ⌘ held, let go of or
+    /// a step down the list is the list's alone.
+    func testAWalkDownTheListLeavesTheWindowAlone() {
+        field.addPage("other")
+        field.addPage("third")
+        browser.summon()
+        var drawn = 0
+        let watch = browser.objectWillChange.sink { drawn += 1 }
+        defer { watch.cancel() }
+        browser.landSummon()
+        browser.stepSummon()
+        browser.stepSummon()
+        XCTAssertTrue(browser.cycling)
+        XCTAssertEqual(drawn, 0)
+    }
+
+    /// With a site in the field, any way of closing it takes the site too and
+    /// leaves no row of what was up.
+    func testClosingTakesTheSiteFromEveryKey() {
+        field.addPage("other")
+        for (name, raise) in [("⌘T", { (b: Browser) in b.launch() }), ("⌘L", { $0.edit() }), ("⌘K", { $0.summon() })] {
+            for empty in [false, true] where !(empty && name == "⌘T") {
+                browser.select(field.home)
+                if empty {
+                    browser.newTab()
+                }
+                raise(browser)
+                browser.typed = ""
+                browser.siteChip = AddressFieldWindow.site
+                browser.typed = "otters"
+                browser.open(AddressFieldWindow.page("front"), foreground: true)
+                field.assertClosed("\(name), over an empty tab: \(empty)")
+                XCTAssertEqual(browser.offers, [], name)
+                XCTAssertNil(browser.launchGroup, name)
+            }
+        }
     }
 
     // MARK: - putting it away
