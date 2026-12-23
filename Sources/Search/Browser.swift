@@ -14849,7 +14849,7 @@ final class Browser: NSObject, ObservableObject {
         } else if launching || aside {
             open(offer.url, foreground: true, from: active, loose: true)
         } else {
-            (active ?? tabs.first)?.go(to: offer.url)
+            pageOfField?.go(to: offer.url)
         }
         editing = false
         typed = ""
@@ -14937,12 +14937,19 @@ final class Browser: NSObject, ObservableObject {
         summoning = false
         launching = false
         // A peek in front is the page being read: its address, not the
-        // one of the tab underneath (idea 691).
-        let peek = words == nil && peekInFront && addressForField(inPeek: true) != nil
+        // one of the tab underneath (idea 691), and where words typed in ⌘T
+        // or ⌘K go too.
+        let peek = peekInFront && addressForField(inPeek: true) != nil
         typed = words ?? shownAddress(inPeek: peek)
         editing = true
         editingPeek = peek
         focusRequest += 1
+    }
+
+    /// The page ⌘L's field, or an empty tab's, changes: the peek it was
+    /// raised over, or else the tab in front.
+    private var pageOfField: Tab? {
+        editingPeek && peekInFront ? peekTab : active ?? tabs.first
     }
 
     func dismiss() {
@@ -15001,6 +15008,8 @@ final class Browser: NSObject, ObservableObject {
             refusals += 1
             return true
         }
+        // Raised out of the peek's field, ⌘K is still not the peek's.
+        let page = summoning ? active ?? tabs.first : pageOfField
         summoning = false
         siteChip = nil
         picked = nil
@@ -15008,7 +15017,7 @@ final class Browser: NSObject, ObservableObject {
             // The floating new tab, as Return: a tab of its own.
             open(url, foreground: true, from: active, loose: true)
         } else {
-            (active ?? tabs.first)?.go(to: url)
+            page?.go(to: url)
         }
         editing = false
         typed = ""
