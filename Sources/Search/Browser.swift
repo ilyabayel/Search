@@ -15035,7 +15035,8 @@ final class Browser: NSObject, ObservableObject {
         // ⌘Return in ⌘T's floating field: exactly what is in the field, in a
         // tab of its own as Return would, no row of the list and no grey
         // ending taken (#2308). An ending accepted with Tab is in the field.
-        if aside, launching, !summoning, siteChip == nil {
+        // The same with a site there, which is searched for the words.
+        if aside, launching, !summoning, siteChip == nil || !front {
             let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, let url = destination(for: text) else {
                 refusals += 1
@@ -15046,7 +15047,8 @@ final class Browser: NSObject, ObservableObject {
                 show(page)
                 return
             }
-            let address = Address.url(from: text) != nil
+            // After a site, an address too is only words to search it for.
+            let address = siteChip == nil && Address.url(from: text) != nil
             goFromField(
                 to: url,
                 fromSwitcher: false,
