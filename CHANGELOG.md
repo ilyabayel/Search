@@ -11,6 +11,13 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+### Fixed
+- Words typed in ⌘T over a private page and put away with Escape stay private: the next ⌘T over a regular page brought them back, where they could be sent to the search engine for suggestions. Words left in ⌘T also stay in the space they were typed in. `swift test --filter AddressFieldBugTests` (#2771)
+- Words typed in an empty tab stay there however you leave it: they were lost after a click on the other page of a split, a page opened in front or a switch of space. Words that picked a tab in ⌘K or ran a command no longer come back. `swift test --filter AddressFieldBugTests` (#2771)
+- Over a peek, a clicked suggestion and ⇧Return change the peek, not the page under it. ⇧Return in ⌘K opens a new tab, as Return does. ⌘Return in ⌘T with a site in the field opens in front, as it does without one. In ⌘K, a click on `search://history` or another of Search's own pages goes to that page's own tab. `swift test --filter 'AddressFieldBugTests|AddressDecisionTests'` (#2771)
+- A site put in the address field with Tab is searched only for what you type there, not for Paste and Go, an address typed in a tab or the field raised from another app. `swift test --filter AddressFieldBugTests` (#2771)
+- The address field no longer keeps another key's mode: it closes on a switch of space, ⌘K stays up when the peek it was pressed over goes or when Return has nowhere to go, and letting go of ⌘ after ⌘K then ⌘T opens nothing. `swift test --filter 'AddressFieldBugTests|AddressModeTests'` (#2771)
+
 ### Held back
 
 Not in this version, kept on main for a later one:

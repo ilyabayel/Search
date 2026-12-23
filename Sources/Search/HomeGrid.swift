@@ -4,19 +4,17 @@ import SwiftUI
 // tile with its saved title. On unless Settings › Tabs turns it off; nothing
 // is drawn without such a folder.
 struct HomeGrid: View {
-    let browser: Browser
-    @ObservedObject private var typing: FieldState
+    @ObservedObject private var browser: Browser
     @ObservedObject private var prefs: Preferences
     @Environment(\.blankPreview) private var preview
 
     init(browser: Browser) {
         self.browser = browser
-        typing = browser.typing
         prefs = browser.prefs
     }
 
     static func showsSites(_ browser: Browser, preview: Bool = false) -> Bool {
-        preview || (browser.active?.isBlank == true && browser.typing.typed.isEmpty)
+        preview || (browser.active?.isBlank == true && browser.typed.isEmpty)
     }
 
     /// How tall the grid stands under the field, nought when it isn't

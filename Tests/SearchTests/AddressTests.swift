@@ -155,16 +155,16 @@ final class FileDestinationTests: XCTestCase {
         browser.typed = file.path
         XCTAssertNil(browser.ending)
         XCTAssertFalse(browser.offers.contains { $0.url.isFileURL })
-        XCTAssertEqual(browser.destination(for: file.path), file)
-        XCTAssertEqual(browser.destination(for: file.absoluteString), file)
-        XCTAssertEqual(browser.destination(for: "/dev/zero"), browser.searchURL(for: "/dev/zero"))
+        XCTAssertEqual(browser.destination(for: file.path, site: browser.siteChip), file)
+        XCTAssertEqual(browser.destination(for: file.absoluteString, site: browser.siteChip), file)
+        XCTAssertEqual(browser.destination(for: "/dev/zero", site: browser.siteChip), browser.searchURL(for: "/dev/zero"))
 
         let site = SearchSite(name: "Fixture", host: "example.test", template: "https://example.test/?q=%s")
         browser.siteChip = site
-        XCTAssertEqual(browser.destination(for: file.path), site.url(for: file.path))
+        XCTAssertEqual(browser.destination(for: file.path, site: browser.siteChip), site.url(for: file.path))
         browser.siteChip = nil
         try FileManager.default.removeItem(at: file)
-        XCTAssertEqual(browser.destination(for: file.path), browser.searchURL(for: file.path))
+        XCTAssertEqual(browser.destination(for: file.path, site: browser.siteChip), browser.searchURL(for: file.path))
     }
     /// #1473: vnc://, ssh:// and other apps' links typed in the field go to
     /// the app that opens them, not to a search; only with an app to take

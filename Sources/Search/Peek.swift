@@ -231,7 +231,7 @@ extension Browser {
     /// up, it would edit the tab that comes after it (see Browser.edit).
     private func putAwayPeekField() {
         guard editingPeek else { return }
-        editing = false
+        closeField()
         typed = ""
     }
 
