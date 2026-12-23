@@ -103,6 +103,17 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    func testShiftReturnInTabSearchWithNothingTypedIsRefused() throws {
+        let field = try RaisedField(.tabSearch)
+        defer { field.close() }
+        field.browser.typed = ""
+        let refusals = field.browser.refusals
+        XCTAssertTrue(field.browser.submitToShiftEngine(), "taken, so Return doesn't run too")
+        XCTAssertEqual(field.browser.refusals, refusals + 1)
+        field.assertStayed(typed: "")
+        XCTAssertTrue(field.browser.summoning)
+    }
+
     // MARK: - a row of the list
 
     /// A clicked row goes where Return on it goes, in every mode.
