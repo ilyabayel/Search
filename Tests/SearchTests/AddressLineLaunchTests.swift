@@ -43,7 +43,7 @@ final class AddressLineLaunchTests: XCTestCase {
         defer { done() }
         clickLine(browser)
         // Put away (Escape, a click on the page), then ⌘T.
-        browser.editing = false
+        browser.dismiss()
         XCTAssertFalse(browser.inlineEdit, "the field put away is no longer the line's")
         browser.launch()
         XCTAssertTrue(browser.launching)
@@ -66,7 +66,7 @@ final class AddressLineLaunchTests: XCTestCase {
         XCTAssertTrue(browser.launching)
         XCTAssertFalse(browser.editingInline)
 
-        browser.editing = false
+        browser.dismiss()
         clickLine(browser)
         browser.summon()
         XCTAssertTrue(browser.editing)

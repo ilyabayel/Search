@@ -750,20 +750,12 @@ final class Browser: NSObject, ObservableObject {
         }
     }
 
-    // The setters below are for callers not moved to the commands yet. Each
-    // changes the mode as the flag it stands for did.
+    // The old flags, read from the mode.
 
-    /// The address field, raised over a page by ⌘L. A blank tab shows it
+    /// The address field, raised by any of its keys. A blank tab shows it
     /// without being asked — there is nothing else for that tab to show.
     var editing: Bool {
-        get { addressMode.isOpen }
-        set {
-            if newValue {
-                addressMode = addressMode.isOpen ? addressMode : .pageAddress()
-            } else {
-                closeField()
-            }
-        }
+        addressMode.isOpen
     }
     /// The field was raised by ⌘L over a peek: it shows the peek's address,
     /// and Return takes the peek there, not the tab underneath (idea 691).
@@ -895,15 +887,8 @@ final class Browser: NSObject, ObservableObject {
     /// True while the field is a switcher rather than an address bar. ⌘K asks
     /// one question — which of the pages I already have open — and answering it
     /// with somewhere you went last week would be answering a different one.
-    private(set) var summoning: Bool {
-        get { addressMode.tabSearch != nil }
-        set {
-            if !newValue {
-                endTabSearch()
-            } else if !summoning {
-                addressMode = .tabSearch()
-            }
-        }
+    var summoning: Bool {
+        addressMode.tabSearch != nil
     }
     /// True between a second ⌘K, with ⌘ still down, and letting go of ⌘.
     var cycling: Bool {
@@ -4259,7 +4244,7 @@ final class Browser: NSObject, ObservableObject {
             if wasActive {
                 leaving()
                 activeID = newPin.id
-                editing = false
+                closeField()
                 typed = ""
             }
             writeSession(now: true)
@@ -7879,9 +7864,8 @@ final class Browser: NSObject, ObservableObject {
         }
         splits.append(TabSplit(tabs: [current.id, right.id], focused: right.id))
         tabs.insert(right, at: index + 1)
+        // Closes the field, words and all: an empty tab shows its own.
         focusPane(right)
-        editing = true
-        typed = ""
         focusRequest += 1
         rememberSession()
     }
@@ -7907,9 +7891,8 @@ final class Browser: NSObject, ObservableObject {
         splits[at].insert(right.id, beside: shown.id)
         splits[at].focused = right.id
         tabs.insert(right, at: index + 1)
+        // Closes the field, words and all: an empty tab shows its own.
         focusPane(right)
-        editing = true
-        typed = ""
         focusRequest += 1
         rememberSession()
     }
@@ -8014,10 +7997,9 @@ final class Browser: NSObject, ObservableObject {
             // this page instead (see activeID).
             cancelTabEdit()
             keepDraft()
-            summoning = false
+            closeField()
             suggesting = nil
             looked = nil
-            editing = false
             typed = tab.isBlank ? tab.draft : ""
             activeID = tab.id
             tab.touch()
@@ -8544,8 +8526,7 @@ final class Browser: NSObject, ObservableObject {
         if tab.isBlank, !summoning {
             tab.draft = typed
         }
-        summoning = false
-        editing = false
+        closeField()
         typed = ""
     }
 
@@ -8698,7 +8679,7 @@ final class Browser: NSObject, ObservableObject {
     /// A page opened in front, with no field over it and no words left in it.
     private func showWithoutField(_ tab: Tab) {
         activeID = tab.id
-        editing = false
+        closeField()
         typed = ""
     }
 
@@ -8805,7 +8786,7 @@ final class Browser: NSObject, ObservableObject {
                     self.ownBoxWatch = nil
                     Extensions.of(self.profileID).defaults.set(true, forKey: Browser.ownBoxKey(watch.extensionID))
                     if !watch.trusted {
-                        self.editing = false
+                        self.closeField()
                     }
                 } else if tries > 1 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self, weak tab] in
@@ -8822,8 +8803,7 @@ final class Browser: NSObject, ObservableObject {
                     // Kept down for a box the page no longer focuses: the
                     // field comes up after all, and next time from the start.
                     Extensions.of(self.profileID).defaults.removeObject(forKey: Browser.ownBoxKey(watch.extensionID))
-                    self.typed = ""
-                    self.editing = true
+                    self.openField(.pageAddress(), typed: "")
                     self.focusRequest += 1
                 }
             }
@@ -8944,7 +8924,7 @@ final class Browser: NSObject, ObservableObject {
         page.go(to: url)
         if activeID == tab.id {
             activeID = page.id
-            editing = false
+            closeField()
         }
     }
 
@@ -9000,7 +8980,7 @@ final class Browser: NSObject, ObservableObject {
             keepDraft()
         }
         cancelTabEdit()
-        summoning = false
+        endTabSearch()
         suggesting = nil
         // Back on a tab with the caret still in a box, the list may come again.
         looked = nil
@@ -9053,7 +9033,7 @@ final class Browser: NSObject, ObservableObject {
             }
         }
         rememberSession()
-        editing = false
+        closeField()
         typed = tab.isBlank ? tab.draft : ""
         if tab.isBlank {
             focusRequest += 1
@@ -9978,7 +9958,7 @@ final class Browser: NSObject, ObservableObject {
         }
         keepDraft()
         activeID = tab.id
-        editing = false
+        closeField()
         typed = ""
         // With its history, the tab wakes as one that slept: the page it
         // was on, Back and Forward, its place on the page. Without (a page
@@ -12208,7 +12188,7 @@ final class Browser: NSObject, ObservableObject {
     func arrive(_ url: URL) {
         if let active, active.isBlank, typed.isEmpty, !active.floating {
             active.go(to: url)
-            editing = false
+            closeField()
         } else {
             open(url, foreground: true)
         }
@@ -12221,7 +12201,7 @@ final class Browser: NSObject, ObservableObject {
         let apart = NSApp.currentEvent?.modifierFlags.contains(.command) ?? false
         if let active, !apart, !active.floating {
             active.go(to: url)
-            editing = false
+            closeField()
             typed = ""
         } else {
             open(url, foreground: true, from: active)
@@ -12237,7 +12217,7 @@ final class Browser: NSObject, ObservableObject {
     /// home address, or the page it is on now. ⌘-click still opens a tab.
     func openTile(_ url: URL, behind: Bool = NSApp.currentEvent?.modifierFlags.contains(.command) ?? false) {
         if !behind, let pin = pinned(at: url) {
-            editing = false
+            closeField()
             typed = ""
             select(entry(pin), taking: true)
         } else if launching {
@@ -12258,7 +12238,7 @@ final class Browser: NSObject, ObservableObject {
         let behind = NSApp.currentEvent?.modifierFlags.contains(.command) ?? false
         if !behind, let active, active.isBlank || active.page?.kind == .bookmarks, active.pin == nil, !active.floating {
             active.go(to: url)
-            editing = false
+            closeField()
             typed = ""
         } else {
             open(url, foreground: !behind, from: active, mayWait: behind)
@@ -12348,7 +12328,7 @@ final class Browser: NSObject, ObservableObject {
         leaving()
         activeID = tab.id
         typed = ""
-        editing = false
+        closeField()
     }
 
     /// Pages in a tab group of their own, under `name`. A group made from a
@@ -12509,7 +12489,7 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         (active ?? tabs.first)?.go(to: url)
-        editing = false
+        closeField()
         typed = ""
     }
 
@@ -18439,8 +18419,7 @@ extension Browser {
         if activeID != tab.id {
             select(tab)
         }
-        summoning = false
-        editing = false
+        closeField()
         typed = ""
         writeSessionSoon()
         return tab

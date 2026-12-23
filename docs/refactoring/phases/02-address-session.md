@@ -64,7 +64,7 @@ Most of these transitions start outside the field's own keys. The table describe
 | The edited peek goes away | Closed | Cleared |
 | ⌘K dismissed on an empty tab | Closed | Words stay in the field. Rows are recalculated for an address. |
 
-Today `editing` is true on an empty split page and after a switch to a space with an empty tab in front. Mapping both to Closed draws the same window, but [changes what three actions do](#closed-on-an-empty-page). A03 states those changes.
+`editing` used to be true on an empty split page and after a switch to a space with an empty tab in front. Both are Closed since [A03c](#a03c-evidence). The window is drawn the same, but [some actions changed](#closed-on-an-empty-page).
 
 ### Commands
 
@@ -208,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 has begun: [the mode is one value](#a03a-evidence), and [the keys and submission change it through commands](#a03b-evidence). The remaining callers move next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1260,6 +1260,63 @@ APT is AddressPlacesTests here, AET AddressEscapeTests, AXT AddressExtensionPage
 - Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Nor were the 17 module tests, whose target is unchanged. The hosted job [has not run](#hosted-runner).
 
 **Rollback** — Revert the change. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### A03c evidence
+
+Ticket 27, done on 2026-12-23 on top of `1c2d3a6d`, with the [A00](#a00-evidence) host and toolchain. It is the contract step of A03.
+
+The setters of `editing` and `summoning` are gone, and nothing can write the old flags. They stay readable until ticket 34. The compiler holds this for sources, tests and Bench alike.
+
+##### Decided by the maintainer
+
+On 2026-12-23 the maintainer chose Closed for the empty page of a split and for an empty tab in front after a switch of space. They now act as other empty tabs do:
+
+- The three actions [listed in A01c](#closed-on-an-empty-page) change as described there.
+- With Double click to rename on, one click on such a tab opens its address.
+- Words typed there go out of sight with the field when an extension or an agent loads a page into the tab, as on any other empty tab. They used to stay over the page.
+
+⇧⌘V and the rename click are from reading only. The other two have tests.
+
+##### Former writers
+
+APT is AddressPlacesTests here, AXT AddressExtensionPageTests, APrT AddressPrivacyTests, AST AddressSubmissionTests, PCT PinCommandClickTests and TDT TabDraftTests. Tests in bold are new.
+
+| Former writer | Command now | Test that fails without it |
+| --- | --- | --- |
+| `commandClickPin`, a pin away from its home | `closeField` | PCT **`testCommandClickOnAWanderedPinPutsTheFieldAway`** |
+| `startSplit`, `addPaneToSplit` | None: `focusPane` closes the field | APT **`testAnEmptyHalfsFieldIsTheTabsOwn`** |
+| `focusPane` | `closeField` | APT `testASplitBringsAnEmptyFieldOfItsOwn` and others |
+| `clearField`, a window's only tab moved away | `closeField` | APrT `testD01PrivateWordsDoNotOutstayTheirPage` |
+| `showWithoutField`, for `open` | `closeField` | APT `testClosingTakesTheSiteFromEveryKey` |
+| `watchOwnBox`, an extension's page | `closeField`, `openField` | AXT, three tests |
+| `replaceNewTab` | `closeField` | APT **`testAReplacedNewTabKeepsNoField`** |
+| `select` | `endTabSearch`, then `closeField` for another tab | APT `testPickingTheTabInFront…`, `testTheFieldGoesWithItsPeek` |
+| `reopen`, `arrive`, `visit`, `openBookmark`, `addPrivateTab` | `closeField` | APT `testD06TabSearchEndsWhenAPageComesInFront` |
+| `openTile`, for a pin | `closeField` | TDT **`testATileOfThePinInFrontPutsTheFieldAway`** |
+| `pasteAndGo` | `closeField` | AST **`testPasteAndGoPutsTheFieldAway`** |
+| `show`, Search's own pages | `closeField` | APrT `testOnlyAnUnusedRegularTabBecomesSettings` |
+| `putAwayPeekField`, Peek.swift | `closeField` | APT `testTheFieldGoesWithItsPeek` |
+| `showFieldOnArrival`, Spaces.swift | `closeField` | APrT `testD06ASwitchOfSpaceClosesTheField`, **`testTheFieldOfASpacesEmptyTabIsTheTabsOwn`** |
+| AddressLineLaunchTests, CloseKeysTests, FindStageTests, APrT | `edit`, `dismiss`, `closeField` | |
+
+[A03b](#a03b-evidence) lists the writers behind the keys and Return.
+
+**Breaks.** 21 single faults, one for each command above, were built into a disposable worktree and switched on one at a time, against up to 17 suites. Existing tests and the two written first caught 17. The other four are caught by the tests added for them. A second `typed = ""` in `startSplit` and `addPaneToSplit` changed nothing when taken out, so it is gone. The control failed once in the second round, where several processes shared the clipboard. Run alone, it passed three times, and the clipboard's own fault was caught alone too.
+
+##### Left as it is
+
+- `closeField()` followed by `typed = ""` is at 28 places. Ticket 29 moves the words with the mode and changes each of them, so they are folded there.
+- D11 stays: ⌘K dismissed on an empty tab still leaves the page's address up with ⌘K's rows, where the transition table says Closed.
+
+##### Results
+
+- APT `testAnEmptyHalfsField…` and APrT `testTheFieldOfASpaces…` failed before the change and pass after it. No existing assertion changed. Tests that set a flag use a command or a key instead.
+- Every XCTest suite of `verify-search` and 47 more that touch splits, spaces, pins, bookmarks, reopening or peeks passed on the final code, 875 cases, each suite in its own process and five at a time instead of through the script. The changed suites are in `verify-search`, but for PinCommandClickTests, which joined it.
+- 20 scenarios passed in a hidden debug build: the twelve of [A03a](#a03a-evidence) but the two on groups, with `newtab_extension_focus.py`, `space_landing.py`, `split_view.py`, `split_many.py`, `split_caret_kept.py`, `home_tiles.py`, `bookmark_new_tab.py`, `reopen_history.py`, `reopen_own_pages.py` and `international_address_field.py`. The three on splits and `home_tiles.py` passed again on the final code.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. One baseline entry went down with its function, from 63 lines to 62.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Nor were the 17 module tests, whose target is unchanged. The hosted job [has not run](#hosted-runner).
+
+**Rollback** — Revert the change with its tests. No saved data changes.
 
 ### A04 · Observe field state by property
 

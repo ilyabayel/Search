@@ -66,10 +66,10 @@ rules without a window. `destination(for:site:)` takes the site in the field fro
 address field is up for: closed, the page's address, a new tab or tab search, each with
 only its own facts. Browser holds one per window as `addressMode` and changes it with
 `openField`, `closeField`, `endTabSearch`, which leaves the field up for the page, a step
-down ⌘K's list and letting go of ⌘. ⌘T, ⌘L, ⌘K, Escape, ⌘W and Return use these. `editing`,
-`launching`, `summoning` and the other old flags are read from it. The setters left on
-`editing` and `summoning` are for callers not moved yet. Browser still works out whether an
-empty tab shows its field.
+down ⌘K's list and letting go of ⌘. Everything that raises or closes the field uses these.
+`editing`, `launching`, `summoning` and the other old flags are read from it and can't be
+set. An empty tab, in a split too, shows its own field while the mode is closed: Browser
+works that out in `fieldShowing`.
 
 [Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
 taps and system sounds, and makes none on a test run, where it also stops AppKit's

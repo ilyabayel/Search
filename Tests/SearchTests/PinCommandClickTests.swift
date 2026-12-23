@@ -106,6 +106,19 @@ final class PinCommandClickTests: XCTestCase {
         XCTAssertEqual(newTab.address, home)
     }
 
+    func testCommandClickOnAWanderedPinPutsTheFieldAway() {
+        let tab = pin(home: home, current: article)
+        browser.select(tab)
+        browser.edit()
+        XCTAssertTrue(browser.editing)
+
+        browser.commandClickPin(tab)
+
+        XCTAssertNotEqual(browser.activeID, tab.id)
+        XCTAssertFalse(browser.editing)
+        XCTAssertEqual(browser.typed, "")
+    }
+
     func testCommandClickWanderedPinFromAnotherTabKeepsCurrentActiveTab() {
         let tab = pin(home: home, current: article)
         let other = Tab(configuration: Web.configuration(space: browser.spaceID))

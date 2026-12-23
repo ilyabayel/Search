@@ -1162,6 +1162,20 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// The menu's Paste and Go sends the page there from under the field.
+    func testPasteAndGoPutsTheFieldAway() throws {
+        let clip = NSPasteboard.general.string(forType: .string)
+        defer { copy(clip) }
+        for mode in [Mode.pageAddress, .newTab, .tabSearch] {
+            let field = try RaisedField(mode)
+            defer { field.close() }
+            copy(RaisedField.visited.absoluteString)
+            field.browser.pasteAndGo()
+            XCTAssertEqual(field.home.address, RaisedField.visited, "\(mode)")
+            field.assertFieldGone("\(mode)")
+        }
+    }
+
     /// So does ⇧⌘V in a small window, for its own page.
     func testD16ASmallWindowPassesOverTheSiteInTheField() throws {
         let clip = NSPasteboard.general.string(forType: .string)

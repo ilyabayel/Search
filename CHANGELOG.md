@@ -23,6 +23,7 @@ in [ROADMAP.md](ROADMAP.md).
 - In ⌘K on an empty tab, a click on the address of one of Search's own pages, such as `search://history`, goes to that page's own tab, as Return does. It used to load the page in the empty tab, even with that page already open. `swift test --filter AddressSubmissionTests`
 - Return in ⌘K with nothing it can open or search for, such as a lone line break, leaves ⌘K up. The field used to turn into the page's own, and the next Return replaced that page. `swift test --filter AddressSubmissionTests`
 - ⌘K walked down with ⌘ held, then ⌘T: letting go of ⌘ no longer opens an empty tab by itself. ⌘K pressed from the address of a peek stays up, words and all, when the peek goes. `swift test --filter AddressPlacesTests`
+- The empty page of a split, and an empty tab in front after a switch of space, act as any other empty tab: a click in the address bar takes the field there, a page an extension or an agent loads into the tab takes the field away, ⇧⌘V is Paste and Go while the field doesn't have the keys, and with Double click to rename on, one click on the tab opens its address. `swift test --filter 'AddressPlacesTests|AddressPrivacyTests'`
 
 ### Held back
 

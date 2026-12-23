@@ -867,11 +867,11 @@ extension Browser {
     }
 
     /// The field on arriving in a space: up over an empty tab, with the words
-    /// left in it, and away over a page. Closed first, whichever key raised
-    /// it, so neither its mode, its group nor its site comes along.
+    /// left in it, and away over a page. An empty tab's field is its own, so
+    /// whichever key raised one before, it is closed: neither its mode, its
+    /// group nor its site comes along.
     private func showFieldOnArrival() {
-        editing = false
-        editing = active?.isBlank ?? true
+        closeField()
         typed = active.flatMap { $0.isBlank ? $0.draft : nil } ?? ""
     }
 

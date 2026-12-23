@@ -319,7 +319,7 @@ extension Browser {
         guard editingPeek else {
             return
         }
-        editing = false
+        closeField()
         typed = ""
     }
 

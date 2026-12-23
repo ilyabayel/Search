@@ -39,6 +39,7 @@ SUITES = (
     "NewTabFieldFocusTests",
     "AddressExtensionPageTests",
     "AddressPlacesTests",
+    "PinCommandClickTests",
     "AddressWindowsTests",
 )
 

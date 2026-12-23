@@ -115,7 +115,7 @@ final class AddressPrivacyTests: XCTestCase {
         defer { world.close() }
         let secret = world.openPrivateWindow()
         secret.active?.restore(url: World.page, title: "Private")
-        secret.editing = false
+        secret.closeField()
         World.waitingDraft(secret)
         secret.launch()
         XCTAssertEqual(secret.typed, "violet fern")
@@ -549,6 +549,26 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(browser.tabs.map(\.id), [empty.id])
         browser.switchSpace(to: world.space)
         XCTAssertEqual(world.home.address, World.page)
+    }
+
+    /// Its field is the tab's own: a page the tab is sent to from elsewhere
+    /// leaves none over it.
+    func testTheFieldOfASpacesEmptyTabIsTheTabsOwn() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        browser.newTab()
+        let there = browser.spaceID
+        world.addSpace(at: World.elsewhere)
+        browser.edit()
+        browser.switchSpace(to: there)
+
+        let blank = try XCTUnwrap(browser.active)
+        XCTAssertTrue(blank.isBlank)
+        XCTAssertEqual(browser.addressMode, .closed)
+        XCTAssertTrue(browser.fieldShowing)
+        blank.go(to: World.elsewhere)
+        XCTAssertFalse(browser.fieldShowing)
     }
 
     /// Only ⌘T's words wait for it: ⌘L's were for the page, ⌘K's for finding
@@ -1358,7 +1378,7 @@ private final class World {
         browser.addSpace(named: "Second", sharesSignIns: sharesSignIns)
         XCTAssertNotEqual(browser.spaceID, space)
         browser.active?.restore(url: page, title: "Elsewhere")
-        browser.editing = false
+        browser.closeField()
         XCTAssertFalse(browser.fieldShowing)
     }
 

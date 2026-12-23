@@ -264,6 +264,19 @@ final class AddressPlacesTests: AddressFieldCase {
         }
     }
 
+    /// An empty tab given an extension's page in its place: the field that was
+    /// up over it doesn't stay over the page.
+    func testAReplacedNewTabKeepsNoField() {
+        let blank = browser.newTab()
+        browser.edit()
+        XCTAssertTrue(browser.editing)
+        browser.replaceNewTab(blank, with: AddressFieldWindow.page("instead"))
+        XCTAssertNotEqual(browser.activeID, blank.id)
+        XCTAssertEqual(browser.active?.isBlank, false)
+        XCTAssertFalse(browser.fieldShowing)
+        field.assertClosed()
+    }
+
     // MARK: - putting it away
 
     /// Put away over a page, the field goes at once: it is no other key's on the way, which
@@ -459,6 +472,31 @@ final class AddressPlacesTests: AddressFieldCase {
             field.assertClosed()
             browser.close(blank)
         }
+    }
+
+    /// The empty half's field is the tab's own, as any empty tab's is: a click
+    /// in the address bar takes it there, and a page the tab is sent to from
+    /// elsewhere leaves none over it.
+    func testAnEmptyHalfsFieldIsTheTabsOwn() throws {
+        browser.prefs.addressLine = true
+        browser.folded = false
+        for add in [{ (b: Browser) in b.startSplit() }, { $0.addPaneToSplit() }] {
+            browser.edit()
+            add(browser)
+            let blank = try XCTUnwrap(browser.active)
+            XCTAssertTrue(blank.isBlank)
+            XCTAssertEqual(browser.addressMode, .closed)
+            XCTAssertTrue(browser.fieldShowing)
+
+            // What AddressLine does with a click, only with no field raised.
+            browser.edit(inAddressLine: true)
+            XCTAssertTrue(browser.editingInline)
+            browser.closeField()
+
+            blank.go(to: AddressFieldWindow.page("sent"))
+            XCTAssertFalse(browser.fieldShowing)
+        }
+        XCTAssertEqual(browser.activeSplit?.tabs.count, 3)
     }
 
     /// A third page, beside the one with the keys.

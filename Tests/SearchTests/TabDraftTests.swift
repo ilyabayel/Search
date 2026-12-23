@@ -401,6 +401,22 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    /// The pin in front already: only the field over it goes.
+    func testATileOfThePinInFrontPutsTheFieldAway() throws {
+        try withWindow { browser, home in
+            browser.pin(home)
+            let pin = try XCTUnwrap(browser.tabs.first { $0.pin != nil })
+            browser.select(pin)
+            browser.edit()
+            XCTAssertTrue(browser.editing)
+            browser.typed = "otters"
+            browser.openTile(page, behind: false)
+            XCTAssertEqual(browser.activeID, pin.id)
+            XCTAssertFalse(browser.editing)
+            XCTAssertEqual(browser.typed, "")
+        }
+    }
+
     func testAPageOpenedBehindLeavesTheWordsInTheField() throws {
         let ways: [(String, (Browser) -> Void)] = [
             ("a link", { $0.open(self.next, foreground: false) }),

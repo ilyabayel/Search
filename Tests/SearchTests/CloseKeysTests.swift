@@ -108,13 +108,13 @@ final class CloseKeysTests: XCTestCase {
         let second = page(2)
         browser.select(second)
 
-        browser.editing = true
+        browser.edit()
         browser.closeFront()
         XCTAssertFalse(browser.editing, "off: the field is put away first")
         XCTAssertTrue(browser.tabs.contains { $0 === second }, "off: the page stays")
 
         browser.prefs.closeUnderField = true
-        browser.editing = true
+        browser.edit()
         browser.closeFront()
         XCTAssertFalse(browser.editing)
         XCTAssertFalse(browser.tabs.contains { $0 === second }, "on: the page under the field goes with it")
