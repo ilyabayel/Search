@@ -15063,16 +15063,16 @@ final class Browser: NSObject, ObservableObject {
             refusals += 1
             return true
         }
-        // Raised out of the peek's field, ⌘K is still not the peek's.
-        let page = summoning ? active ?? tabs.first : pageOfField
+        let fromSwitcher = summoning && active?.isBlank == false
         summoning = false
         siteChip = nil
         picked = nil
-        if launching {
-            // The floating new tab, as Return: a tab of its own.
+        if launching || fromSwitcher {
+            // The floating new tab, or ⌘K over a page, as Return: a tab of
+            // its own.
             open(url, foreground: true, from: active, loose: true)
         } else {
-            page?.go(to: url)
+            pageOfField?.go(to: url)
         }
         editing = false
         typed = ""

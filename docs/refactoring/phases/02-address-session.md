@@ -97,7 +97,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D01, [fixed](#d01-evidence) | `dismiss` keeps ⌘T words typed over a private page. The next ⌘T over a regular page restores them, where eligible words can reach the suggestion provider. | A private draft returns only in a private context. A draft returns only in the space where it was typed. |
 | D02, [fixed](#d02-evidence) | Leaving an empty tab loses its words through `focusPane`, a space switch, `open` in front (including `arrive`), `reopen` and a window opened by a page | Leaving an empty tab always keeps its words, and returning restores them. ⌘K words are not kept. |
 | D03, [fixed](#d03-evidence) | Over a peek, a clicked row, ⇧Return, and Return in ⌘L raised after words in ⌘K all change the page underneath | Every choice made in the peek's field changes the peek |
-| D04 | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
+| D04, [fixed](#d04-evidence) | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
 | D05, [fixed](#d05-evidence) | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
 | D06, [fixed](#d06-evidence) | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
 | D07, [fixed](#d07-evidence) | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
@@ -792,7 +792,7 @@ Callers of `take`: a click on a row in the field's list. Of `submitToShiftEngine
 
 ##### Left as it is
 
-- ⇧Return in ⌘K over a peek still replaces the page under it (D04).
+- ⇧Return in ⌘K over a peek replaced the page under it until [D04](#d04-evidence) was fixed.
 - ⌘K raised out of the peek's field still closes with the peek (D15). That now includes ⌘K, words, ⌘L, ⌘K, because ⌘L makes the field the peek's. Before, it stayed up.
 - A peek without an address yet still leaves ⌘L to the page under it.
 - An address typed for a peek is still not remembered as typed, as in [A01a](#a01a-evidence).
@@ -952,6 +952,46 @@ Callers of `enter`: space buttons, menus, keys, swipes and `addSpace` through `s
 - The guard test passed on unchanged code and was committed first. Each of the six `testD06…` tests failed before the fix.
 - Every XCTest suite of `verify-search` passed, each in its own process and five at a time instead of through the script. With PeekStackTests, AddressCommandTests, FloatingAddressCommandTests, SplitManyTests, ReopenHistoryTests, TabSwitcherTests, SnappySpacesTests, SpaceRoutesTests, MarkdownRoutingTests, OneWindowTests and MoveToSpaceFollowsTests that is 374 cases. The new cases are in suites it already runs, so `SUITES` is unchanged.
 - `engine_suggestions.py`, `new_tabs_private.py`, `field_keys.py`, `newtab_floating_group.py`, `new_tab_in_group.py`, `site_search.py`, `space_landing.py`, `space_history.py`, `site_search_suggestions.py`, `private_tab_window.py`, `new_tab_escape.py`, `command_bar.py`, `tab_switcher.py`, `peek_cmd_l.py`, `new_tab_grouped_blank.py` and `home_tiles.py` passed in a hidden debug build.
+- Dependency boundaries, SwiftFormat and strict SwiftLint passed. The full SearchTests run and the 17 module tests, whose target is unchanged, were not run.
+
+**Rollback** — Revert the fix. The guard test, in its own commit before it, passes either way. No saved data changes.
+
+#### D04 evidence
+
+Fixed on 2026-12-23, on top of `1e47874a`, with the [A00](#a00-evidence) host and toolchain. This was the last confirmed defect before A02.
+
+| ⇧Return, with an engine set for it | Before | After |
+| --- | --- | --- |
+| ⌘K over a page, words typed there or brought from ⌘T or ⌘L | The page is replaced by the search | The search opens in a tab in front, in no group, as Return's does |
+| ⌘K over a peek | The page under the peek is replaced | The same new tab. The peek and the page under it stay. |
+| ⌘K on an empty tab, ⌘L, ⌘T, an empty tab, a peek's own field | Where Return would go | The same |
+
+`submitToShiftEngine` now asks what `submit` asks: whether ⌘K is up over a page. What is sent, and to which engine, is unchanged.
+
+##### Map
+
+Its one caller is ⇧Return or ⇧Enter in the app's key handler, and only with an engine chosen. The launcher has a function of its own by that name, which this does not touch. AST is AddressSubmissionTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| ⌘K over a page → `submitToShiftEngine` → `open(loose:)` | The page is replaced, or the tab opens behind or in its group | None | AST `testD04ShiftReturnInTabSearchOpensATab`, `shift_return.py` | Yes |
+| The same over a peek | The peek or the page under it is replaced | AST `testShiftReturnInTabSearchLeavesThePeek`, for the peek | AST `testD04ShiftReturnInTabSearchOverAPeekOpensATab`, beside Return | Yes |
+| ⌘K, ⌘L, ⌘T, an empty tab → the same | The search goes elsewhere | AST `testShiftReturnSearchesItsEngineWhereReturnWouldGo`, `testD03ShiftReturnChangesThePeek`, `testTheGroupTheFieldWasRaisedForGetsTheTab` | None needed | Yes |
+| ⌘K with nothing typed | A tab opens, or the field goes | AST `testShiftReturnWithNothingTypedIsRefused`, ⌘L and ⌘T only | AST `testShiftReturnInTabSearchWithNothingTypedIsRefused` | Yes |
+| No engine chosen | The key is taken from Return | AST `testShiftReturnWithNoEngineIsLeftToReturn`, `shift_return.py` | None needed | Yes |
+
+**Breaks.** 9 single faults were built into a disposable worktree and switched on one at a time. Each made at least one test in AST fail, and the build with none switched on passed.
+
+##### Left as it is
+
+- ⇧Return passes over the picked row, so in ⌘K it searches for the words where Return would go to the tab picked. That is what the setting promises.
+- With nothing typed, ⇧Return in ⌘K is refused and the field stays, where Return with nothing picked closes it.
+
+##### Results
+
+- The guard test passed on unchanged code and was committed first. Both `testD04…` tests failed before the fix, in their ⇧Return cases only.
+- Every XCTest suite of `verify-search` passed, each in its own process and five at a time instead of through the script. With PeekStackTests, AddressCommandTests, FloatingAddressCommandTests, TabSwitcherTests and SiteSearchTests that is 334 cases. The new cases are in a suite it already runs, so `SUITES` is unchanged.
+- `shift_return.py`, which now presses ⇧Return in ⌘K, `field_keys.py`, `engine_suggestions.py`, `site_search.py`, `command_bar.py`, `tab_switcher.py`, `peek_cmd_l.py` and `newtab_floating_group.py` passed in a hidden debug build.
 - Dependency boundaries, SwiftFormat and strict SwiftLint passed. The full SearchTests run and the 17 module tests, whose target is unchanged, were not run.
 
 **Rollback** — Revert the fix. The guard test, in its own commit before it, passes either way. No saved data changes.

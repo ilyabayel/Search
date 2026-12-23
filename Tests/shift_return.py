@@ -106,6 +106,17 @@ def main():
         after = urls()
         t.ok("floating field: Shift-Return opens the second engine in a tab of its own",
              len(after) == before + 1 and any("/shift?q=wombats" in u for u in after), str(after))
+
+        # ⌘K over a page: a tab of its own too, the page left as it was.
+        page = where()
+        before = urls()
+        press(40, "k", ["cmd"]); time.sleep(0.5)
+        sv.cmd({"do": "field", "text": "lemurs"}); time.sleep(0.4)
+        press(36, "\r", ["shift"]); time.sleep(1.2)
+        after = urls()
+        t.ok("tab search: Shift-Return opens the second engine in a tab of its own",
+             len(after) == len(before) + 1 and all(u in after for u in before)
+             and "/shift?q=lemurs" in where(), f"{page} -> {after}")
     finally:
         t.done(); sv.finish()
     sys.exit(1 if t.failed else 0)

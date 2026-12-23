@@ -114,6 +114,56 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertTrue(field.browser.summoning)
     }
 
+    /// ⌘K over a page never changes that page, whichever Return it is, with
+    /// the words typed there or brought from another key.
+    func testD04ShiftReturnInTabSearchOpensATab() throws {
+        for raisedBy in [Mode.tabSearch, .pageAddress, .newTab] {
+            let field = try RaisedField(raisedBy)
+            defer { field.close() }
+            field.browser.typed = "fresh.example"
+            if raisedBy != .tabSearch {
+                field.browser.summon()
+                XCTAssertEqual(field.browser.typed, "fresh.example")
+            }
+            XCTAssertTrue(field.browser.submitToShiftEngine())
+            field.assertWent(
+                .newTab(front: true, grouped: false),
+                to: "http://127.0.0.1:9/shift?q=fresh.example",
+                "\(raisedBy)"
+            )
+            XCTAssertNil(field.landed.typedAddress, "\(raisedBy): a search, whatever was typed")
+            XCTAssertNil(field.landed.httpsGuess, "\(raisedBy)")
+        }
+    }
+
+    /// Over a peek, neither it nor the page under it changes.
+    func testD04ShiftReturnInTabSearchOverAPeekOpensATab() throws {
+        for mode in [Mode.pageAddress, .tabSearch] {
+            for shift in [false, true] {
+                let (field, peek) = try peeking(mode)
+                defer { field.close() }
+                if mode == .pageAddress {
+                    field.browser.summon()
+                }
+                let message = "\(mode), ⇧: \(shift)"
+                field.browser.typed = "fresh.example"
+                let before = Set(field.browser.tabs.map(\.id))
+                if shift {
+                    XCTAssertTrue(field.browser.submitToShiftEngine())
+                } else {
+                    field.browser.submit()
+                }
+                let made = field.browser.tabs.filter { !before.contains($0.id) }
+                XCTAssertEqual(made.count, 1, message)
+                XCTAssertEqual(field.browser.activeID, made.first?.id, message)
+                XCTAssertNil(made.first?.groupID, message)
+                XCTAssertEqual(field.home.address, RaisedField.page, message)
+                XCTAssertEqual(peek.address, RaisedField.peeked, message)
+                field.assertFieldGone(message)
+            }
+        }
+    }
+
     // MARK: - a row of the list
 
     /// A clicked row goes where Return on it goes, in every mode.
