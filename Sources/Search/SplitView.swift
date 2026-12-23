@@ -499,7 +499,7 @@ struct SplitDropPreview: View {
 
 /// The tabs already open, on an empty page of a pair, until something is
 /// typed: watching the field itself, so the pane isn't drawn again per key.
-private struct OpenTabsUntilTyped: View {
+struct OpenTabsUntilTyped: View {
     @ObservedObject var typing: FieldState
     let browser: Browser
     let blank: Tab
