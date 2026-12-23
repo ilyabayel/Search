@@ -94,7 +94,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 
 | ID | Suspected behavior today | Intended behavior |
 | --- | --- | --- |
-| D01 | `dismiss` keeps ⌘T words typed over a private page. The next ⌘T over a regular page restores them, where eligible words can reach the suggestion provider. | A private draft returns only in a private context. A draft returns only in the space where it was typed. |
+| D01, [fixed](#d01-evidence) | `dismiss` keeps ⌘T words typed over a private page. The next ⌘T over a regular page restores them, where eligible words can reach the suggestion provider. | A private draft returns only in a private context. A draft returns only in the space where it was typed. |
 | D02 | Leaving an empty tab loses its words through `focusPane`, a space switch, `open` in front (including `arrive`), `reopen` and a window opened by a page | Leaving an empty tab always keeps its words, and returning restores them. ⌘K words are not kept. |
 | D03 | Over a peek, a clicked row, ⇧Return, and Return in ⌘L raised after words in ⌘K all change the page underneath | Every choice made in the peek's field changes the peek |
 | D04 | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
@@ -111,7 +111,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D10 | A letter typed within about 40 ms of ⌘L, ⌘T or ⌘K over a page is selected when the field asks for the keys a second time. The next letter replaces it. | Letters typed early stay, and the next one follows them |
 | D11 | ⌘K pressed twice on an empty tab leaves ⌘K's rows and picked row under the tab's own field. Return then goes to an open tab, even with nothing typed. | The rows are the address field's again, with none picked |
 | D12 | A tab moved into a window whose only tab is an empty one closes that tab, with the words typed in it | The same as D08b, which also covers a window with pins |
-| D13 | When a window's only tab moves to another window, the field stays behind over the new empty tab with its mode and words. A moved empty tab arrives without its words. | The field closes, and an empty tab's words go with it |
+| D13 | When a window's only tab moves to another window, and is not private ([D01](#d01-evidence)), the field stays behind over the new empty tab with its mode and words. A moved empty tab arrives without its words. | The field closes, and an empty tab's words go with it |
 | D14 | "red" in ⌘L, then ⌘K, still offers Reddit. Tab puts the site in tab search and clears the words. | ⌘K offers no site |
 | D15 | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
 
@@ -205,7 +205,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. The confirmed defects come next, D01 first. The [hosted runner](#hosted-runner) is short of capacity, and no application code has changed. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. [D01 is fixed](#d01-evidence) and the other confirmed defects follow. The [hosted runner](#hosted-runner) is short of capacity, and D01's fix is the only change to application code so far. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -668,6 +668,50 @@ A click on the empty tab itself already does the same in both. With Double click
 On 2026-12-23 the A01b-1, A01b-2 and A01c branches were merged into `develop` at `28cefc90`, after A01a. `verify-search` passed after each merge and ends with 17 module tests and 253 XCTest cases in 20 suites, about 71 s of test time. That is still well inside the hosted job's 20 minutes.
 
 A full SearchTests run in A00's groups had 3,516 passes, 25 skips and 16 failures. The five that fail alone are the same five. The other 11 passed alone and were recorded before: ten in A00 or F00, and `TabJumpsBrowserTests/testPreviousVisitedTabWalksBackOneTabEachPress` in A01b-1.
+
+#### D01 evidence
+
+Fixed on 2026-12-23, on top of `63e8703d`, with the [A00](#a00-evidence) host and toolchain.
+
+| | Before | After |
+| --- | --- | --- |
+| Words typed in ⌘T over a private page, put away, then ⌘T over a regular page | Restored, and sent to the suggestion provider | Not there. They wait for the next private field in that space. |
+| ⌘T in another space | Any words restored and sent | Each space has its own draft |
+| The window's only tab is private and moves to another window or space with words in the field | The words stay up over the regular tab left behind and can be sent, in every mode. Found while fixing D01. | The field closes and the words go. An empty tab takes its own along. |
+| Regular words in the same space | Restored over any page | The same. Put away unchanged over a private page they stay regular. Changed there, they are private. |
+
+NewTabDrafts holds the drafts by space and privacy. Browser takes from it in `launch` and `launchPrivate`, leaves words in it in `dismiss`, and clears the field when a private tab leaves the window without another to go to. A05 moves it into AddressSession.
+
+##### Map
+
+Callers of `launch`: ⌘T, + buttons, menus, New Tab in Group. Callers of `dismiss`: as in [A01b-2](#a01b-2-evidence). `activeID` becomes nil in `detach`, `finishMove` and Twins. All cases are in AddressPrivacyTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `dismiss` → `leave` → `launch` → `take` → `guess` | Private words appear over a regular page and are sent | `testWordsPutAwayComeBackOverTheSamePage` | `testD01PrivateWordsStayOutOfARegularPage`, `testD01PrivateWordsStayOutOfAGroupsNewTab` | Yes |
+| The same, after `Spaces.enter` | Words follow into another space | `testWordsPutAwayWaitThroughAVisitToAnotherSpace` | `testD01WordsPutAwayStayInTheirSpace` | Yes |
+| The same, regular words over a private page | Regular words are lost, or private changes to them return as regular | None | `testRegularWordsPutAwayComeBackOverAPrivatePage`, `testD01RegularWordsChangedInPrivateStayThere`, `testD01AnEmptyPrivateFieldHidesNoRegularWords` | Yes |
+| `launchPrivate` → `take` → the private tab here or in the private window | Words are lost | `testWordsMoveToAPrivateTabWithoutBeingSent`, `testWordsMoveToThePrivateWindow` | `testPrivateWordsPutAwayMoveToAPrivateTab`, `testWordsPutAwayComeBackInThePrivateWindow` | Yes |
+| `bookmarkCurrent` → `dismiss` | A kept address stays as a draft | `testOnlyAWebAddressInTheNewTabFieldIsBookmarked` | None needed | Yes |
+| `detach`, `finishMove` → `activeID` nil → `clearField` | Private words outlast their page | None | `testD01PrivateWordsDoNotOutstayTheirPage`, `testD01PrivateWordsLeaveWithTheirEmptyTab` | Yes |
+
+**Breaks.** 17 single faults were built into a disposable worktree and switched on one at a time. Each made at least one test fail, and the build with none switched on passed.
+
+##### Left as it is
+
+- Private words cleared by a moved page are not kept as a draft, as when another tab is selected (D08e). The regular case of the same move is D13 and unchanged.
+- A regular draft raised over a private page, handed to ⌘L and back to ⌘T, then put away, counts as private. It errs on the private side.
+- With New tabs are private on, ⌘T still moves a regular draft to the private tab.
+
+##### Results
+
+- The gap tests passed on unchanged code and were committed first. Each defect test failed before its part of the fix, except `testD01AnEmptyPrivateFieldHidesNoRegularWords`, which guards the fix itself and was shown to fail by a break.
+- `rtk proxy python3 scripts/verify-search` passed 17 module tests and 263 XCTest cases. The new cases are in AddressPrivacyTests (now 36), which it already ran, so `SUITES` is unchanged.
+- `new_tabs_private.py`, `engine_suggestions.py`, `private_tab_window.py`, `command_bar.py`, `space_history.py`, `space_landing.py`, `new_tab_escape.py`, `field_keys.py`, `new_tab_in_group.py` and `newtab_floating_group.py` passed in a hidden debug build.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The hosted job [has not run](#hosted-runner).
+- A full SearchTests run in A00's groups, beside `verify-search` and the scenarios, had 3,524 passes, 25 skips and 18 failures. The five that fail alone are the same five, and ten others are in the [merged A01 record](#a01-merged). `DownloadLifecycleTests/testARefusedDownloadsFolderAsksOnceAndKeepsThePick`, also in that record, failed again alone during that run. Two GroupPeekTests cases were new. On a quieter Mac all three passed alone and with their groups.
+
+**Rollback** — Revert the fix. The gap tests, in their own commit before it, pass either way. No saved data changes.
 
 ### A02 · Return a decision
 

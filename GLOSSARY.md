@@ -44,7 +44,7 @@ The pictures of recently used tabs walked with ⌃Tab.
 _Avoid_: Tab search
 
 **New tab draft**:
-The words left in a window's floating new tab field when it was put away without opening anything.
+The words left in a window's floating new tab field when it was put away without opening anything. Each space has its own, and one typed over a private page returns only in private.
 _Avoid_: Tab draft
 
 **Tab draft**:

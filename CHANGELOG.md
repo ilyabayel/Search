@@ -11,6 +11,9 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+### Fixed
+- Words typed in ⌘T over a private page and put away with Escape stay private: the next ⌘T over a regular page brought them back, where they could be sent to the search engine for suggestions. They now wait for the next private one. Words left in ⌘T also stay in the space they were typed in. `swift test --filter AddressPrivacyTests`
+
 ### Held back
 
 Not in this version, kept on main for a later one:

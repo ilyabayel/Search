@@ -122,6 +122,162 @@ final class AddressPrivacyTests: XCTestCase {
         try await world.assertSent([])
     }
 
+    /// D01: they came back over any page, and were sent from a regular one.
+    func testD01PrivateWordsStayOutOfARegularPage() async throws {
+        // Escape, ⌘T again, and ⌘, for Settings.
+        for putAway in [{ $0.dismiss() }, { $0.launch() }, { $0.tuning = true }] as [(Browser) -> Void] {
+            for inLine in [false, true] {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                world.set(\.addressLine, inLine)
+                let page = world.privatePage()
+                World.newTab(browser)
+                putAway(browser)
+                browser.select(world.home)
+                browser.launch()
+                XCTAssertTrue(browser.launching)
+                XCTAssertEqual(browser.typed, "")
+                browser.edit(inAddressLine: inLine)
+                XCTAssertEqual(browser.typed, World.page.absoluteString, "nor do they follow to ⌘L")
+                try await world.assertSent([], "in the address bar \(inLine)")
+                browser.dismiss()
+
+                // Back in private they are waiting still, and still not sent.
+                browser.select(page)
+                browser.launch()
+                XCTAssertEqual(browser.typed, "violet fern")
+                browser.edit(inAddressLine: inLine)
+                XCTAssertEqual(browser.typed, "violet fern")
+                try await world.assertSent([], "in the address bar \(inLine)")
+            }
+        }
+    }
+
+    func testD01PrivateWordsStayOutOfAGroupsNewTab() async throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.set(\.usesTabGroups, true)
+        world.set(\.newTabsArePrivate, true)
+        _ = world.privatePage()
+        World.waitingDraft(browser)
+        browser.select(world.home)
+        browser.newTab(inGroup: browser.addTabGroup(containing: world.home))
+        XCTAssertTrue(browser.launching)
+        XCTAssertEqual(browser.typed, "")
+        try await world.assertSent([])
+    }
+
+    func testD01WordsPutAwayStayInTheirSpace() async throws {
+        for shy in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            if shy {
+                _ = world.privatePage()
+            }
+            World.waitingDraft(browser)
+            world.addSpace(at: World.elsewhere, sharesSignIns: false)
+            let there = browser.spaceID
+            browser.launch()
+            XCTAssertTrue(browser.launching)
+            XCTAssertEqual(browser.typed, "", "private \(shy)")
+            try await world.assertSent([], "private \(shy)")
+            // Private here is not private there.
+            browser.dismiss()
+            _ = world.privatePage()
+            browser.launch()
+            XCTAssertEqual(browser.typed, "", "private \(shy)")
+            browser.typed = "amber moss"
+            browser.dismiss()
+
+            // Each space has its own waiting.
+            browser.switchSpace(to: world.space)
+            browser.launch()
+            XCTAssertEqual(browser.typed, "violet fern", "private \(shy)")
+            browser.dismiss()
+            browser.switchSpace(to: there)
+            browser.launch()
+            XCTAssertEqual(browser.typed, "amber moss", "private \(shy)")
+        }
+    }
+
+    /// Changed over a private page, regular words are private from then on.
+    func testD01RegularWordsChangedInPrivateStayThere() async throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.waitingDraft(browser)
+        let page = world.privatePage()
+        browser.launch()
+        browser.typed = "violet fern moss"
+        browser.dismiss()
+        browser.select(world.home)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "")
+        try await world.assertSent([])
+        browser.dismiss()
+        browser.select(page)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern moss")
+    }
+
+    func testD01AnEmptyPrivateFieldHidesNoRegularWords() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        let page = world.privatePage()
+        browser.launch()
+        browser.dismiss()
+        browser.select(world.home)
+        World.waitingDraft(browser)
+        browser.select(page)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
+    /// The only tab moved from under the field leaves a regular one there,
+    /// whichever key the words have been handed to since.
+    func testD01PrivateWordsDoNotOutstayTheirPage() async throws {
+        for next in [{ _ in }, { $0.edit() }, { $0.summon() }] as [(Browser) -> Void] {
+            for toSpace in [false, true] {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                let page = world.onlyPrivatePage()
+                World.newTab(browser)
+                next(browser)
+                XCTAssertEqual(browser.typed, "violet fern")
+                world.moveAway(page, toSpace: toSpace)
+
+                XCTAssertEqual(browser.active?.shy, false)
+                XCTAssertEqual(browser.fieldMode, .blank, "to a space \(toSpace)")
+                XCTAssertFalse(browser.editing, "to a space \(toSpace)")
+                XCTAssertEqual(browser.typed, "", "to a space \(toSpace)")
+                browser.active?.restore(url: World.elsewhere, title: "Elsewhere")
+                browser.launch()
+                XCTAssertEqual(browser.typed, "", "to a space \(toSpace)")
+                try await world.assertSent([], "to a space \(toSpace)")
+            }
+        }
+    }
+
+    /// An empty private tab takes its words with it.
+    func testD01PrivateWordsLeaveWithTheirEmptyTab() throws {
+        for toSpace in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            let empty = world.onlyPrivatePage(blank: true)
+            browser.typed = "violet fern"
+            world.moveAway(empty, toSpace: toSpace)
+            XCTAssertEqual(browser.active?.shy, false)
+            XCTAssertEqual(browser.typed, "", "to a space \(toSpace)")
+            XCTAssertEqual(empty.draft, "violet fern", "to a space \(toSpace)")
+        }
+    }
+
     // MARK: - words moved to a private tab
 
     func testWordsMoveToAPrivateTabWithoutBeingSent() async throws {
@@ -756,6 +912,26 @@ private final class World {
         XCTAssertTrue(tab.shy)
         XCTAssertFalse(browser.fieldShowing)
         return tab
+    }
+
+    /// A private tab with the window to itself.
+    func onlyPrivatePage(blank: Bool = false) -> Search.Tab {
+        let tab = blank ? browser.newShyTab() : privatePage()
+        browser.close(home)
+        XCTAssertEqual(browser.tabs.map(\.id), [tab.id])
+        XCTAssertEqual(browser.activeID, tab.id)
+        return tab
+    }
+
+    /// Out of the window, which stays where it is: to another, or a new space.
+    func moveAway(_ tab: Search.Tab, toSpace: Bool) {
+        guard toSpace else {
+            browser.moveToWindow(tab, anotherWindow())
+            return
+        }
+        let away = Space(id: UUID(), name: "Away", colour: 1)
+        browser.spaces.append(away)
+        browser.move(tab, toSpace: away.id, follow: false)
     }
 
     func addSpace(at page: URL, sharesSignIns: Bool = true) {

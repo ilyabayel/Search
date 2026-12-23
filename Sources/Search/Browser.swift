@@ -99,6 +99,9 @@ final class Browser: NSObject, ObservableObject {
                 return
             }
             endSuggestions()
+            if activeID == nil, !privateWindow, let left = tabs.first(where: { $0.id == oldValue }), left.shy {
+                clearField(leaving: left)
+            }
             if let oldValue {
                 tabs.first { $0.id == oldValue }?.built?.clearMessageCodeHint()
             }
@@ -444,8 +447,10 @@ final class Browser: NSObject, ObservableObject {
            let url = Address.url(from: typed),
            ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
            url.host()?.isEmpty == false {
+            // Emptied first, as dismiss() keeps what is typed for the next ⌘T:
+            // a kept address is no draft.
+            typed = ""
             dismiss()
-            launchDraft = ""
             bookmark(url, title: url.host() ?? url.absoluteString)
             return
         }
@@ -8425,8 +8430,9 @@ final class Browser: NSObject, ObservableObject {
         // From ⌘K or ⌘L the words already typed come along, only where they
         // go changes; or else the words a ⌘T put away was left with, selected
         // whole when the field takes the keys, so typing over them costs nothing.
-        let words = wordsToCarry ?? launchDraft
-        launchDraft = ""
+        // Taken even with words to carry: they replace it.
+        let draft = newTabDrafts.take(for: draftPlace(isPrivate: fieldIsPrivate))
+        let words = wordsToCarry ?? draft
         // Over the page, even from the address line's field (#1374).
         inlineEdit = false
         reviewing = false
@@ -8445,8 +8451,9 @@ final class Browser: NSObject, ObservableObject {
     private func launchPrivate() {
         // Words typed into ⌘K or ⌘L move to the new tab, as they would into
         // ⌘T's floating field.
-        let words = wordsToCarry ?? launchDraft
-        launchDraft = ""
+        // Taken even with words to carry: they replace it.
+        let draft = newTabDrafts.take(for: draftPlace(isPrivate: true))
+        let words = wordsToCarry ?? draft
         if summoning || editing, active?.isBlank == false {
             putAway()
         }
@@ -8464,9 +8471,30 @@ final class Browser: NSObject, ObservableObject {
         }
     }
 
-    /// What was typed into ⌘T's field when it was put away without opening
-    /// anything: Escape, a click outside, ⌘W or ⌘T again.
-    private var launchDraft = ""
+    private var newTabDrafts = NewTabDrafts()
+
+    /// A private tab moved away as the window's only one: a regular tab takes
+    /// its place, and what was typed must not be left up over that. An empty
+    /// tab's words go along with it. Going to another tab clears the field in
+    /// its own way (see select).
+    private func clearField(leaving tab: Tab) {
+        if tab.isBlank, !summoning {
+            tab.draft = typed
+        }
+        summoning = false
+        cycling = false
+        editing = false
+        typed = ""
+    }
+
+    private func draftPlace(isPrivate: Bool) -> NewTabDrafts.Place {
+        NewTabDrafts.Place(space: spaceID, isPrivate: isPrivate)
+    }
+
+    /// Typed over a private page or in the private window: never sent.
+    private var fieldIsPrivate: Bool {
+        privateWindow || active?.shy == true
+    }
 
     /// The words in the field now up, for another of its keys to carry on
     /// with: ⌘T, ⌘L and ⌘K change where Return goes, not what was typed.
@@ -14469,7 +14497,7 @@ final class Browser: NSObject, ObservableObject {
             policy: QueryPolicy(
                 typed: typed,
                 enabled: prefs.engineSuggests,
-                isPrivate: privateWindow || active?.shy == true,
+                isPrivate: fieldIsPrivate,
                 isTabSwitcher: summoning,
                 siteHost: siteChip?.host
             ),
@@ -14923,7 +14951,7 @@ final class Browser: NSObject, ObservableObject {
         // The floating new tab was never a tab: nothing is left behind but
         // what was typed, for the next ⌘T to carry on with.
         if launching {
-            launchDraft = typed
+            newTabDrafts.leave(typed, at: draftPlace(isPrivate: fieldIsPrivate))
             launching = false
             siteChip = nil
             editing = false

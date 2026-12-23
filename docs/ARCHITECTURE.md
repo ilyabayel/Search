@@ -44,6 +44,13 @@ checks the current field at dispatch and delivery and uses its latest local
 keys and selection. SuggestionSessionTests exercise these transitions with
 controlled time and a transport that can reply after cancellation.
 
+[NewTabDrafts](../Sources/Search/Features/AddressField/NewTabDrafts.swift) keeps
+the [new tab draft](../GLOSSARY.md) of each space in a window, private words apart
+from regular ones, and decides which words a raised field may show. Browser owns one
+per window until AddressSession takes it, and tells it the space and whether the field
+is private. Browser also clears the field when a private tab leaves a window that has
+no other tab.
+
 ## Migration
 
 Use the [specification](refactoring/SPEC.md), [roadmap](refactoring/ROADMAP.md), [baseline](refactoring/BASELINE.md) and [completion checklist](refactoring/DEFINITION-OF-DONE.md) to plan and review each extraction.
