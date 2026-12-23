@@ -190,4 +190,42 @@ final class LauncherTests: XCTestCase {
         launcher.submit()
         XCTAssertEqual(browser.active?.address, page)
     }
+
+    /// The launcher searches the site left in the window's field as well, as
+    /// today. See D16 in the plan of phase 02.
+    func testWordsSearchTheSiteInTheWindowsField() throws {
+        _ = NSApplication.shared
+        let activationPolicy = NSApp.activationPolicy()
+        NSApp.setActivationPolicy(.prohibited)
+        let browser = Browser(record: WindowRecord())
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        browser.window = window
+        let previous = Front.shared.browser
+        let prefs = browser.prefs
+        let saved = (prefs.launcher, prefs.launcherLittle, prefs.bench, prefs.engine, prefs.customEngine)
+        let launcher = Launcher()
+        Front.shared.set(browser)
+        defer {
+            launcher.dismiss(keeping: false)
+            (prefs.launcher, prefs.launcherLittle, prefs.bench, prefs.engine, prefs.customEngine) = saved
+            Front.shared.set(previous)
+            browser.closeAll()
+            window.close()
+            NSApp.setActivationPolicy(activationPolicy)
+        }
+        (prefs.launcher, prefs.launcherLittle, prefs.bench) = (true, false, true)
+        (prefs.engine, prefs.customEngine) = (.custom, "http://127.0.0.1:9/main?q=%s")
+        let site = SearchSite(name: "Site", host: "site.example", template: "http://127.0.0.1:9/site?q=%s")
+        for (chip, address) in [
+            (nil, "http://127.0.0.1:9/main?q=otters"),
+            (site, "http://127.0.0.1:9/site?q=otters"),
+        ] {
+            browser.siteChip = chip
+            launcher.show()
+            launcher.type("otters")
+            launcher.submit()
+            XCTAssertEqual(browser.active?.address?.absoluteString, address)
+        }
+    }
 }

@@ -326,6 +326,38 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// A tile and a feed's post open where ⌘T's own tab would.
+    func testTheGroupTheFieldWasRaisedForGetsATileOrAPost() throws {
+        let post = FeedItem(id: UUID(), title: "Post", link: RaisedField.fresh)
+        let ways: [(String, (Browser) -> Void)] = [
+            ("tile", { $0.openTile(RaisedField.fresh, behind: false) }),
+            ("tile behind", { $0.openTile(RaisedField.fresh, behind: true) }),
+            ("post", { $0.openFeedItem(post) }),
+        ]
+        for (name, go) in ways {
+            let field = try RaisedField(.pageAddress)
+            defer { field.close() }
+            let browser = field.browser
+            browser.dismiss()
+            let group = browser.addTabGroup(containing: field.other)
+            browser.select(field.home)
+            browser.newTab(inGroup: group)
+            XCTAssertTrue(browser.launching, name)
+            go(browser)
+            let made = try XCTUnwrap(field.newTabs.first, name)
+            XCTAssertEqual(browser.tabs.filter { $0.groupID == group }.map(\.id), [field.other.id, made.id], name)
+        }
+    }
+
+    /// Without a field up for a group, neither joins the page's.
+    func testAPostOverAGroupedPageJoinsNoGroup() throws {
+        let field = try RaisedField(.pageAddress)
+        defer { field.close() }
+        field.browser.dismiss()
+        field.browser.openFeedItem(FeedItem(id: UUID(), title: "Post", link: RaisedField.fresh))
+        XCTAssertNil(try XCTUnwrap(field.newTabs.first).groupID)
+    }
+
     // MARK: - over a peek
 
     /// ⌘L over a peek is for the peek, whether typed, picked or pasted.
@@ -899,6 +931,59 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertEqual(made.address?.absoluteString, "http://127.0.0.1:9/site?q=otters")
         XCTAssertEqual(browser.activeID, made.id)
         XCTAssertEqual(browser.tabs.filter { $0.groupID == group }.map(\.id), [field.other.id, made.id])
+    }
+
+    // MARK: - the other fields
+
+    /// The tab editor, Paste and Go and ⌘K's own row search the site in the
+    /// field as well, as today. See D16 in the plan of phase 02.
+    func testTheOtherFieldsSearchTheSiteInTheField() throws {
+        let pasteboard = NSPasteboard.general
+        let clip = pasteboard.string(forType: .string)
+        defer {
+            pasteboard.clearContents()
+            if let clip {
+                pasteboard.setString(clip, forType: .string)
+            }
+        }
+        let ways: [(String, (RaisedField) -> Void)] = [
+            ("the tab editor", { field in
+                field.browser.beginTabEdit(field.home, card: false)
+                field.browser.tabDraft = "otters"
+                field.browser.commitTabEdit()
+            }),
+            ("the tab editor left", { field in
+                field.browser.beginTabEdit(field.home, card: false)
+                field.browser.tabDraft = "otters"
+                field.browser.finishTabEdit()
+            }),
+            ("Paste and Go", { field in
+                pasteboard.clearContents()
+                pasteboard.setString("otters", forType: .string)
+                field.browser.pasteAndGo()
+            }),
+        ]
+        for (name, go) in ways {
+            for site in [nil, RaisedField.site] {
+                let field = try RaisedField(.pageAddress)
+                defer { field.close() }
+                field.browser.siteChip = site
+                go(field)
+                XCTAssertEqual(
+                    field.home.address?.absoluteString,
+                    site == nil ? "http://127.0.0.1:9/main?q=otters" : "http://127.0.0.1:9/site?q=otters",
+                    name
+                )
+                XCTAssertTrue(field.newTabs.isEmpty, name)
+            }
+        }
+    }
+
+    func testTabSearchsOwnRowSearchesTheSiteInTheField() throws {
+        let field = try RaisedField(.tabSearch)
+        defer { field.close() }
+        field.type("otters", in: RaisedField.site)
+        XCTAssertEqual(field.browser.offers.map(\.url.absoluteString), ["http://127.0.0.1:9/site?q=otters"])
     }
 
     // MARK: - ⌘ let go of
