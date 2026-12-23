@@ -252,6 +252,22 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertTrue(field.browser.tabs.contains { $0.id == blank.id })
     }
 
+    /// Return brings the tab into the pair, and its field goes.
+    func testReturnOnAnOpenTabFillsTheEmptyHalf() throws {
+        let field = try RaisedField(.pageAddress)
+        defer { field.close() }
+        field.browser.dismiss()
+        field.browser.startSplit()
+        let blank = try XCTUnwrap(field.browser.active)
+        field.browser.typed = "other"
+        field.browser.picked = try XCTUnwrap(field.browser.offers.firstIndex { $0.tab == field.other.id })
+        field.browser.submit()
+        XCTAssertEqual(field.browser.activeID, field.other.id)
+        XCTAssertEqual(field.browser.activeSplit?.tabs, [field.home.id, field.other.id])
+        XCTAssertFalse(field.browser.tabs.contains { $0.id == blank.id })
+        field.assertFieldGone()
+    }
+
     /// An address typed in the empty half of a pair fills that half.
     func testAnAddressFillsTheEmptyHalf() throws {
         for shift in [false, true] {
@@ -356,6 +372,32 @@ final class AddressSubmissionTests: XCTestCase {
         field.browser.dismiss()
         field.browser.openFeedItem(FeedItem(id: UUID(), title: "Post", link: RaisedField.fresh))
         XCTAssertNil(try XCTUnwrap(field.newTabs.first).groupID)
+    }
+
+    /// A pop-up's tabs go to a window with tabs, into the group its field is
+    /// up for.
+    func testAPopUpsPostGoesToTheGroupThatWindowsFieldIsUpFor() throws {
+        let field = try RaisedField(.pageAddress)
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let popup = Browser(record: WindowRecord(space: field.browser.spaceID), websitePopup: true)
+        let previous = Front.shared.browser
+        defer {
+            Front.shared.set(previous)
+            popup.closeAll()
+            field.browser.window = nil
+            window.close()
+            field.close()
+        }
+        field.browser.window = window
+        Front.shared.set(field.browser)
+        field.browser.dismiss()
+        let group = field.browser.addTabGroup(containing: field.other)
+        field.browser.select(field.home)
+        field.browser.newTab(inGroup: group)
+        XCTAssertTrue(field.browser.launching)
+        popup.openFeedItem(FeedItem(id: UUID(), title: "Post", link: RaisedField.fresh))
+        XCTAssertEqual(field.newTabs.map(\.groupID), [group])
     }
 
     // MARK: - over a peek
@@ -938,14 +980,8 @@ final class AddressSubmissionTests: XCTestCase {
     /// The tab editor, Paste and Go and ⌘K's own row search the site in the
     /// field as well, as today. See D16 in the plan of phase 02.
     func testTheOtherFieldsSearchTheSiteInTheField() throws {
-        let pasteboard = NSPasteboard.general
-        let clip = pasteboard.string(forType: .string)
-        defer {
-            pasteboard.clearContents()
-            if let clip {
-                pasteboard.setString(clip, forType: .string)
-            }
-        }
+        let clip = NSPasteboard.general.string(forType: .string)
+        defer { copy(clip) }
         let ways: [(String, (RaisedField) -> Void)] = [
             ("the tab editor", { field in
                 field.browser.beginTabEdit(field.home, card: false)
@@ -958,8 +994,7 @@ final class AddressSubmissionTests: XCTestCase {
                 field.browser.finishTabEdit()
             }),
             ("Paste and Go", { field in
-                pasteboard.clearContents()
-                pasteboard.setString("otters", forType: .string)
+                self.copy("otters")
                 field.browser.pasteAndGo()
             }),
         ]
@@ -976,6 +1011,34 @@ final class AddressSubmissionTests: XCTestCase {
                 )
                 XCTAssertTrue(field.newTabs.isEmpty, name)
             }
+        }
+    }
+
+    /// So does ⇧⌘V in a small window, for its own page.
+    func testASmallWindowSearchesTheSiteInTheField() throws {
+        let clip = NSPasteboard.general.string(forType: .string)
+        defer { copy(clip) }
+        let field = try RaisedField(.pageAddress)
+        defer { field.close() }
+        LittleWindow.show(RaisedField.visited, for: field.browser, front: false)
+        let little = try XCTUnwrap(LittleWindow.all.last)
+        defer { little.close() }
+        for (site, address) in [
+            (nil, "http://127.0.0.1:9/main?q=otters"),
+            (RaisedField.site, "http://127.0.0.1:9/site?q=otters"),
+        ] {
+            field.browser.siteChip = site
+            copy("otters")
+            little.run("tabs.pasteAndGo")
+            XCTAssertEqual(little.tab.address?.absoluteString, address)
+            XCTAssertEqual(field.home.address, RaisedField.page)
+        }
+    }
+
+    private func copy(_ words: String?) {
+        NSPasteboard.general.clearContents()
+        if let words {
+            NSPasteboard.general.setString(words, forType: .string)
         }
     }
 
