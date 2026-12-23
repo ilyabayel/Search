@@ -339,6 +339,91 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertEqual(field.home.address, RaisedField.page)
     }
 
+    /// Commands, Search's own pages and open tabs picked over a peek change
+    /// neither page, from its own field or tab search.
+    func testOtherChoicesOverAPeekLeaveBothPages() throws {
+        let ways: [(String, Mode, (RaisedField) throws -> Void)] = [
+            ("a command clicked", .pageAddress, { field in
+                field.browser.typed = "history"
+                field.browser.take(try XCTUnwrap(field.browser.offers.first { $0.kind == .command(.history) }))
+            }),
+            ("a command by Return", .pageAddress, { field in
+                field.browser.typed = "history"
+                field.browser.submit()
+            }),
+            ("an open tab clicked", .tabSearch, { field in
+                field.browser.typed = "Other"
+                field.browser.take(try XCTUnwrap(field.browser.offers.first { $0.tab == field.other.id }))
+            }),
+            ("an open tab by Return", .tabSearch, { field in
+                field.browser.typed = "Other"
+                field.browser.picked = try XCTUnwrap(field.browser.offers.firstIndex { $0.tab == field.other.id })
+                field.browser.submit()
+            }),
+        ]
+        for (name, mode, choose) in ways {
+            let (field, peek) = try peeking(mode)
+            defer { field.close() }
+            try choose(field)
+            if mode == .tabSearch {
+                XCTAssertEqual(field.browser.activeID, field.other.id, name)
+            } else {
+                XCTAssertEqual(field.browser.active?.page?.kind, .history, name)
+            }
+            XCTAssertEqual(peek.address, RaisedField.peeked, name)
+            XCTAssertEqual(field.home.address, RaisedField.page, name)
+            field.assertFieldGone(name)
+        }
+    }
+
+    /// ⌘K over a peek is never the peek's field, even out of its own.
+    func testShiftReturnInTabSearchLeavesThePeek() throws {
+        for mode in [Mode.pageAddress, .tabSearch] {
+            let (field, peek) = try peeking(mode)
+            defer { field.close() }
+            if mode == .pageAddress {
+                field.browser.summon()
+            }
+            field.browser.typed = "otters"
+            XCTAssertTrue(field.browser.submitToShiftEngine())
+            XCTAssertEqual(peek.address, RaisedField.peeked, "\(mode)")
+            field.assertFieldGone("\(mode)")
+        }
+    }
+
+    /// A peek hidden behind another tab takes no words carried to ⌘L there.
+    func testWordsCarriedOverAnotherTabLeaveTheHiddenPeek() throws {
+        let stays = Shared.prefs.peekStays
+        defer { Shared.prefs.peekStays = stays }
+        Shared.prefs.peekStays = true
+        let (field, peek) = try peeking(.pageAddress)
+        defer { field.close() }
+        field.browser.dismiss()
+        field.browser.select(field.other)
+        XCTAssertFalse(field.browser.peekInFront)
+        field.browser.summon()
+        field.browser.typed = "fresh.example/story"
+        field.browser.edit()
+        field.browser.submit()
+        XCTAssertEqual(field.other.address, RaisedField.fresh)
+        XCTAssertEqual(peek.address, RaisedField.peeked)
+        XCTAssertEqual(field.home.address, RaisedField.page)
+    }
+
+    /// ⌘L again puts the field away, and its words with it.
+    func testCommandLAgainPutsCarriedWordsAwayOverAPeek() throws {
+        let (field, peek) = try peeking(.tabSearch)
+        defer { field.close() }
+        field.browser.typed = "otters"
+        field.browser.edit()
+        XCTAssertEqual(field.browser.typed, "otters")
+        field.browser.edit()
+        field.assertFieldGone()
+        XCTAssertTrue(field.browser.peekInFront)
+        XCTAssertEqual(peek.address, RaisedField.peeked)
+        XCTAssertEqual(field.home.address, RaisedField.page)
+    }
+
     // MARK: - where the tab goes, and whether it loads
 
     /// Over a page in no group, both kinds of tab come right after it.
