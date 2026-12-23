@@ -616,7 +616,7 @@ final class LittleWindow: NSObject, NSWindowDelegate {
             return
         }
         guard let text = NSPasteboard.general.string(forType: .string),
-              let url = browser?.destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines))
+              let url = browser?.destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines), site: nil)
         else { return NSSound.beep() }
         tab.go(to: url)
     }

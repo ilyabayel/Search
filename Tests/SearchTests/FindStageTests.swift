@@ -173,7 +173,7 @@ final class FindStageTests: XCTestCase {
         browser.newTab()
         let right = try XCTUnwrap(browser.tabs.last)
         right.restore(url: URL(string: "about:blank#right")!, title: "Right")
-        browser.editing = false
+        browser.closeField()
         browser.pair(right, with: left, onLeft: false)
         browser.focusPane(left)
         let pair = try XCTUnwrap(browser.activeSplit)

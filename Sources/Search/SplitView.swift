@@ -307,7 +307,7 @@ private struct PaneLayers: View {
             // to bring one in. Gone while something is typed, when the field's
             // own list is there.
             if paired, tab.isBlank {
-                OpenTabsUntilTyped(typing: browser.typing, browser: browser, blank: tab)
+                OpenTabsUntilTyped(browser: browser, blank: tab)
             }
 
             // What this page asked, over this page alone.
@@ -444,14 +444,13 @@ struct SplitDropPreview: View {
 }
 
 /// The tabs already open, on an empty page of a pair, until something is
-/// typed: watching the field itself, so the pane isn't drawn again per key.
-private struct OpenTabsUntilTyped: View {
-    @ObservedObject var typing: FieldState
+/// typed: reading the words itself, so the pane isn't drawn again per key.
+struct OpenTabsUntilTyped: View {
     let browser: Browser
     let blank: Tab
 
     var body: some View {
-        if typing.typed.isEmpty {
+        if browser.typed.isEmpty {
             OpenTabs(browser: browser, blank: blank)
                 .transition(.opacity)
         }

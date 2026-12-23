@@ -122,7 +122,7 @@ extension Browser {
     /// from no page, so it goes among the tabs as ⌘T's does (`loose`):
     /// with a grouped tab in front it went into that group (idea 978).
     func openFeedItem(_ item: FeedItem) {
-        open(item.link, foreground: true, from: active, loose: true)
+        open(item.link, foreground: true, from: active, loose: true, group: launchGroup)
     }
 }
 
