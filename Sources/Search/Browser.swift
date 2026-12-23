@@ -636,8 +636,10 @@ final class Browser: NSObject, ObservableObject {
         Engine.url(for: text, template: prefs.engine.template(custom: prefs.customEngine))
     }
 
-    func destination(for typed: String) -> URL? {
-        if let site = siteChip {
+    /// Where words go: searched for on `site`, or else a file, an address, a
+    /// site shortcut's search or the engine's.
+    func destination(for typed: String, site: SearchSite?) -> URL? {
+        if let site {
             return site.url(for: typed)
         }
         if let url = Address.file(from: typed) ?? Address.url(from: typed) {
@@ -759,7 +761,7 @@ final class Browser: NSObject, ObservableObject {
     /// The group the floating field was raised for, by New Tab in Group
     /// (newTab(inGroup:)): the tab Return makes goes to its end. Gone with
     /// the field.
-    private var launchGroup: UUID?
+    private(set) var launchGroup: UUID?
     /// The page links were last opened behind from, and the last of them:
     /// the next one from that page goes after it (see placeForLink).
     private struct LinkRun {
@@ -4762,7 +4764,7 @@ final class Browser: NSObject, ObservableObject {
             takeTabOffer(offer)
             return
         }
-        guard let url = address ?? destination(for: tabDraft) else {
+        guard let url = address ?? destination(for: tabDraft, site: siteChip) else {
             // Stay put and say so, rather than quietly throwing the edit away.
             refusals += 1
             return
@@ -4809,7 +4811,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let draft = tabDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if draft.isEmpty || tab.address.map({ Address.editable($0) == draft }) == true
-            || destination(for: draft) == nil {
+            || destination(for: draft, site: siteChip) == nil {
             cancelTabEdit()
             return
         }
@@ -11945,6 +11947,7 @@ final class Browser: NSObject, ObservableObject {
     /// it is gone to, as a tab brought back from the last session does. A
     /// tab in front always loads, and so does one an extension opens, which
     /// may be waiting on its page.
+    /// `group`: the one a `loose` tab goes to the end of, if any.
     /// `keepingHistory`: a duplicate's in-memory state, only within the
     /// same browsing store and privacy mode as the source.
     @discardableResult
@@ -11956,10 +11959,13 @@ final class Browser: NSObject, ObservableObject {
         mayWait: Bool = false,
         link: Bool = false,
         loose: Bool = false,
+        group joined: UUID? = nil,
         keepingHistory: Keepsake? = nil
     ) -> Tab {
         if websitePopup {
-            return tabDestination.open(
+            // A pop-up has no groups. That window's field may be up for one.
+            let destination = tabDestination
+            return destination.open(
                 url,
                 foreground: foreground,
                 atEnd: atEnd,
@@ -11967,6 +11973,7 @@ final class Browser: NSObject, ObservableObject {
                 mayWait: mayWait,
                 link: link,
                 loose: loose,
+                group: destination.launchGroup,
                 keepingHistory: keepingHistory
             )
         }
@@ -12003,13 +12010,10 @@ final class Browser: NSObject, ObservableObject {
         // `loose`: the floating new tab or ⌘K's, which is ⌘T's tab and came
         // from no page. Raised over a grouped tab it went into that group,
         // where a blank ⌘T's tab never did; it goes where that one goes.
-        let joins = prefs.usesTabGroups && !loose && !tab.shy && !tab.bench
-        if joins, let source {
-            tab.groupID = source.groupID
-        }
+        let groupable = prefs.usesTabGroups && !tab.shy && !tab.bench
+        tab.groupID = groupable && !loose ? source?.groupID : nil
         // Raised by New Tab in Group: the end of that group (newTab(inGroup:)).
-        let into = loose && launching && prefs.usesTabGroups && !tab.shy && !tab.bench
-            ? launchGroup.flatMap { id in tabGroups.firstIndex { $0.id == id } } : nil
+        let into = groupable && loose ? joined.flatMap { id in tabGroups.firstIndex { $0.id == id } } : nil
         if let into {
             tab.groupID = tabGroups[into].id
             tabGroups[into].collapsed = false
@@ -12215,7 +12219,7 @@ final class Browser: NSObject, ObservableObject {
             typed = ""
             select(entry(pin), taking: true)
         } else if launching {
-            open(url, foreground: !behind, from: active, mayWait: behind, loose: true)
+            open(url, foreground: !behind, from: active, mayWait: behind, loose: true, group: launchGroup)
         } else {
             openBookmark(url)
         }
@@ -12479,7 +12483,7 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         guard let text = NSPasteboard.general.string(forType: .string),
-              let url = destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines))
+              let url = destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines), site: siteChip)
         else {
             refusals += 1
             return
@@ -14808,7 +14812,7 @@ final class Browser: NSObject, ObservableObject {
     /// On a blank tab that tab takes it, as before; over a page, a new tab.
     private func switcherFallback() -> Suggestion? {
         let words = typed.trimmingCharacters(in: .whitespaces)
-        guard !words.isEmpty, let url = destination(for: words) else {
+        guard !words.isEmpty, let url = destination(for: words, site: siteChip) else {
             return nil
         }
         let isAddress = Address.file(from: words) ?? Address.url(from: words) != nil
@@ -14902,7 +14906,7 @@ final class Browser: NSObject, ObservableObject {
                 spendingWords { select(tab, taking: true) }
             }
         } else if launching || aside {
-            open(offer.url, foreground: true, from: active, loose: true)
+            open(offer.url, foreground: true, from: active, loose: true, group: launchGroup)
         } else {
             pageOfField?.go(to: offer.url)
         }
@@ -15070,7 +15074,7 @@ final class Browser: NSObject, ObservableObject {
         if launching || fromSwitcher {
             // The floating new tab, or ⌘K over a page, as Return: a tab of
             // its own.
-            open(url, foreground: true, from: active, loose: true)
+            open(url, foreground: true, from: active, loose: true, group: launchGroup)
         } else {
             pageOfField?.go(to: url)
         }
@@ -15079,95 +15083,84 @@ final class Browser: NSObject, ObservableObject {
         return true
     }
 
-    /// Return. A row picked from the list wins; otherwise what the field was
-    /// finishing for you wins; otherwise what you actually typed. If none of
-    /// those is a place, nothing happens and the field says so.
+    /// Return: where it goes is AddressSubmission's to say.
     ///
     /// `aside`: ⌘Return, as in Safari. The place opens in a new tab and the
     /// tab you were on is left as it was, behind it unless `front` (⇧⌘Return)
     /// asks to go there.
     func submit(aside: Bool = false, front: Bool = false) {
-        // ⌘Return in ⌘T's floating field: exactly what is in the field, in a
-        // tab of its own as Return would, no row of the list and no grey
-        // ending taken (#2308). An ending accepted with Tab is in the field.
-        // The same with a site there, which is searched for the words.
-        if aside, launching, !summoning, siteChip == nil || !front {
-            let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, let url = destination(for: text) else {
-                refusals += 1
-                return
-            }
-            picked = nil
-            if let page = InternalPage(url: url) {
-                showTyped(page)
-                return
-            }
-            // After a site, an address too is only words to search it for.
-            let address = siteChip == nil && Address.url(from: text) != nil
-            goFromField(
-                to: url,
-                fromSwitcher: false,
-                aside: false,
-                front: true,
-                typedAddress: address,
-                guessed: address && !text.contains("://")
-            )
-            return
+        carryOut(addressSubmission.decision(for: aside ? (front ? .shiftCommand : .command) : .plain))
+    }
+
+    /// An address given to the field whole, by Paste and Go.
+    func submit(address: URL) {
+        carryOut(addressSubmission.decision(toOpen: address))
+    }
+
+    /// The field as it stands, for the rules to decide on.
+    private var addressSubmission: AddressSubmission {
+        AddressSubmission(
+            typed: typed,
+            rows: offers,
+            picked: picked,
+            ending: ending,
+            site: siteChip,
+            purpose: summoning ? .tabSearch : launching ? .newTab(group: launchGroup) : .pageAddress,
+            overPage: active?.isBlank == false,
+            overPeek: editingPeek && peekInFront,
+            openTabs: Set(tabs.map(\.id)),
+            tabsForEmptyHalf: tabsForEmptyHalf,
+            destination: { [self] in destination(for: $0, site: $1) },
+            otherApp: { Address.otherApp(from: $0) }
+        )
+    }
+
+    /// The open tabs that can come into the pair in front, whose own page is
+    /// empty.
+    private var tabsForEmptyHalf: Set<Tab.ID> {
+        guard let blank = active, blank.isBlank, split(for: blank) != nil else {
+            return []
         }
-        // Words given to ⌘K over a page go to a new tab (see switcherFallback).
-        let fromSwitcher = summoning && active?.isBlank == false
-        // A page already open is switched to, not opened again.
-        if let picked,
-           offers.indices.contains(picked),
-           let id = offers[picked].tab,
-           let tab = tabs.first(where: { $0.id == id }) {
+        return Set(tabs.filter { $0.shy == blank.shy && split(for: $0)?.contains(blank.id) != true }.map(\.id))
+    }
+
+    /// Each case leaves the field as its own operation needs: a tab gone to
+    /// may bring back words of its own, which clearing it last would erase.
+    private func carryOut(_ decision: AddressDecision) {
+        // Tab search is over whatever comes of it, a refusal included.
+        if summoning {
             summoning = false
-            // From the empty page of a pair: that tab comes into the pair.
-            if let blank = active,
-               blank.isBlank,
-               split(for: blank) != nil,
-               !aside,
-               tab.shy == blank.shy,
-               split(for: tab)?.contains(blank.id) != true {
-                fill(blank, with: tab)
+        }
+        switch decision {
+        case .open(let url, let place, let origin):
+            openFromField(url, place, origin)
+        case .goTo(let id):
+            guard let tab = tabs.first(where: { $0.id == id }) else {
                 return
             }
+            // A tab offered holds a page, so no words wait in it.
             spendingWords { select(tab, taking: true) }
             editing = false
             typed = ""
-            return
-        }
-
-        // The switcher proposes nothing but pages you have open. It still has
-        // to accept an address typed into it, though — the two fields look
-        // alike, and a Return that quietly does nothing is the worst answer
-        // either of them could give.
-        if summoning {
-            summoning = false
-            guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else {
-                editing = false
+        case .fillEmptyHalf(let id):
+            guard let blank = active, let tab = tabs.first(where: { $0.id == id }) else {
                 return
             }
-        }
-
-        // The row the arrow keys chose, or else the top one: a command is
-        // only ever on top, and there it is what Return does. Walked past,
-        // Return goes where it always went.
-        let chosen = (picked.flatMap { offers.indices.contains($0) ? offers[$0] : nil }) ?? offers.first
-        if case .command(let command) = chosen?.kind {
-            if command == .openBlankTab, aside {
-                return
-            }
+            // Clears the field itself.
+            fill(blank, with: tab)
+        case .run(let command):
+            // The field takes on the words waiting in an empty tab gone to.
             let words = spendingWords { command.run(on: self) }
             editing = false
             typed = words
             picked = nil
-            return
-        }
-
-        // vnc://, ssh://, an app's own link: typed for the app that opens
-        // it, as Safari does (#1473), not searched for.
-        if picked == nil, ending == nil, siteChip == nil, let url = Address.otherApp(from: typed) {
+        case .show(let page):
+            // It may open in another window, so the field here is put away
+            // by hand.
+            spendingWords { show(page) }
+            editing = false
+            typed = ""
+        case .handOver(let url):
             if Store.testing {
                 Browser.handedOff.append("\(url.scheme ?? ""): typed")
             } else {
@@ -15175,96 +15168,43 @@ final class Browser: NSObject, ObservableObject {
             }
             editing = false
             typed = ""
-            return
-        }
-
-        let target: URL?
-        if let picked, offers.indices.contains(picked) {
-            target = offers[picked].url
-        } else if ending != nil {
-            target = History.finishedPlace(completed, among: offers) ?? Address.url(from: completed)
-        } else {
-            target = destination(for: typed)
-        }
-
-        guard let url = target else {
+        case .putAway:
+            editing = false
+        case .refuse:
             refusals += 1
-            return
+        case .nothing:
+            break
         }
-        // search://settings and the rest: the page's own tab, one of each.
-        if let page = InternalPage(url: url) {
-            showTyped(page)
-            picked = nil
-            return
-        }
-        // An address typed (or finished from what was typed), not a search:
-        // kept under the name it was typed by if the site sends you elsewhere.
-        let typedAddress = picked == nil && (ending != nil || Address.url(from: typed) != nil)
-        // Typed as it is, with no scheme, and nothing picked or finished
-        // from the list: the field's guess at an address, not one you
-        // confirmed. If it can't be found, it isn't tried again by itself
-        // unless you have been there before (DNSRetry).
-        let guessed = picked == nil && ending == nil && siteChip == nil
-            && !typed.contains("://") && Address.url(from: typed) != nil
-        goFromField(
-            to: url,
-            fromSwitcher: fromSwitcher,
-            aside: aside,
-            front: front,
-            typedAddress: typedAddress,
-            guessed: guessed
-        )
     }
 
-    /// One of Search's own pages, by its address in the field. The page may
-    /// open in another window, so the field here is put away by hand.
-    private func showTyped(_ page: InternalPage) {
-        spendingWords { show(page) }
-        editing = false
-        typed = ""
-    }
-
-    /// An explicit address skips draft completion, commands and site searches,
-    /// but goes where Return would send an address from this field.
-    func submit(address: URL) {
-        let fromSwitcher = summoning && active?.isBlank == false
-        summoning = false
-        goFromField(to: address, fromSwitcher: fromSwitcher, aside: false, front: false, typedAddress: true)
-    }
-
-    private func goFromField(
-        to url: URL,
-        fromSwitcher: Bool,
-        aside: Bool,
-        front: Bool,
-        typedAddress: Bool,
-        guessed: Bool = false
-    ) {
-        var going: Tab?
+    private func openFromField(_ url: URL, _ place: AddressDecision.Place, _ origin: AddressDecision.Origin) {
         // Used now: not a draft for an empty tab left behind (see keepDraft).
         typed = ""
-        if launching || fromSwitcher, !aside {
+        let going: Tab?
+        switch place {
+        case .newTab(let group):
             // The floating new tab: what was typed gets a tab of its own, and
             // the page the field was raised over stays as it was. The same for
             // ⌘K, whose field looks no different.
-            going = open(url, foreground: true, from: active, loose: true)
-        } else if aside {
+            going = open(url, foreground: true, from: active, loose: true, group: group)
+        case .besideTheTab(let front):
             // Opened behind the page by hand, as a ⌘-clicked link is: it may
             // wait to load (Settings › Tabs › Load background tabs…).
             going = open(url, foreground: front, from: active, mayWait: true)
-        } else if editingPeek, peekInFront, let peek = peekTab {
-            peek.go(to: url)
-        } else {
+        case .peek:
+            peekTab?.go(to: url)
+            going = nil
+        case .tabInFront:
             going = active ?? tabs.first
             going?.go(to: url)
         }
         if let going {
-            going.typedAddress = typedAddress && !going.shy && !going.bench ? (url, Date(), nil) : nil
+            going.typedAddress = origin != .chosen && !going.shy && !going.bench ? (url, Date(), nil) : nil
+            if origin == .guessed {
+                going.dnsRetry.typedGuess(url)
+            }
+            going.httpsGuess = origin == .guessed && url.scheme == "https" ? url : nil
         }
-        if guessed, let going {
-            going.dnsRetry.typedGuess(url)
-        }
-        going?.httpsGuess = guessed && url.scheme == "https" ? url : nil
         editing = false
     }
 

@@ -54,6 +54,15 @@ its [tab draft](../GLOSSARY.md): Browser's `keepDraft` stores them before anothe
 in front. Words that picked a tab or ran a command are used up, and no draft is kept of them
 (`spendingWords`).
 
+[AddressSubmission](../Sources/Search/Features/AddressField/AddressSubmission.swift)
+decides where Return, ⌘Return, ⇧⌘Return and Paste and Go take the field's words. It is
+a value: Browser fills it with what is in the field and facts about the tabs, and gets back
+an AddressDecision that names the tab, its group and whether the address was typed or
+guessed. Deciding changes nothing. Browser's `carryOut` opens, selects or runs what was
+decided and leaves the field as that operation needs. ⇧Return and a clicked row still
+have rules of their own in Browser. AddressDecisionTests exercise the rules without a
+window. `destination(for:site:)` takes the site in the field from its caller.
+
 [Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
 taps and system sounds, and makes none on a test run, where it also stops AppKit's
 beep for a key nothing took. New taps and beeps go through it. DevToolsFull, a
@@ -81,8 +90,8 @@ These names describe planned responsibilities. A pure function may be enough for
 
 | Owner | What belongs there |
 | --- | --- |
-| WindowCoordinator | Window state, lifetime, assembly, command routing and coordination between features |
-| AddressSession | FieldState, input interpretation, completion, selection and execution of address commands |
+| WindowCoordinator | Window state, lifetime, assembly, command routing, carrying out address decisions and coordination between features |
+| AddressSession | FieldState, input interpretation, completion, selection and the decision an address command leads to. The window carries it out. |
 | SuggestionSession | Query eligibility, local and remote results, cancellation, ranking and deduplication. Reuse EngineSuggester for transport. |
 | TabCollection | The row's sole mutable collection. Insert, select, move, group and close through commands. Keep ordering, selection and split layout consistent. |
 | SpaceSession | Switching the window's active space and parking its rows |
@@ -97,7 +106,7 @@ These names describe planned responsibilities. A pure function may be enough for
 Start with test infrastructure and dependency checks. Then proceed in this order, reviewing the remaining sequence after each major extraction.
 
 1. Extract SuggestionSession. Keep the existing field state and verify privacy, cancellation and ranking. Done in [Phase 01](refactoring/phases/01-suggestions.md#s05-audit-evidence).
-2. Move input handling and commands into AddressSession.
+2. Move input handling and decisions into AddressSession. The window carries the decisions out.
 3. Consolidate settings availability and live reload rules.
 4. Pair WebKit script registration with cleanup in ScriptRegistry.
 5. Extract PageSession and verify sleep, wake and shared controller cleanup.

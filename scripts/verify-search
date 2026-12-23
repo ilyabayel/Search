@@ -15,7 +15,8 @@ SUITES = (
     "EngineSuggestTests",
     "SuggestionRowWordsTests",
     "OmniboxTransitionTests",
-    # Where the address field's submissions go.
+    # Where the address field's submissions go, decided and carried out.
+    "AddressDecisionTests",
     "AddressSubmissionTests",
     "AddressSubmissionKeysTests",
     "SummonHeldTests",

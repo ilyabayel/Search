@@ -354,7 +354,7 @@ final class AddressEscapeTests: AddressFieldCase {
 
             // Where Return would go, without going to the real site.
             XCTAssertEqual(
-                field.browser.destination(for: "otters")?.absoluteString,
+                field.browser.destination(for: "otters", site: field.browser.siteChip)?.absoluteString,
                 "https://www.reddit.com/search/?q=otters"
             )
         }
