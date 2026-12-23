@@ -15031,13 +15031,7 @@ final class Browser: NSObject, ObservableObject {
             return false
         }
         let template = engine.template(custom: prefs.shiftCustom)
-        let decision = addressSubmission.decision(searchingWith: { Engine.url(for: $0, template: template) })
-        guard decision != .refuse else {
-            // Unlike Return refused, it leaves ⌘K's list up (see carryOut).
-            refusals += 1
-            return true
-        }
-        carryOut(decision)
+        carryOut(addressSubmission.decision(searchingWith: { Engine.url(for: $0, template: template) }))
         return true
     }
 
@@ -15085,8 +15079,9 @@ final class Browser: NSObject, ObservableObject {
     /// Each case leaves the field as its own operation needs: a tab gone to
     /// may bring back words of its own, which clearing it last would erase.
     private func carryOut(_ decision: AddressDecision) {
-        // Tab search is over whatever comes of it, a refusal included.
-        if summoning {
+        // Tab search is over whatever comes of it, unless refused: the field
+        // stays, and the next Return must still spare the page under it.
+        if summoning, decision != .refuse {
             summoning = false
         }
         switch decision {

@@ -917,6 +917,26 @@ final class AddressSubmissionTests: XCTestCase {
         XCTAssertEqual(field.home.address, RaisedField.page)
     }
 
+    /// Words with nowhere to go leave ⌘K as it was, so the next Return still
+    /// spares the page. A line break is one: not empty, but nothing to search for.
+    func testD17ReturnRefusedInTabSearchLeavesTheNextOneItsOwnTab() throws {
+        for way in [Way.plain, .command, .shiftCommand] {
+            let field = try RaisedField(.tabSearch)
+            defer { field.close() }
+            field.browser.typed = "\n"
+            XCTAssertTrue(field.browser.offers.isEmpty, "\(way)")
+            let refusals = field.browser.refusals
+            field.go(way)
+            XCTAssertEqual(field.browser.refusals, refusals + 1, "\(way)")
+            field.assertStayed(typed: "\n")
+            XCTAssertTrue(field.browser.summoning, "\(way)")
+
+            field.browser.typed = "fresh.example/story"
+            field.browser.submit()
+            field.assertWent(.newTab(front: true, grouped: false), to: RaisedField.fresh.absoluteString, "\(way)")
+        }
+    }
+
     /// "history", or its address: Search's own page, in its own tab.
     func testACommandOrAnInternalPageLeavesThePage() throws {
         for (words, way) in [

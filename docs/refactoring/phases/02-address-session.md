@@ -115,6 +115,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D14 | "red" in ⌘L, then ⌘K, still offers Reddit. Tab puts the site in tab search and clears the words. | ⌘K offers no site |
 | D15 | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
 | D16, [fixed](#d16-evidence) | A site left in the address field also takes words given elsewhere: Paste and Go, the tab editor, a small window's Paste and Go, and the launcher raised over another app. They are searched for on that site. [Found by A02](#a02a-evidence). | Only the address field searches its site. The maintainer confirmed this on 2026-12-23. |
+| D17, [fixed](#d17-evidence) | Return refused in ⌘K ends ⌘K but leaves the field up, so the next Return replaces the page. [Found by A02](#a02b-evidence). | A refusal leaves ⌘K as it was, as for ⇧Return. The maintainer confirmed this on 2026-12-23. |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -206,7 +207,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07 and D16 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1126,7 +1127,7 @@ Another application's link is only ever what was typed, so a click never hands o
 ##### Left as it is
 
 - In ⌘K with nothing typed, Return on a row whose tab has just closed puts the field away, while a click opens its page again.
-- ⇧Return refused leaves ⌘K up, as its test asks. Return refused ends ⌘K and leaves the field up over the page, so the next Return would change that page. It takes words with nowhere to go, such as a search engine without a usable address. Read, not tested. The maintainer may want one rule for both.
+- ⇧Return refused left ⌘K up, while Return refused ended it, until [D17](#d17-evidence) was fixed.
 
 ##### Results
 
@@ -1138,6 +1139,23 @@ Another application's link is only ever what was typed, so a click never hands o
 - Not measured: field time per key and redraws. Neither typing nor drawing changed.
 
 **Rollback** — Revert the change. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### D17 evidence
+
+Fixed on 2026-12-23, on top of `a81e959f`, with the [A00](#a00-evidence) host and toolchain. The maintainer confirmed the defect the same day.
+
+| ⌘K over a page, Return, ⌘Return or ⇧⌘Return refused | Before | After |
+| --- | --- | --- |
+| The field | Stays up as ⌘L's | Stays up as ⌘K's |
+| An address typed there next, then Return | Replaces the page | Opens in a new tab |
+
+`carryOut` ends ⌘K for every decision but a refusal. ⇧Return no longer handles its own. The case is rare: a custom engine that can't be used falls back to the standard one, so ordinary words always have somewhere to go. A lone line break has not, nor have words for a site whose search address is broken. Whether the field lets a line break through was not checked.
+
+AddressSubmissionTests `testD17ReturnRefusedInTabSearchLeavesTheNextOneItsOwnTab` failed before the fix, for all three keys, and passes after it. `testShiftReturnInTabSearchWithNothingTypedIsRefused` and `testTabSearchWithNothingToPickIsPutAway` pass before and after.
+
+Every XCTest suite of `verify-search` passed with its 17 module tests, each suite in its own process and five at a time instead of through the script. With the other suites of [A02b](#a02b-evidence) that is 434 cases. `field_keys.py`, `tab_switcher.py`, `command_bar.py`, `shift_return.py`, `site_search.py` and `peek_cmd_l.py` passed in a hidden debug build. Dependency boundaries, SwiftFormat and strict SwiftLint passed. The full SearchTests run was not repeated.
+
+**Rollback** — Revert the fix with its test. No saved data changes.
 
 ### A03 · Give the field one mode
 
