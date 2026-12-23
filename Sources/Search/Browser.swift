@@ -8667,7 +8667,7 @@ final class Browser: NSObject, ObservableObject {
     }
 
     /// A page opened in front, with no field over it and no words left in it.
-    private func bringForward(_ tab: Tab) {
+    private func showWithoutField(_ tab: Tab) {
         activeID = tab.id
         editing = false
         typed = ""
@@ -12037,7 +12037,7 @@ final class Browser: NSObject, ObservableObject {
         }
         keepDraft()
         leaving()
-        bringForward(tab)
+        showWithoutField(tab)
         return tab
     }
 
@@ -16400,7 +16400,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             tabs.insert(tab, at: placeForLink(from: opener))
             noteLink(tab, from: opener)
             keepDraft()
-            bringForward(tab)
+            showWithoutField(tab)
         } else {
             // From a grouped tab it joins the group, as a link opened behind
             // does: Settings says a link from a group stays in it, and it
@@ -16419,7 +16419,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 destination.runBeforeScript = (tab.id, run)
             }
             destination.keepDraft()
-            destination.bringForward(tab)
+            destination.showWithoutField(tab)
         }
         // Returning the view is what makes it the target. WebKit loads the
         // request into it itself when the action carries one.

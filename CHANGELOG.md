@@ -13,6 +13,10 @@ in [ROADMAP.md](ROADMAP.md).
 
 ### Fixed
 - Words typed in ⌘T over a private page and put away with Escape stay private: the next ⌘T over a regular page brought them back, where they could be sent to the search engine for suggestions. They now wait for the next private one. Words left in ⌘T also stay in the space they were typed in. `swift test --filter AddressPrivacyTests`
+- Words typed in an empty tab stay there however you leave it: they were lost, or older ones came back, after a click on the other page of a split, a link from another app, a page or private tab opened in front, ⇧⌘T, New Tab in Group, a window opened by a page, Settings, or a switch of space. Words in ⌘T now wait through a switch of space too. Words given to ⌘K are still not kept. `swift test --filter 'TabDraftTests|AddressPrivacyTests'`
+- Over a peek, a clicked suggestion, ⇧Return, and Return in ⌘L after words typed in ⌘K change the peek. They used to change the page underneath. `swift test --filter 'AddressSubmissionTests|PeekAddressTests'`
+- Picking a tab in ⌘K from an empty tab, or running a command such as "settings" or "new tab" from the address field, no longer leaves those words behind: they came back in that empty tab or in the next ⌘T. ⌘, pressed over words you were typing still keeps them. `swift test --filter 'TabDraftTests|AddressPrivacyTests'`
+- ⌘Return in ⌘T with a site in the field opens its search in front and in no group, as it does without a site: it opened behind the page, in the page's group. From New Tab in Group it joins that group. `swift test --filter AddressSubmissionTests`
 
 ### Held back
 

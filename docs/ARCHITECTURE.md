@@ -49,7 +49,10 @@ the [new tab draft](../GLOSSARY.md) of each space in a window, private words apa
 from regular ones, and decides which words a raised field may show. Browser owns one
 per window until AddressSession takes it, and tells it the space and whether the field
 is private. Browser also clears the field when a private tab leaves a window that has
-no other tab.
+no other tab. A switch of space leaves ⌘T's words in NewTabDrafts. An empty tab's own words are
+its [tab draft](../GLOSSARY.md): Browser's `keepDraft` stores them before another tab comes
+in front. Words that picked a tab or ran a command are used up, and no draft is kept of them
+(`spendingWords`).
 
 ## Migration
 

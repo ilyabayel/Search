@@ -95,12 +95,12 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | ID | Suspected behavior today | Intended behavior |
 | --- | --- | --- |
 | D01, [fixed](#d01-evidence) | `dismiss` keeps ⌘T words typed over a private page. The next ⌘T over a regular page restores them, where eligible words can reach the suggestion provider. | A private draft returns only in a private context. A draft returns only in the space where it was typed. |
-| D02 | Leaving an empty tab loses its words through `focusPane`, a space switch, `open` in front (including `arrive`), `reopen` and a window opened by a page | Leaving an empty tab always keeps its words, and returning restores them. ⌘K words are not kept. |
-| D03 | Over a peek, a clicked row, ⇧Return, and Return in ⌘L raised after words in ⌘K all change the page underneath | Every choice made in the peek's field changes the peek |
+| D02, [fixed](#d02-evidence) | Leaving an empty tab loses its words through `focusPane`, a space switch, `open` in front (including `arrive`), `reopen` and a window opened by a page | Leaving an empty tab always keeps its words, and returning restores them. ⌘K words are not kept. |
+| D03, [fixed](#d03-evidence) | Over a peek, a clicked row, ⇧Return, and Return in ⌘L raised after words in ⌘K all change the page underneath | Every choice made in the peek's field changes the peek |
 | D04 | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
-| D05 | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
+| D05, [fixed](#d05-evidence) | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
 | D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
-| D07 | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
+| D07, [fixed](#d07-evidence) | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
 | D08a | With tab groups on, the empty tab that the last closed page leaves in floating mode drops out of the row when any tab is added, taking its words. If it stays in front, Return sends the first tab, such as a pin, to the typed address. | The tab stays in the row, its words with it, and Return fills it. Not yet confirmed. |
 | D08b | Moving a tab to a window that holds nothing else but pins and empty tabs closes the empty ones, words included | An empty tab holding words stays. Not yet confirmed. A01c found the same path as D12, so one fix covers both. |
 | D08c | Going back to the empty half of a pair from its other page restores the words without the open tabs that match them | The rows are those of the half gone to. Not yet confirmed. |
@@ -425,7 +425,7 @@ These hold today and are now protected. Some may surprise whoever writes A02:
 - In ⌘K, Return opens a tab outside the page's group, while ⌘Return and ⇧⌘Return open one inside it.
 - An address typed in ⌘K is taken as its picked row. The tab therefore gets no typed address and no fallback to http, which the same address has in ⌘L and ⌘T.
 - ⌘Return on an open tab in ⌘K goes to that tab. In the empty half of a pair it leaves the pair behind.
-- ⌘Return in ⌘T opens in front, as Return does, and passes over the picked row, except with a site in the field (D07).
+- ⌘Return in ⌘T opens in front, as Return does, and passes over the picked row, with a site in the field too since [D07](#d07-evidence) was fixed.
 - A peek gets no typed address and no fallback to http from its field.
 
 ##### Results
@@ -712,6 +712,201 @@ Callers of `launch`: ⌘T, + buttons, menus, New Tab in Group. Callers of `dismi
 - A full SearchTests run in A00's groups, beside `verify-search` and the scenarios, had 3,524 passes, 25 skips and 18 failures. The five that fail alone are the same five, and ten others are in the [merged A01 record](#a01-merged). `DownloadLifecycleTests/testARefusedDownloadsFolderAsksOnceAndKeepsThePick`, also in that record, failed again alone during that run. Two GroupPeekTests cases were new. On a quieter Mac all three passed alone and with their groups.
 
 **Rollback** — Revert the fix. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### D02 evidence
+
+Fixed on 2026-12-23, on top of `44b8eead`, with the [A00](#a00-evidence) host and toolchain.
+
+| | Before | After |
+| --- | --- | --- |
+| Words in an empty tab, then the other half of its pair, a page opened in front, another app's link, Open in Private Tab, ⇧⌘T, New Tab in Group, a window opened by a page, ⌘, or another space | Gone on return, or older words in their place | Back on return |
+| A window opened by a page | The closed field still holds the words over the new page | The field is empty |
+| Going to a space with an empty tab in front | Its field is empty, whatever was left in it | It shows its own words |
+| Words in ⌘T over a page, then another space | Gone | They wait for the next ⌘T in the space left, private ones for a private page |
+| Words given to ⌘K, or sent with ⇧⌘Return from an empty tab | Not kept | The same |
+
+Every path calls `keepDraft` before another tab takes the front, as `select` did. `Spaces.enter` calls `keepWordsLeavingSpace` before the space or tab changes, so the words are filed under the place they were typed in.
+
+##### Map
+
+Callers: those in [A01b-1](#a01b-1-evidence) and, for `enter` and `show`, [A01b-2](#a01b-2-evidence). `open` also serves an extension's new tab page and Open All in Tab Group. `focusPane` also serves New Split and Add Page to Split View. TDT is TabDraftTests, APT is AddressPrivacyTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `focusPane` → `keepDraft`, the half's own draft | A half loses its words, or gets the other's | TDT `testAnEmptyHalfGetsItsOwnWordsBack` | TDT `testD02EachHalfOfAPairKeepsItsWords` | Yes |
+| `open` in front, `arrive`, `addPrivateTab`, `reopen`, `newTab(inGroup:)` → `keepDraft` | Words are lost, or older ones return | TDT `testAPageOpenedInFrontTakesNoWordsAlong` | TDT `testD02WordsOutlastWhateverOpensInFront`, `testAPageOpenedInFrontPutsTheFieldAway` | Yes |
+| `createWebViewWith`, at the end or beside its page | Words are lost, or stay over the page | TDT `testAWindowOpenedByAPageLeavesTheOtherTabs` | TDT `testD02WordsOutlastAWindowOpenedByAPage` | Yes |
+| `show` → `select` → `keepDraft` | The field is cleared before the words are kept | APT `testSettingsLeavesTheWordsOfTabsBehind` | TDT `testD02WordsOutlastWhateverOpensInFront` | Yes |
+| `enter` → `keepDraft`, then the arriving tab's draft → `guess` | Words are lost, follow into the next space, or private ones are sent | APT `testASpaceWithAnEmptyTabArrivesReadyToType` | APT `testD02AnEmptyTabsWordsWaitThroughASwitchOfSpace` | Yes |
+| `enter` with ⌘T up → `NewTabDrafts.leave` | Words are lost, or private ones return as regular | APT `testASpaceWithAPageArrivesWithTheFieldAway` | APT `testD02NewTabWordsWaitThroughASwitchOfSpace`, `testASpacesNewTabWordsOutlastAVisitWithTheFieldUp` | Yes, apart from the last, which guards against a loss in the state D06 leaves |
+| Each of these with ⌘K up | A tab search is kept as a draft | TDT `testWordsGivenToTabSearchAreNotKept` | TDT `testTabSearchsWordsAreNotKeptWhateverOpens`, `testTabSearchsWordsAreNotKeptInAnEmptyHalf`, APT `testOnlyNewTabWordsWaitThroughASwitchOfSpace` | Yes |
+| ⇧⌘Return → `goFromField` → `open` | Words already used stay as a draft | None | TDT `testWordsThatOpenedAPageAreNotKept` | Yes |
+
+**Breaks.** 18 single faults were built into a disposable worktree and switched on one at a time. 17 made at least one test in TDT or APT fail, and the build with none switched on passed. The other left a field raised over a page up when another page opened in front. `testAPageOpenedInFrontPutsTheFieldAway` was added for it and fails with that break.
+
+##### Left as it is
+
+- After a space switch with ⌘T or ⌘K up, an empty tab in front still shows that mode (D06), now with the tab's own words in the field. While it does, putting ⌘T away files those words as the space's new tab draft, and changes made under ⌘K are not kept. Read, not tested. The tab's words were lost on this path before too. Closing the field on a space switch (D06) ends both.
+- A bookmark still takes an empty tab with words (D08f). ⌘T's words are still lost when another tab or a link comes in front in the same space (D08e).
+- Opening a window or page over ⌘K still leaves ⌘K on (D06).
+
+##### Results
+
+- The gap tests passed on unchanged code and were committed first, apart from `testAPageOpenedInFrontPutsTheFieldAway`, which was written after the fix and not run on the old code. Each `testD02…` test failed before the fix.
+- TabDraftTests (33), AddressPrivacyTests (40), NewTabAndEscapeTests, LastTabNewTabTests, NewTabsPrivateTests, AddressSubmissionTests, AddressSubmissionKeysTests, AddressPlacesTests, AddressEscapeTests, AddressWindowsTests, AddressLineLaunchTests, EmptyHalfOpenTabsTests, PeekAddressTests, PeekStackTests, SplitManyTests and ReopenHistoryTests passed. No suite was added, so `SUITES` is unchanged.
+- Dependency boundaries, SwiftFormat and strict SwiftLint passed without a change to the baseline.
+- `Tests/*.py` scenarios and the full SearchTests run were not run for this fix alone.
+
+**Rollback** — Revert the fix. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### D03 evidence
+
+Fixed on 2026-12-23, on top of `44b8eead`, with the [A00](#a00-evidence) host and toolchain.
+
+| Over a peek | Before | After |
+| --- | --- | --- |
+| ⌘L, then click a row | The page under the peek went there | The peek goes there |
+| ⌘L, then ⇧Return with an engine set for it | The page under the peek showed the search | The peek shows it |
+| Words typed in ⌘K, or in ⌘T before the peek came up, then ⌘L and Return, ⇧Return, a click or Paste and Go | The page under the peek went there | The peek goes there |
+| The same carried words, then the peek closes | The field stayed up, for the page under it | The field and its words go with the peek, as when they are typed after ⌘L |
+| The same carried words, then ⌘K or ⌘C | Compared with the address of the page under the peek | Compared with the peek's address |
+
+`edit` marks the field as the peek's whether or not it carries words over. `take` and `submitToShiftEngine` send their address to `pageOfField`: the peek the field was raised over, or else the tab in front. ⌘T, ⌘K, ⌘Return, commands and open tabs keep their destinations.
+
+##### Map
+
+Callers of `take`: a click on a row in the field's list. Of `submitToShiftEngine`: ⇧Return and ⇧Enter in the app's key handler. Of `edit`: ⌘L, Open Address…, a click in the address bar and the bench. `editingPeek` is read by `wordsToCarry`, `copiedFieldAddress`, `goFromField`, `putAwayPeekField` and `pageOfField`, and cleared when `editing` ends. AST is short for AddressSubmissionTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| Click → `take` → `pageOfField` | The page under the peek is replaced | AST `testAPlaceClickedGoesWhereReturnTakesIt`, without a peek | AST `testD03AClickedRowChangesThePeek` | Yes |
+| ⇧Return → `submitToShiftEngine` → `pageOfField` | As above, or ⌘K's search replaces the peek | AST `testShiftReturn…`, without a peek | AST `testD03ShiftReturnChangesThePeek`, `testShiftReturnInTabSearchLeavesThePeek` | Yes |
+| ⌘K or ⌘T → `edit` with words → `submit`, `submit(address:)`, `submitToShiftEngine`, `take` | The page under the peek is replaced, or a hidden peek is | PeekAddressTests `testAHiddenPeekDoesNotTakeTheField`, without words | AST `testD03WordsCarriedToThePeeksFieldChangeThePeek`, `testWordsCarriedOverAnotherTabLeaveTheHiddenPeek` | Yes |
+| `edit` again → `putAway` | The field stays up, or a page changes | PeekAddressTests `testCommandLAgainPutsTheFieldAwayAndLeavesThePeek`, without words | AST `testCommandLAgainPutsCarriedWordsAwayOverAPeek` | Yes |
+| `closePeek`, `dismissPeek` → `putAwayPeekField` | The words are left up for the page under the peek | PeekAddressTests `testTheFieldGoesWhenThePeekCloses`, without words | AST `testD03TheFieldWithCarriedWordsGoesWithThePeek` | Yes |
+| ⌘K → `wordsToCarry` | Typed words are taken for the page's own address and dropped | None over a peek | AST `testD03ThePagesAddressTypedOverAPeekIsCarriedBack` | Yes |
+| ⌘C → `copiedFieldAddress` | Another page's address is copied | AddressLineLaunchTests, without a peek | AST `testD03CopyInThePeeksFieldKnowsThePeek` | Yes |
+| Command or open tab → `take`, `submit` | The peek or the page under it changes | AST `testACommandClickedLeavesThePage`, `testAnOpenTabPickedIsGoneTo`, without a peek | AST `testOtherChoicesOverAPeekLeaveBothPages` | Not broken on purpose: this change leaves those branches alone |
+
+**Breaks.** 10 single faults were built into a disposable worktree and switched on one at a time. Each made at least one test in AST or PeekAddressTests fail, and the build with none switched on passed all 59.
+
+##### Left as it is
+
+- ⇧Return in ⌘K over a peek still replaces the page under it (D04).
+- ⌘K raised out of the peek's field still closes with the peek (D15). That now includes ⌘K, words, ⌘L, ⌘K, because ⌘L makes the field the peek's. Before, it stayed up.
+- A peek without an address yet still leaves ⌘L to the page under it.
+- An address typed for a peek is still not remembered as typed, as in [A01a](#a01a-evidence).
+
+##### Results
+
+- The four gap tests passed on unchanged code and were committed first. The six `testD03…` cases failed before the fix and pass after it. The ⌘C case first failed on a fixture address that is shown as it is written. With that corrected, its failure without the fix comes from break 1.
+- AddressSubmissionTests (47, was 37), PeekAddressTests (12), AddressSubmissionKeysTests (8), AddressLineLaunchTests (9), FloatingAddressCommandTests (2), PeekStackTests (5), AddressEscapeTests (25) and AddressPrivacyTests (36) passed. The new cases are in a suite `verify-search` already runs, so `SUITES` is unchanged.
+- SwiftFormat and strict SwiftLint passed on both changed files.
+
+**Rollback** — Revert the fix. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### D05 evidence
+
+Fixed on 2026-12-23, on top of `44b8eead`, with the [A00](#a00-evidence) host and toolchain.
+
+| | Before | After |
+| --- | --- | --- |
+| A tab picked in ⌘K from an empty tab, by Return, ⌘Return, a click or letting go of ⌘ | The search is that tab's draft | No draft, not even one it kept from an earlier visit |
+| A command, or a page's address such as `search://settings`, in ⌘T | Back in the field at the next ⌘T, if it opened one of Search's own pages | Nothing there |
+| "new tab" or "new private tab" on an empty tab | The command is that tab's draft, so the tab counts as holding words | No draft |
+| The menu's New Tab run from the list on an empty tab, with New tabs are private on | The command moves to the private tab | It opens empty |
+| A page's address typed in the private window, where the page opens in a regular one | The address stays in the field | The field closes, or is empty on an empty tab |
+| A tab picked in ⌘K from the [placeholder](#a01b-1-evidence) left by the last closed tab | The placeholder stays, holding the search | It goes, as when nothing was typed |
+
+`submit` and `take` do what the words ask for inside `spendingWords`. The words stay in the field until the tab or page is open, because `newTab`, `addBlankPrivateTab` and `show` go by whether the empty tab in front holds any. Whatever keeps a draft reads `wordsToKeep`, which is empty meanwhile. `show` cannot tell a command from ⌘, so the distinction is made before it. A05 moves this into AddressSession.
+
+##### Map
+
+Callers of `submit`: Return, ⌘Return, ⇧⌘Return and `landSummon`. Callers of `take`: a click in the list. APT is AddressPrivacyTests and TDT is TabDraftTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `submit`, `take`, `landSummon` → `select` → `Tab.draft` | The search returns as a draft, or an older draft does | TDT `testATabPickedOverAPageLeavesNoWords`, over a page | TDT `testATabPickedFromAnEmptyTabLeavesItEmpty`, `testD05ATabPickedInTabSearchLeavesNoDraft` | Yes |
+| The same → `activeID.didSet` → placeholder | An empty tab with no row stays | TDT `testThePlaceholder…` | TDT `testD05ThePlaceholderDoesNotStayForWordsUsedInTabSearch` | Yes |
+| `submit`, `take` → command → `show`, `newTab`, `newShyTab` | The page or tab takes the empty tab's place | APT `testCommandsRunFromAPrivatePage` | APT `testACommandTypedOnAnEmptyTabLeavesTheTab`, `testACommandTypedInTheNewTabFieldLeavesThePage` | Yes |
+| The same → `keepDraft` → `Tab.draft` | The command returns as a tab draft | None | APT `testD05ACommandIsNoTabDraft` | Yes |
+| The same → `dismiss` → NewTabDrafts | The command returns as a new tab draft | None | APT `testD05ACommandIsNoNewTabDraft` | Yes |
+| The same → `launchPrivate` → `wordsToCarry` | The command moves to a private tab | None | APT `testD05TheMenusNewTabCarriesNoCommandAlong` | Yes |
+| `submit` → `show` in another window | The address stays in this one | APT `testAPrivateWindowsSettingsOpenInARegularOne`, for ⌘, | APT `testD05APagesAddressDoesNotStayInThePrivateWindow` | Yes |
+| ⌘, → `show` → `dismiss` | Words that were no command are lost | APT `testWordsInTheNewTabFieldWaitWhileSettingsOpens` | None needed | Yes |
+
+**Breaks.** 17 single faults were built into a disposable worktree and switched on one at a time. Each made at least one test in TDT or APT fail, and the build with none switched on passed all 71.
+
+##### Left as it is
+
+- A tab picked by its row while ⌘K is up does not pass through `submit` or `take`. ⌘K's words are not kept, but a draft from an earlier visit to the empty tab is. Read, not tested.
+- ⌘Return in ⌘T passes over the rows, so "settings" is searched for there.
+
+##### Results
+
+- The gap tests passed on unchanged code and were committed first. All six D05 tests failed before the fix and pass after it.
+- TabDraftTests (29), AddressPrivacyTests (42), NewTabAndEscapeTests, LastTabNewTabTests, NewTabsPrivateTests, AddressSubmissionTests, AddressSubmissionKeysTests, SummonHeldTests, AddressCommandTests, AddressEscapeTests, AddressPlacesTests, AddressWindowsTests and EmptyHalfOpenTabsTests passed: 203 cases, each suite in its own process.
+- The new cases are in suites that `verify-search` already runs, so `SUITES` is unchanged.
+- Dependency boundaries, SwiftFormat and strict SwiftLint passed. `verify-search` as a whole, the scenarios and a full SearchTests run were not run for this change alone.
+
+**Rollback** — Revert the fix. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### D07 evidence
+
+Fixed on 2026-12-23, on top of `44b8eead`, with the [A00](#a00-evidence) host and toolchain.
+
+| | Before | After |
+| --- | --- | --- |
+| ⌘Return in ⌘T with a site in the field | The tab opens behind, in the page's group | It opens in front, in no group, as without a site |
+| The same in a field raised by New Tab in Group | Behind, in the page's group | In front, at the end of the group the field was raised for |
+| The same with a row walked to | The row opens | The row is passed over and the site is searched for the words in the field, as without a site |
+| The same with an address after the site | Searched for on the site, but the tab kept the search as an address typed | Searched for on the site. No typed address and no guess is kept. |
+
+`submit(aside:front:)` takes ⌘T's ⌘Return path with a site too, and that path treats what follows a site as words. Nothing else changed.
+
+##### Map
+
+⌘Return and ⇧⌘Return reach `submit(aside:front:)` from the window's key monitor in App.swift. No other caller passes `aside`. AST is short for AddressSubmissionTests, which holds every case below.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| ⌘T, site, ⌘Return → `goFromField` → `open(loose:)` | The tab opens behind or in the page's group | None with a site. `testFromTheFloatingNewTab` without. | `testD07CommandReturnWithASiteOpensInFrontInNoGroup` | Yes |
+| The same → `launchGroup` → `open` | The tab misses the group the field was raised for | `testTheGroupTheFieldWasRaisedForGetsTheTab`, without a site | `testD07TheGroupTheFieldWasRaisedForGetsTheSitesTab` | Yes |
+| The same → `destination(for:)` → `typedAddress`, `dnsRetry`, `httpsGuess` | The address opens instead of being searched for, or is remembered | None | `testD07AnAddressAfterASiteIsSearchedForThere` | Yes |
+| The same with a picked row | A row opens in place of the words | None | `testD07CommandReturnWithASitePassesOverThePickedRow` | Yes |
+| ⌘L or ⌘K, site, ⌘Return, and ⇧⌘Return in ⌘L or ⌘T | The tab changes place | `testTheSiteInTheFieldGetsTheWords`, Return in ⌘L only | `testTheSiteInTheFieldGetsTheWordsInATabOfTheirOwn` | Yes |
+| A site with nothing typed | A tab opens, or nothing says it was refused | `testNothingTypedIsRefused`, without a site | `testASiteWithNothingTypedIsRefused` | Yes |
+
+**Breaks.** 10 single faults in `submit` and `open` were built into a disposable worktree and switched on one at a time. Each made at least one test in AddressSubmissionTests fail, and the build with none switched on passed all 51 cases of that suite and AddressSubmissionKeysTests.
+
+##### Left as it is
+
+- ⇧⌘Return in ⌘T with a site still opens in front in the page's group, and takes a picked row. Without a site it opens in no group, so the two still differ. D07 names only ⌘Return. For the maintainer to decide. If it should match, drop `|| !front` from the condition and move ⇧⌘Return's case in `testTheSiteInTheFieldGetsTheWordsInATabOfTheirOwn` to the D07 test.
+- With a site in the field, Return and ⌘L's ⌘Return still keep the site's search as an address typed when the words look like an address. Read in `submit`, and seen for ⌘T's ⌘Return before the fix. They keep no guess.
+
+##### Results
+
+- The gap tests passed on unchanged code and were committed first. Three of the four defect tests failed before the fix for the reason they name. `testD07CommandReturnWithASitePassesOverThePickedRow` first failed in its own setup, which was then corrected. Break 1, which restores the old condition, shows that it fails without the fix.
+- AddressSubmissionTests (43 cases), AddressSubmissionKeysTests (8) and AddressPrivacyTests (36) passed. `verify-search` already runs all three, so `SUITES` is unchanged.
+- SwiftFormat and strict SwiftLint passed on both changed files.
+- Not run on this branch: the full `verify-search`, the full SearchTests, scenarios in a hidden debug build, and dependency boundaries.
+
+**Rollback** — Revert the fix. The gap tests, in their own commit before it, pass either way. No saved data changes.
+
+#### D02, D03, D05 and D07 merged
+
+The four fixes were made in parallel on `44b8eead` and merged on 2026-12-23. Merging changed two things:
+
+- `keepWordsLeavingSpace` (D02) reads `wordsToKeep` (D05), so a command that changes space leaves no draft.
+- A command such as Next Tab that goes to an empty tab emptied the field afterwards, and with it that tab's draft. `spendingWords` now returns the words waiting there. APT `testACommandLeavesTheWordsWaitingInTheTabItGoesTo` failed before this, and `testACommandOnAnEmptyTabBringsBackNoOlderWords` guards the other side.
+
+Results on the merged code:
+
+- Every suite of `verify-search` passed with its 17 module tests, each suite in its own process and five at a time instead of through the script. With PeekStackTests, AddressCommandTests, FloatingAddressCommandTests, SplitManyTests and ReopenHistoryTests that is 332 XCTest cases. `SUITES` is unchanged.
+- `split_view.py`, `site_search.py`, `peek_stays.py`, `engine_suggestions.py`, `shift_return.py`, `field_keys.py`, `new_tab_escape.py`, `command_bar.py`, `site_search_suggestions.py`, `space_landing.py`, `space_history.py`, `newtab_floating_group.py`, `new_tab_in_group.py`, `new_tabs_private.py`, `private_tab_window.py`, `peek_cmd_l.py`, `new_tab_grouped_blank.py`, `home_tiles.py` and `close_blank_beside_pins.py` passed in a hidden debug build. Only a private function was renamed after that build.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The full SearchTests run was left out at the maintainer's request.
+
+**Rollback** — D03 and D07 can each be reverted alone. Revert the merge fix, then D05, before D02.
 
 ### A02 · Return a decision
 
