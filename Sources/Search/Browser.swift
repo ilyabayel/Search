@@ -716,13 +716,9 @@ final class Browser: NSObject, ObservableObject {
     var fadeTicket = 0
 
     /// What the address field is up for. The flags below are read from it.
-    private(set) var addressMode = AddressMode.closed {
-        willSet {
-            // The list draws its own walk: the whole window isn't drawn again.
-            if !newValue.onlyWalks(from: addressMode) {
-                objectWillChange.send()
-            }
-        }
+    private(set) var addressMode: AddressMode {
+        get { typing.mode }
+        set { typing.mode = newValue }
     }
 
     /// The field raised, or changed from one key to another, with its words.
@@ -799,11 +795,13 @@ final class Browser: NSObject, ObservableObject {
         }
     }
     /// The site Tab put in the field: what is typed next searches it.
-    @Published var siteChip: SearchSite? {
-        didSet {
-            guard siteChip != oldValue else {
+    var siteChip: SearchSite? {
+        get { typing.site }
+        set {
+            guard typing.site != newValue else {
                 return
             }
+            typing.site = newValue
             // What one place was searched for is no answer for another. The
             // suggestion session drops the last site's question and rows.
             pastSearches = nil
@@ -814,8 +812,8 @@ final class Browser: NSObject, ObservableObject {
     /// list under the field and the grey ending inside it are both just
     /// answers to this string.
     ///
-    /// It and what answers it live apart, in `typing`, watched by the field
-    /// and its list alone: published here, every key typed drew the whole
+    /// It and what answers it live apart, in `typing`, read by the field and
+    /// its list alone: published here, every key typed drew the whole
     /// window again — every row, every pin — and the menu bar with it.
     var typed: String {
         get { typing.typed }
@@ -14265,7 +14263,7 @@ final class Browser: NSObject, ObservableObject {
 
     /// ⌘ let go of: take whatever the walk landed on.
     func landSummon() {
-        // Called for every ⌘ let go of: calling on the mode tells the window.
+        // Called for every ⌘ let go of.
         guard summoning, addressMode.letGoOfCommand(), picked != nil else {
             return
         }

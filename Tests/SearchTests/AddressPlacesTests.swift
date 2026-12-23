@@ -154,20 +154,18 @@ final class AddressPlacesTests: AddressFieldCase {
         XCTAssertEqual(browser.fieldMode, .newTab)
     }
 
-    /// The window hears of the field coming up and going, or it would draw
+    /// What draws the field hears of it coming up and going, or it would draw
     /// neither.
     func testTheWindowIsToldOfEachChangeOfMode() {
-        var told = 0
-        let watch = browser.objectWillChange.sink { told += 1 }
-        defer { watch.cancel() }
+        let watch = ModeWatch(browser)
         for mode in [AddressMode.pageAddress(), .newTab(), .tabSearch(), .pageAddress()] {
-            told = 0
+            watch.heard = []
             browser.openField(mode, typed: "")
-            XCTAssertEqual(told, 1, "\(mode)")
+            XCTAssertEqual(watch.heard.count, 1, "\(mode)")
         }
-        told = 0
+        watch.heard = []
         browser.closeField()
-        XCTAssertEqual(told, 1)
+        XCTAssertEqual(watch.heard.count, 1)
     }
 
     /// The tab in front picked in the row ends ⌘K, and the field stays, for
@@ -191,11 +189,13 @@ final class AddressPlacesTests: AddressFieldCase {
         var drawn = 0
         let watch = browser.objectWillChange.sink { drawn += 1 }
         defer { watch.cancel() }
+        let mode = ModeWatch(browser)
         browser.landSummon()
         browser.stepSummon()
         browser.stepSummon()
         XCTAssertTrue(browser.cycling)
         XCTAssertEqual(drawn, 0)
+        XCTAssertEqual(mode.heard, [])
     }
 
     /// ⌘ is let go of after every shortcut there is, mostly with no ⌘K up.
@@ -205,8 +205,10 @@ final class AddressPlacesTests: AddressFieldCase {
             var drawn = 0
             let watch = browser.objectWillChange.sink { drawn += 1 }
             defer { watch.cancel() }
+            let mode = ModeWatch(browser)
             browser.landSummon()
             XCTAssertEqual(drawn, 0, "\(browser.fieldMode)")
+            XCTAssertEqual(mode.heard, [], "\(browser.fieldMode)")
         }
     }
 
@@ -296,10 +298,9 @@ final class AddressPlacesTests: AddressFieldCase {
             for way in ways {
                 key.press(browser)
                 let raised = browser.addressMode
-                var heard: [AddressMode] = []
-                let watch = browser.objectWillChange.sink { [browser] in heard.append(browser.addressMode) }
+                let watch = ModeWatch(browser)
                 way.press(browser)
-                watch.cancel()
+                let heard = watch.heard
                 field.assertClosed("\(key.name), \(way.name)")
                 XCTAssertEqual(heard.first, raised, "\(key.name), \(way.name)")
                 XCTAssertEqual(heard.filter { $0 != raised && $0 != .closed }, [], "\(key.name), \(way.name)")
@@ -667,5 +668,32 @@ final class AddressPlacesTests: AddressFieldCase {
         XCTAssertTrue(browser.summoning)
         XCTAssertEqual(browser.typed, "oth")
         XCTAssertFalse(browser.allowsTabSwitcher)
+    }
+}
+
+/// Hears of each change of the field's mode as a view that reads it does, just
+/// before it is made: `heard` is the mode each change left.
+@MainActor
+private final class ModeWatch {
+    var heard: [AddressMode] = []
+    private let browser: Browser
+
+    init(_ browser: Browser) {
+        self.browser = browser
+        listen()
+    }
+
+    private func listen() {
+        withObservationTracking {
+            _ = browser.addressMode
+        } onChange: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else {
+                    return
+                }
+                self.heard.append(self.browser.addressMode)
+                self.listen()
+            }
+        }
     }
 }

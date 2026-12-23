@@ -375,8 +375,7 @@ struct HomeTiles: View {
     static let focusFirst = Notification.Name("SearchHomeTilesFocusFirst")
     static let focusLast = Notification.Name("SearchHomeTilesFocusLast")
 
-    let browser: Browser
-    @ObservedObject private var typing: FieldState
+    @ObservedObject private var browser: Browser
     @ObservedObject private var prefs: Preferences
     @Environment(\.blankPreview) private var preview
     /// Shown inside ⌘T's floating new tab field rather than on a blank tab (#1951).
@@ -407,7 +406,6 @@ struct HomeTiles: View {
 
     init(browser: Browser, floating: Bool = false, floatingWidth: CGFloat? = nil, editorForTest: Editing? = nil) {
         self.browser = browser
-        typing = browser.typing
         prefs = browser.prefs
         self.floating = floating
         self.floatingWidth = floatingWidth
@@ -457,7 +455,7 @@ struct HomeTiles: View {
 
     /// Whether a new tab (blank or ⌘T's floating field) shows them now.
     @MainActor static func showing(_ browser: Browser) -> Bool {
-        guard browser.prefs.homeTiles, browser.typing.typed.isEmpty, !browser.editingInline else {
+        guard browser.prefs.homeTiles, browser.typed.isEmpty, !browser.editingInline else {
             return false
         }
         return browser.active?.isBlank == true || (browser.launching && browser.editing)
@@ -491,7 +489,7 @@ struct HomeTiles: View {
 
     var body: some View {
         if floating {
-            if prefs.homeTiles, browser.launching, browser.editing, !browser.editingInline, typing.typed.isEmpty {
+            if prefs.homeTiles, browser.launching, browser.editing, !browser.editingInline, browser.typed.isEmpty {
                 tiles(width: floatingWidth ?? Metrics.fieldWidth)
             }
         } else if prefs.homeTiles, HomeGrid.showsSites(browser, preview: preview) {

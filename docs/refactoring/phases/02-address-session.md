@@ -208,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1329,6 +1329,63 @@ APT is AddressPlacesTests here, AXT AddressExtensionPageTests, APrT AddressPriva
 **Verify and accept** — Check the floating field, address bar, peek, split view, home tiles, column and menus. Repeat A00's measurements on the same host for the revisions before and after this task. Typing adds no `content`, `window`, `sidebar`, `tabbar` or `row` draws, and ⌘T, ⌘L and ⌘K draw no more than before. Field time per key stays within the baseline tolerance.
 
 **Rollback** — Restore ObservableObject and the published mode without changing A03's commands.
+
+#### A04 evidence
+
+Ticket 28, done on 2026-12-23 on top of `cf0f2993`, with the [A00](#a00-evidence) host and toolchain.
+
+FieldState is `@Observable`, has its own file and holds the mode and the site too. Browser still owns it, and `addressMode` and `siteChip` read and write it. The six views no longer observe it: each is drawn again for the properties its body reads. A walk down ⌘K's list still tells nobody of the mode, and neither does setting the mode it already has.
+
+- **One missed update found by reading.** HomeGrid, HomeTiles and IPhoneAskNewTab read which tab is in front but did not observe Browser. They were drawn again only because `typed = ""` published even with nothing typed, on every change of tab. They observe Browser now, so each of its changes draws them again while they are in sight. The views around them already did that, and the five counted views draw no more, but these three have no counter of their own.
+- **The window hears less.** Closing the field, or putting a site in it, no longer sends `objectWillChange`. ⌘T, ⌘L and ⌘K still do, through the focus request that goes with each.
+- **The mode and site can be set through `typing`.** `FieldState` has no private setters, as before for the words and rows, so a write there would skip what Browser does with it, such as working out the rows. No source outside Browser sets it. Ticket 29 closes this with the owner.
+
+##### Map
+
+All tests are in AddressRefreshTests, which change one thing at a time with no request for the keys, so that no other change can hide a missed one. The risk is the same throughout: a view left showing the state before, or for the keys, a window where typing goes nowhere. No test found changed the mode alone. Older suites cover each place together with the request for the keys.
+
+| What reads the field | Reads | Test |
+| --- | --- | --- |
+| Floating field in a pane, on the page and centred on the window | Mode | `testTheFloatingFieldFollowsItsMode` |
+| Field over a peek | Mode | `testTheFieldOverAPeekFollowsItsMode` |
+| Address bar, in the column and across the top | Mode | `testTheAddressBarFollowsItsMode` |
+| Empty tab's own field | Mode | `testAnEmptyTabsFieldFollowsItsMode` |
+| The AppKit field's text and placeholder | Site, words, ending, selection | `testTheFieldFollowsItsSite`, `testTheFieldFollowsItsWordsAndRow` |
+| The list, with a site's offer and ⌘K's note | Rows, site offer, mode | `testTheListFollowsWhatIsOffered` |
+| ⌘T's site tiles | Mode, words | `testTheTilesUnderTheFieldFollowIt` |
+| Home tiles, iPhone line, a split's open tabs | Words | `testWhatAnEmptyTabShowsFollowsItsWords` |
+| Home tiles and iPhone line | Tab in front | `testWhatAnEmptyTabShowsFollowsTheTabInFront` |
+| Who has the keys: the field when it comes up, the page when it goes | Mode | `testTheKeysFollowTheField` |
+| Window, column, tabs across the top, menus | Nothing while typing or walking | `testTypingDrawsTheFieldAlone` |
+
+By reading only: no menu item reads the mode, the site or the words, directly or through Browser. `allowsTabSwitcher`, `coversOver` in Fold.swift, the key monitor and MarkdownTextView read them at the moment of an event, so nothing has to refresh.
+
+**Breaks.** Ten single faults, switched on one at a time, were built into disposable copies of the old and the new code: each of the eight properties silent, the words read by the window, and a walk told to it. The control passed on both. On the old code seven were caught at once, and the silent rows, `pickedByTyping` and site after three tests were widened. All ten were caught on the new code. Leaving the three views above unobserved was caught too.
+
+##### Measurements
+
+`Tests/field_redraws.py` on both revisions, three launches of each layout: **all 40 steps drew exactly what they did before**, in all five views. Typing draws none of them, as [A00](#redraw-counts) found. ⌘T, ⌘L and ⌘K draw no more, but no fewer either, though A00 expected fewer: the focus request and the mode were already drawn together.
+
+Field time per key by A00's procedure, old and new in turn, with nothing else running:
+
+| Revision | Launches in order (ms) | Median | Range |
+| --- | --- | ---: | --- |
+| `cf0f2993` | 2.088, 1.971, 1.952, 2.108, 1.895, 2.071 | 2.021 | 1.895–2.108 |
+| This change | 1.741, 2.123, 1.967, 1.967, 1.966, 1.801 | 1.966 | 1.741–2.123 |
+
+The medians differ by 0.055 ms, within the 0.501 ms tolerance.
+
+##### Results
+
+- **macOS 14 was not exercised.** Everything ran on macOS 27.3. The package still targets macOS 14, where Observation is available, but whether an `NSViewRepresentable` there follows what `updateNSView` reads, as AddressField needs, is unverified.
+- The tests passed on unchanged code and were committed first, but for the tab in front, the keys and the three widened cases, which came later and passed on a copy of it. AddressPlacesTests counted changes of the mode through `objectWillChange`. They now count them through Observation, and expect the same.
+- Every XCTest suite of `verify-search`, with AddressRefreshTests added to it, and 16 more around the field, tiles, peeks and splits passed: 521 cases, each suite in its own process, four at a time instead of through the script.
+- 21 scenarios passed in a hidden debug build: the twenty of [A03c](#a03c-evidence) and `field_keeps_keys.py`. The one edit to the sources after them was `OpenTabsUntilTyped` reading the words through Browser. The suites that cover it passed again.
+- Two reviews of the change, one against the standards and one against this plan, found no missed update. They led to the test of the keys, that edit and corrections here.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. No test that ran failed. The 17 module tests passed. The hosted job [has not run](#hosted-runner).
+
+**Rollback** — Revert the change. The tests of its first commit pass either way. No saved data changes.
 
 ### A05 · Introduce AddressSession
 

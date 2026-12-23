@@ -88,7 +88,7 @@ enum IPhoneAsk {
     /// Whether this window's blank tab draws the line: the tab in front is
     /// blank, nothing is typed, and no list stands where it would go.
     @MainActor static func newTabShows(in browser: Browser, store: UserDefaults = Store.settings) -> Bool {
-        on && browser.active?.isBlank == true && browser.typing.typed.isEmpty
+        on && browser.active?.isBlank == true && browser.typed.isEmpty
             && !browser.prefs.recentInNewTab && onNewTab(store)
     }
 }
@@ -181,16 +181,14 @@ struct IPhoneAskLine: View {
 }
 
 /// A blank tab's line, hung under the field (and under the Home grid when
-/// there is one). Watches the field, so it goes as soon as a key is typed.
+/// there is one). Reads the words, so it goes as soon as a key is typed.
 struct IPhoneAskNewTab: View {
-    let browser: Browser
-    @ObservedObject private var typing: FieldState
+    @ObservedObject private var browser: Browser
     @ObservedObject private var prefs: Preferences
     @AppStorage(IPhoneAsk.dismissedKey, store: Store.settings) private var dismissed = false
 
     init(browser: Browser) {
         self.browser = browser
-        typing = browser.typing
         prefs = browser.prefs
     }
 

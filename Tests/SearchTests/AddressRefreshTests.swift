@@ -73,15 +73,28 @@ final class AddressRefreshTests: AddressFieldCase {
         try await field.wait("its own again") { field.prompts == ["Enter a web address"] }
     }
 
+    /// The field coming up takes the keys, and the page has them back when it goes.
+    func testTheKeysFollowTheField() async throws {
+        let field = try await window()
+        let tab = field.browser.newTab()
+        try tab.go(to: XCTUnwrap(URL(string: "about:blank")))
+        let page = tab.web
+        try await field.wait("the page has the keys") { field.window.firstResponder === page }
+        field.browser.openField(.pageAddress(), typed: "")
+        try await field.waitForFieldToSettle()
+        field.browser.closeField()
+        try await field.wait("the page has them back") { field.window.firstResponder === page }
+    }
+
     /// The field asks for words for the site put in it, until it is taken out.
     func testTheFieldFollowsItsSite() async throws {
         let field = try await window()
-        field.browser.openField(.newTab(), typed: "")
-        try await field.wait("⌘T's field") { field.prompts == ["New tab: enter a web address"] }
+        field.browser.openField(.pageAddress(), typed: "")
+        try await field.wait("⌘L's field") { field.prompts == ["This tab: enter a web address"] }
         field.browser.siteChip = AddressFieldWindow.site
         try await field.wait("the site") { field.prompts == ["Search Site"] }
         field.browser.siteChip = nil
-        try await field.wait("no site") { field.prompts == ["New tab: enter a web address"] }
+        try await field.wait("no site") { field.prompts == ["This tab: enter a web address"] }
     }
 
     /// The field shows the words put in it, their ending, and the row walked to.
@@ -98,6 +111,13 @@ final class AddressRefreshTests: AddressFieldCase {
         try await field.wait("the words") { field.shown.map(\.stringValue) == ["otters.exa"] }
         browser.typing.ending = "mple"
         try await field.wait("their ending") { field.shown.map(\.stringValue) == ["otters.example"] }
+        // A row picked by what was typed isn't shown in the field until it is
+        // walked to, which picks the same row.
+        browser.openField(.tabSearch(), typed: "")
+        browser.typing.pickedByTyping = true
+        try await field.wait("the row typing picked") { field.shown.map(\.stringValue) == [""] }
+        browser.picked = 0
+        try await field.wait("the same row walked to") { field.shown.map(\.stringValue) == [key] }
     }
 
     // MARK: - what stands around it
@@ -115,11 +135,19 @@ final class AddressRefreshTests: AddressFieldCase {
         try await field.wait("no list") { list.fittingSize.height == 0 }
         browser.typed = "otters"
         try await field.wait("a row") { list.fittingSize.height > 0 }
+        let first = list.fittingSize.height
+        browser.typing.offers += try [Suggestion(
+            key: "otters.example",
+            title: "",
+            url: XCTUnwrap(URL(string: "https://otters.example")),
+            kind: .suggested
+        )]
+        try await field.wait("a row that came later") { list.fittingSize.height > first }
         let rows = list.fittingSize.height
         browser.typing.siteOffer = AddressFieldWindow.site
-        try await field.wait("the site above it") { list.fittingSize.height > rows }
+        try await field.wait("the site above them") { list.fittingSize.height > rows }
         browser.typing.siteOffer = nil
-        try await field.wait("the row alone") { list.fittingSize.height == rows }
+        try await field.wait("the rows alone") { list.fittingSize.height == rows }
         browser.closeField()
         try await field.wait("gone with the field") { list.fittingSize.height == 0 }
     }
@@ -156,11 +184,7 @@ final class AddressRefreshTests: AddressFieldCase {
         let views: [(name: String, view: NSView)] = [
             ("tiles", NSHostingView(rootView: HomeGrid(browser: browser))),
             ("iPhone line", NSHostingView(rootView: IPhoneAskNewTab(browser: browser))),
-            ("open tabs", NSHostingView(rootView: OpenTabsUntilTyped(
-                typing: browser.typing,
-                browser: browser,
-                blank: blank
-            ))),
+            ("open tabs", NSHostingView(rootView: OpenTabsUntilTyped(browser: browser, blank: blank))),
         ]
         for (name, view) in views {
             browser.typed = ""
@@ -170,10 +194,36 @@ final class AddressRefreshTests: AddressFieldCase {
         }
     }
 
+    /// They go with the empty tab and come back with it, with nothing typed in
+    /// either. The view stays where it is in a window without splits.
+    func testWhatAnEmptyTabShowsFollowsTheTabInFront() async throws {
+        let field = try await window(drawn: false)
+        let browser = field.browser
+        let recent = browser.prefs.recentInNewTab
+        browser.prefs.recentInNewTab = false
+        defer { browser.prefs.recentInNewTab = recent }
+        let blank = browser.newTab()
+        let views: [(name: String, view: NSView)] = [
+            ("tiles", NSHostingView(rootView: HomeGrid(browser: browser))),
+            ("iPhone line", NSHostingView(rootView: IPhoneAskNewTab(browser: browser))),
+        ]
+        browser.prefs.homeTiles = true
+        for (name, view) in views {
+            try await field.wait("\(name) shown") { view.fittingSize.height > 0 }
+            browser.select(field.home)
+            try await field.wait("\(name) gone") { view.fittingSize.height == 0 }
+            browser.select(blank)
+            try await field.wait("\(name) back") { view.fittingSize.height > 0 }
+        }
+    }
+
     // MARK: - what stays still
 
     /// Words, their rows, a walk down them and letting go of ⌘ are the field's
     /// alone: the window, the column, the tabs and the menus aren't drawn again.
+    ///
+    /// The waits give SwiftUI turns of the run loop to draw in: nothing says that
+    /// it had nothing to draw.
     func testTypingDrawsTheFieldAlone() async throws {
         let prefs = Shared.prefs
         let saved = prefs.sidebar
@@ -199,6 +249,7 @@ final class AddressRefreshTests: AddressFieldCase {
                     browser.typed = words
                     try await Task.sleep(for: .milliseconds(20))
                 }
+                browser.landSummon()
                 if browser.summoning {
                     browser.stepSummon()
                 } else {
