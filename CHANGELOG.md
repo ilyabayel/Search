@@ -19,6 +19,7 @@ in [ROADMAP.md](ROADMAP.md).
 - ⌘Return in ⌘T with a site in the field opens its search in front and in no group, as it does without a site: it opened behind the page, in the page's group. From New Tab in Group it joins that group. `swift test --filter AddressSubmissionTests`
 - Switching spaces closes the address field: ⌘T's or ⌘K's stayed up over an empty tab in the next space, where Return opened a second tab beside it. ⌘K also ends when a link, a bookmark or a window opened by a page comes in front of it: ⌃Tab stopped bringing the tab switcher up, and letting go of ⌘ could leave the page just opened. `swift test --filter 'AddressPrivacyTests|AddressPlacesTests|TabDraftTests'`
 - ⇧Return in ⌘K, with an engine chosen for it, opens its search in a new tab as Return does. It used to replace the page ⌘K was pressed over. `swift test --filter AddressSubmissionTests`, `python3 Tests/shift_return.py`
+- A site put in the address field with Tab is searched only for what you type there. Paste and Go, an address typed in a tab, a small window's Paste and Go and the field raised from another app searched it too. `swift test --filter 'AddressSubmissionTests|LauncherTests'`
 
 ### Held back
 

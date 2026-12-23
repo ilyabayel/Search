@@ -637,7 +637,8 @@ final class Browser: NSObject, ObservableObject {
     }
 
     /// Where words go: searched for on `site`, or else a file, an address, a
-    /// site shortcut's search or the engine's.
+    /// site shortcut's search or the engine's. Only the address field has a
+    /// site, and only for the words typed in it: every other caller passes none.
     func destination(for typed: String, site: SearchSite?) -> URL? {
         if let site {
             return site.url(for: typed)
@@ -4764,7 +4765,7 @@ final class Browser: NSObject, ObservableObject {
             takeTabOffer(offer)
             return
         }
-        guard let url = address ?? destination(for: tabDraft, site: siteChip) else {
+        guard let url = address ?? destination(for: tabDraft, site: nil) else {
             // Stay put and say so, rather than quietly throwing the edit away.
             refusals += 1
             return
@@ -4811,7 +4812,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let draft = tabDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if draft.isEmpty || tab.address.map({ Address.editable($0) == draft }) == true
-            || destination(for: draft, site: siteChip) == nil {
+            || destination(for: draft, site: nil) == nil {
             cancelTabEdit()
             return
         }
@@ -12483,7 +12484,7 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         guard let text = NSPasteboard.general.string(forType: .string),
-              let url = destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines), site: siteChip)
+              let url = destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines), site: nil)
         else {
             refusals += 1
             return

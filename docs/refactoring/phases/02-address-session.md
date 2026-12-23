@@ -28,7 +28,7 @@ Give each window one AddressSession that owns the field's mode, text, rows, sele
 - One session per window, for the address field only. The tab editor and the launcher keep their own state and owners.
 - Code lives in `Sources/Search/Features/AddressField`. Suggestion depends on AddressCommand, which depends on Browser, so a separate target waits for the phase audit. Until then, tests that construct the session without Browser guard the boundary.
 - `placeOffers` stays on Browser in this phase. The session receives it as an operation. The other two fields keep calling it unchanged.
-- `destination(for:)` also serves Paste and Go, small windows, the launcher and the tab editor. It takes the site as an argument. The other callers were to pass none, but they search the site in the field today, so they pass it until the maintainer decides on [D16](#suspected-defects).
+- `destination(for:)` also serves Paste and Go, small windows, the launcher and the tab editor. It takes the site as an argument. The other callers pass none, since [D16](#d16-evidence) was fixed.
 - SuggestionSession moves under AddressSession without changes to its rules.
 
 | Owner | State |
@@ -90,7 +90,7 @@ Two risks remain. Some views may refresh today only because an unrelated `editin
 
 ## Suspected Defects
 
-Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. A01b-1 [reproduced D02 and D05](#a01b-1-evidence) in its area and found D08a–D08f. A01b-2 [reproduced D01, and its parts of D02, D05 and D06](#a01b-2-evidence), and found D09. A01c [reproduced the rest of D06](#a01c-evidence) and found D10–D15. **D01–D07 are therefore all confirmed.** A02 found D16. The maintainer has yet to confirm D08a–D16. Confirmed defects are fixed one per PR before A02, starting with D01.
+Two independent reviews and a further reading of the code found these on 2026-12-22. A01a [reproduced D03 and D04](#a01a-evidence) and found D07. A01b-1 [reproduced D02 and D05](#a01b-1-evidence) in its area and found D08a–D08f. A01b-2 [reproduced D01, and its parts of D02, D05 and D06](#a01b-2-evidence), and found D09. A01c [reproduced the rest of D06](#a01c-evidence) and found D10–D15. **D01–D07 are therefore all confirmed.** A02 found D16, since confirmed. The maintainer has yet to confirm D08a–D15. Confirmed defects are fixed one per PR before A02, starting with D01.
 
 | ID | Suspected behavior today | Intended behavior |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D13 | When a window's only tab moves to another window, and is not private ([D01](#d01-evidence)), the field stays behind over the new empty tab with its mode and words. A moved empty tab arrives without its words. | The field closes, and an empty tab's words go with it |
 | D14 | "red" in ⌘L, then ⌘K, still offers Reddit. Tab puts the site in tab search and clears the words. | ⌘K offers no site |
 | D15 | ⌘L over a peek, then ⌘K, then the peek goes: ⌘K's field closes and its words are lost. Without ⌘L first, it stays. | A peek closes only the field that edits it |
-| D16 | A site left in the address field also takes words given elsewhere: Paste and Go, the tab editor, a small window's Paste and Go, and the launcher raised over another app. They are searched for on that site. [Found by A02](#a02a-evidence). | Only the address field searches its site. Not yet confirmed. |
+| D16, [fixed](#d16-evidence) | A site left in the address field also takes words given elsewhere: Paste and Go, the tab editor, a small window's Paste and Go, and the launcher raised over another app. They are searched for on that site. [Found by A02](#a02a-evidence). | Only the address field searches its site. The maintainer confirmed this on 2026-12-23. |
 
 Moving words between ⌘T, ⌘L and ⌘K with those keys is deliberate and stays. So is moving ⌘L words to a private tab in another window when new tabs are private, which `new_tabs_private.py` checks. An existing ⌘T draft is dropped when ⌘T is pressed with words already in ⌘L or ⌘K. Record that as current behavior.
 
@@ -206,7 +206,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07 are fixed. A02 has begun: [Return's destination is a value](#a02a-evidence), and ⇧Return and clicks follow. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07 and D16 are fixed. A02 has begun: [Return's destination is a value](#a02a-evidence), and ⇧Return and clicks follow. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1026,7 +1026,7 @@ Ticket 23, done on 2026-12-23 on top of `8ff5d005`, with the [A00](#a00-evidence
 `AddressSubmission` holds the field and the facts about the tabs as values, and returns an `AddressDecision`. Browser's `submit` fills it in and `carryOut` does what it says. No behavior changed.
 
 - **Group.** The decision names it, and `open` takes it as `group` instead of reading the field. The other callers that open a loose tab pass `launchGroup`: a clicked row, ⇧Return, a tile and a feed's post. A pop-up passes the group of the window its tab goes to.
-- **Site.** `destination(for:site:)` has no default, so each caller says which site it means. This plan expected the other callers to pass none. They do search the site in the field today (D16), so they pass it still. Fixing D16 means passing `nil` in five places: `commitTabEdit`, `finishTabEdit`, `pasteAndGo`, Little.swift and Launcher.swift.
+- **Site.** `destination(for:site:)` has no default, so each caller says which site it means. This plan expected the other callers to pass none. They do search the site in the field today (D16), so they pass it still. [D16's fix](#d16-evidence) changed that afterwards and renamed three of the tests below.
 - **Clearing.** Each case of `carryOut` clears the field in the order its path did before. A command takes over the words waiting in the empty tab it goes to, and `fill` clears the field itself.
 - **Isolation.** The rules are on the main actor, because `History.finishedPlace` is. They read no window. `destination` and `otherApp` are passed in, as they read the disk and ask macOS for an app.
 
@@ -1061,7 +1061,33 @@ Callers of `submit(aside:front:)`: Return in Omnibox.swift, ⌘Return and ⇧⌘
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The lint baseline lost `submit`'s entry, and `open`'s went from 74 lines to 73.
 - Not measured: field time per key and redraws. Neither typing nor drawing changed.
 
-**Rollback** — Revert the change. The gap tests, in their own commits before it, pass either way. No saved data changes.
+**Rollback** — Revert the change, after [D16's fix](#d16-evidence). The gap tests, in their own commits before it, pass either way. No saved data changes.
+
+#### D16 evidence
+
+Fixed on 2026-12-23, on top of `4737566b`, with the [A00](#a00-evidence) host and toolchain. The maintainer confirmed the defect the same day.
+
+| Words given while a site is in the address field | Before | After |
+| --- | --- | --- |
+| Paste and Go from the menu, an address typed in a tab, a small window's Paste and Go, the launcher | Searched for on the site | They go where they would without a site |
+| The address field, and ⌘K's own row | Searched for on the site | The same |
+
+`commitTabEdit`, `finishTabEdit`, `pasteAndGo`, Little.swift and Launcher.swift pass no site to `destination(for:site:)`. Only the address field's submission and ⌘K's own row pass `siteChip`.
+
+The three tests that recorded the old behavior for A02a now expect the new one, under new names. Each failed before the fix, on all four routes, and passes after it:
+
+- AddressSubmissionTests `testD16TheOtherFieldsPassOverTheSiteInTheField`, `testD16ASmallWindowPassesOverTheSiteInTheField`
+- LauncherTests `testD16WordsPassOverTheSiteInTheWindowsField`
+
+`finishTabEdit` also asks for a destination to see whether there is one. That differs only for a site whose address can't be made into a search, and was not tested on its own.
+
+##### Results
+
+- `verify-search` passed with 351 XCTest cases. LauncherTests, TabEditAsideTests, SidebarPressTests, FieldFinishTests, SiteSearchTests, AddressTests, FileDestinationTests, LittleTitleBarTests and DropTextTests passed too.
+- `launcher.py`, `site_search.py`, `site_search_suggestions.py`, `field_keys.py`, `command_bar.py` and `peek_cmd_l.py` passed in a hidden debug build.
+- Dependency boundaries, SwiftFormat and strict SwiftLint passed. The full SearchTests run was not repeated.
+
+**Rollback** — Revert the fix with its tests. No saved data changes.
 
 ### A03 · Give the field one mode
 

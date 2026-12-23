@@ -808,11 +808,7 @@ final class LittleWindow: NSObject, NSWindowDelegate {
             return
         }
         guard let text = NSPasteboard.general.string(forType: .string),
-              let browser,
-              let url = browser.destination(
-                  for: text.trimmingCharacters(in: .whitespacesAndNewlines),
-                  site: browser.siteChip
-              )
+              let url = browser?.destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines), site: nil)
         else {
             return Feedback.beep()
         }

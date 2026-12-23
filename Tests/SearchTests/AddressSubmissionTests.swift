@@ -977,9 +977,9 @@ final class AddressSubmissionTests: XCTestCase {
 
     // MARK: - the other fields
 
-    /// The tab editor, Paste and Go and ⌘K's own row search the site in the
-    /// field as well, as today. See D16 in the plan of phase 02.
-    func testTheOtherFieldsSearchTheSiteInTheField() throws {
+    /// A site in the address field is for the words typed there, not for those
+    /// given to the tab editor or the menu's Paste and Go.
+    func testD16TheOtherFieldsPassOverTheSiteInTheField() throws {
         let clip = NSPasteboard.general.string(forType: .string)
         defer { copy(clip) }
         let ways: [(String, (RaisedField) -> Void)] = [
@@ -1006,8 +1006,8 @@ final class AddressSubmissionTests: XCTestCase {
                 go(field)
                 XCTAssertEqual(
                     field.home.address?.absoluteString,
-                    site == nil ? "http://127.0.0.1:9/main?q=otters" : "http://127.0.0.1:9/site?q=otters",
-                    name
+                    "http://127.0.0.1:9/main?q=otters",
+                    "\(name), site: \(site != nil)"
                 )
                 XCTAssertTrue(field.newTabs.isEmpty, name)
             }
@@ -1015,7 +1015,7 @@ final class AddressSubmissionTests: XCTestCase {
     }
 
     /// So does ⇧⌘V in a small window, for its own page.
-    func testASmallWindowSearchesTheSiteInTheField() throws {
+    func testD16ASmallWindowPassesOverTheSiteInTheField() throws {
         let clip = NSPasteboard.general.string(forType: .string)
         defer { copy(clip) }
         let field = try RaisedField(.pageAddress)
@@ -1023,14 +1023,12 @@ final class AddressSubmissionTests: XCTestCase {
         LittleWindow.show(RaisedField.visited, for: field.browser, front: false)
         let little = try XCTUnwrap(LittleWindow.all.last)
         defer { little.close() }
-        for (site, address) in [
-            (nil, "http://127.0.0.1:9/main?q=otters"),
-            (RaisedField.site, "http://127.0.0.1:9/site?q=otters"),
-        ] {
+        for site in [nil, RaisedField.site] {
             field.browser.siteChip = site
+            little.tab.restore(url: RaisedField.visited, title: "")
             copy("otters")
             little.run("tabs.pasteAndGo")
-            XCTAssertEqual(little.tab.address?.absoluteString, address)
+            XCTAssertEqual(little.tab.address?.absoluteString, "http://127.0.0.1:9/main?q=otters")
             XCTAssertEqual(field.home.address, RaisedField.page)
         }
     }
@@ -1042,6 +1040,7 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// ⌘K's own row is the address field's, and Return there searches the site.
     func testTabSearchsOwnRowSearchesTheSiteInTheField() throws {
         let field = try RaisedField(.tabSearch)
         defer { field.close() }

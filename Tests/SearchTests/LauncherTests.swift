@@ -191,9 +191,8 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(browser.active?.address, page)
     }
 
-    /// The launcher searches the site left in the window's field as well, as
-    /// today. See D16 in the plan of phase 02.
-    func testWordsSearchTheSiteInTheWindowsField() throws {
+    /// A site left in the window's address field is not the launcher's.
+    func testD16WordsPassOverTheSiteInTheWindowsField() throws {
         _ = NSApplication.shared
         let activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
@@ -217,15 +216,12 @@ final class LauncherTests: XCTestCase {
         (prefs.launcher, prefs.launcherLittle, prefs.bench) = (true, false, true)
         (prefs.engine, prefs.customEngine) = (.custom, "http://127.0.0.1:9/main?q=%s")
         let site = SearchSite(name: "Site", host: "site.example", template: "http://127.0.0.1:9/site?q=%s")
-        for (chip, address) in [
-            (nil, "http://127.0.0.1:9/main?q=otters"),
-            (site, "http://127.0.0.1:9/site?q=otters"),
-        ] {
+        for (chip, words) in [(nil, "otters"), (site, "pandas")] {
             browser.siteChip = chip
             launcher.show()
-            launcher.type("otters")
+            launcher.type(words)
             launcher.submit()
-            XCTAssertEqual(browser.active?.address?.absoluteString, address)
+            XCTAssertEqual(browser.active?.address?.absoluteString, "http://127.0.0.1:9/main?q=\(words)")
         }
     }
 }
