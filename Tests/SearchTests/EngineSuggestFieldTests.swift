@@ -193,6 +193,22 @@ extension EngineSuggestTests {
         }
     }
 
+    func testClosingTheFieldCancelsAPendingQuestion() async throws {
+        let pending = DispatchSemaphore(value: 0)
+        defer { pending.signal() }
+        let server = try LocalPageServer([
+            "/violet": answer(#"["violet",["violet fern"]]"#, gate: pending),
+        ])
+        try await withSuggestionFields(server) { browser in
+            let before = server.requests.count
+            browser.typed = "violet"
+            try await waitFor { server.requests.count == before + 1 }
+            let cancelled = browser.suggestionDiagnostics.cancelled
+            browser.closeField()
+            XCTAssertEqual(browser.suggestionDiagnostics.cancelled, cancelled + 1)
+        }
+    }
+
     func testFieldKeepsSiteHistoryFirstAndDeduplicatesEngineRows() async throws {
         let pending = DispatchSemaphore(value: 0)
         defer { pending.signal() }

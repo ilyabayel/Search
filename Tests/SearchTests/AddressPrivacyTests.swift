@@ -467,6 +467,24 @@ final class AddressPrivacyTests: XCTestCase {
 
     /// The engine's site stays in the field when both spaces have an empty
     /// tab in front. What it was searched for in the first must not.
+    /// Words in the field all along, so only the site's change reads them again.
+    func testASitePutBackOffersWhatWasSearchedForSince() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        func searched() -> [String] {
+            browser.offers.filter { $0.kind == .searched }.map(\.key)
+        }
+        browser.edit()
+        browser.typed = "violet"
+        browser.siteChip = World.engine
+        XCTAssertEqual(searched(), [])
+        browser.history.record(try XCTUnwrap(World.engine.url(for: "violet fern")), title: "Search")
+        browser.siteChip = nil
+        browser.siteChip = World.engine
+        XCTAssertEqual(searched(), ["violet fern"])
+    }
+
     func testPastSearchesDoNotFollowTheFieldToASeparateSpace() throws {
         let world = try World()
         defer { world.close() }

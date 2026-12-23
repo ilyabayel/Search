@@ -154,6 +154,32 @@ final class AddressPlacesTests: AddressFieldCase {
         XCTAssertEqual(browser.fieldMode, .newTab)
     }
 
+    /// The site already in the field, put there again, leaves the row walked to.
+    func testTheSameSiteLeavesTheRowPicked() {
+        browser.edit()
+        browser.typed = ""
+        browser.siteChip = AddressFieldWindow.site
+        browser.typed = "otters"
+        browser.walk(1)
+        XCTAssertEqual(browser.picked, 0)
+        browser.siteChip = AddressFieldWindow.site
+        XCTAssertEqual(browser.picked, 0)
+    }
+
+    /// Arc-style popup: the open tab typing picks is Return's, and the field
+    /// keeps the words until the tab's row is walked to.
+    func testATabPickedByTypingLeavesTheWordsInTheField() {
+        browser.prefs.arcTabPopup = true
+        let other = field.addPage("kettle")
+        browser.launch()
+        browser.typed = "kett"
+        XCTAssertEqual(browser.offers.first?.tab, other.id)
+        XCTAssertEqual(browser.picked, 0)
+        XCTAssertEqual(browser.completed, "kett")
+        browser.picked = 0
+        XCTAssertEqual(browser.completed, "Kettle")
+    }
+
     /// What draws the field hears of it coming up and going, or it would draw
     /// neither.
     func testTheWindowIsToldOfEachChangeOfMode() {
