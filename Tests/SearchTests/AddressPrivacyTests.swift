@@ -576,6 +576,60 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(browser.typed, "violet fern")
     }
 
+    /// An empty tab's words wait in it, a private one's unsent.
+    func testD02AnEmptyTabsWordsWaitThroughASwitchOfSpace() async throws {
+        for shy in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            let empty = shy ? browser.newShyTab() : browser.newTab()
+            browser.typed = "violet fern"
+            browser.addSpace(named: "Second")
+            let there = browser.spaceID
+            let other = try XCTUnwrap(browser.active)
+            XCTAssertEqual(browser.typed, "", "private \(shy)")
+            try await world.assertSent([], "private \(shy)")
+            browser.typed = "amber moss"
+            browser.switchSpace(to: world.space)
+            XCTAssertEqual(browser.activeID, empty.id)
+            XCTAssertTrue(browser.fieldShowing)
+            XCTAssertEqual(browser.typed, "violet fern", "private \(shy)")
+            try await world.assertSent(shy ? [] : ["/violet fern"], "private \(shy)")
+            browser.switchSpace(to: there)
+            XCTAssertEqual(browser.activeID, other.id)
+            XCTAssertEqual(browser.typed, "amber moss", "each space's own")
+        }
+    }
+
+    /// ⌘T's words are its space's draft, private over a private page.
+    func testD02NewTabWordsWaitThroughASwitchOfSpace() async throws {
+        for shy in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            let page = shy ? world.privatePage() : world.home
+            World.newTab(browser)
+            world.addSpace(at: World.elsewhere)
+            browser.launch()
+            XCTAssertEqual(browser.typed, "", "private \(shy)")
+            browser.dismiss()
+            browser.switchSpace(to: world.space)
+            XCTAssertEqual(browser.activeID, page.id)
+            world.assertFieldAway("private \(shy)")
+            if shy {
+                browser.select(world.home)
+                browser.launch()
+                XCTAssertEqual(browser.typed, "", "private words over a regular page")
+                browser.dismiss()
+                browser.select(page)
+            }
+            try await world.assertSent([], "private \(shy)")
+            browser.launch()
+            XCTAssertEqual(browser.typed, "violet fern", "private \(shy)")
+            try await world.assertSent(shy ? [] : ["/violet fern"], "private \(shy)")
+        }
+    }
+
     // MARK: - Search's own pages
 
     func testOnlyAnUnusedRegularTabBecomesSettings() throws {

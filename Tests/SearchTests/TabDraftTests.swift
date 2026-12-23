@@ -161,6 +161,67 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    // MARK: - D02, words kept whatever comes in front
+
+    func testD02WordsOutlastWhateverOpensInFront() throws {
+        for (name, open) in opensInFront {
+            try withWindow { browser, home in
+                browser.prefs.usesTabGroups = true
+                browser.addTabGroup(containing: home)
+                browser.close(browser.open(next, foreground: false))
+                let blank = browser.newTab()
+                // Left once already: the newer words are the ones kept.
+                browser.typed = "older"
+                browser.select(home)
+                browser.select(blank)
+                browser.typed = "unfinished"
+                open(browser)
+                XCTAssertNotEqual(browser.activeID, blank.id, name)
+                XCTAssertEqual(browser.typed, "", "\(name): no words left over it")
+                XCTAssertTrue(blank.isBlank, name)
+                browser.select(blank)
+                XCTAssertEqual(browser.typed, "unfinished", name)
+            }
+        }
+    }
+
+    func testD02EachHalfOfAPairKeepsItsWords() throws {
+        try withWindow { browser, home in
+            let left = browser.newTab()
+            browser.typed = "left words"
+            browser.startSplit()
+            let right = try XCTUnwrap(browser.active)
+            XCTAssertNotEqual(right.id, left.id)
+            XCTAssertEqual(browser.typed, "")
+            browser.typed = "right words"
+            for _ in 0..<2 {
+                browser.focusPane(left)
+                XCTAssertEqual(browser.typed, "left words")
+                browser.focusPane(right)
+                XCTAssertEqual(browser.typed, "right words")
+            }
+            browser.select(home)
+            XCTAssertEqual(browser.typed, "")
+        }
+    }
+
+    func testD02WordsOutlastAWindowOpenedByAPage() async throws {
+        for (beside, searching) in [(false, false), (true, false), (false, true), (true, true)] {
+            try await opening(beside: beside) { browser in
+                if searching {
+                    browser.summon()
+                }
+                browser.typed = "unfinished"
+            } then: { browser, blank in
+                let message = "beside: \(beside), in tab search: \(searching)"
+                XCTAssertNotEqual(browser.activeID, blank.id, message)
+                XCTAssertEqual(browser.typed, "", "\(message): no words left over it")
+                browser.select(blank)
+                XCTAssertEqual(browser.typed, searching ? "" : "unfinished", message)
+            }
+        }
+    }
+
     // MARK: - words waiting behind
 
     /// Whatever opens over another tab, the words waiting in this one stay.
@@ -628,6 +689,29 @@ final class TabDraftTests: XCTestCase {
             (prefs.newTabsArePrivate, prefs.privateTabsInSeparateWindow, prefs.newTabEveryTime) = kinds
             prefs.newTabAfterLast = last
         })
+    }
+
+    /// An empty tab in front, made ready, as a page behind opens a window.
+    private func opening(
+        beside: Bool,
+        _ ready: (Browser) -> Void,
+        then: (Browser, Search.Tab) -> Void
+    ) async throws {
+        let server = try LocalPageServer([
+            "/page": .init(type: "text/html", body: "<!doctype html><title>page</title>page"),
+            "/opened": .init(type: "text/html", body: "<!doctype html><title>opened</title>opened"),
+        ])
+        defer { server.stop() }
+        let (browser, home, restore) = window()
+        defer { restore() }
+        browser.prefs.frontLinksBeside = beside
+        try await load(server.url("/page"), in: home)
+        let blank = browser.newTab()
+        ready(browser)
+        home.popupGesture.record(origin: nil, kind: "click")
+        _ = try await home.web.evaluateJavaScript("window.open('/opened'); true")
+        XCTAssertEqual(browser.active?.address, server.url("/opened"), "beside: \(beside)")
+        then(browser, blank)
     }
 
     /// The last page closed beside a pin, with the floating field on: the
