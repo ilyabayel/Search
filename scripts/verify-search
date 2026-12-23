@@ -17,6 +17,8 @@ SUITES = (
     "OmniboxTransitionTests",
     # What the address field is up for, as a value.
     "AddressModeTests",
+    # The window's field on its own, and what it tells the window.
+    "AddressSessionTests",
     # What is drawn again when the field changes, and what stays still.
     "AddressRefreshTests",
     # Where the address field's submissions go, decided and carried out.

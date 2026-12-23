@@ -32,7 +32,7 @@ tests. Browser changes only when a rule needs a new fact about the window.
 SuggestionRanking owns cached prefix matching, local-key deduplication,
 the engine row limit and the decision to retain a highlighted engine row.
 Browser supplies the current local keys and selection and converts the
-returned words into rows with the current search destination. FieldState
+returned words into rows with the current search destination. AddressSession
 owns the displayed rows and selection in both field presentations.
 SuggestionSession owns the last compatible answer, debounce, timeout, request
 identity and diagnostics. Browser updates the session when the field or its
@@ -64,17 +64,23 @@ rules without a window. `destination(for:site:)` takes the site in the field fro
 
 [AddressMode](../Sources/Search/Features/AddressField/AddressMode.swift) says what the
 address field is up for: closed, the page's address, a new tab or tab search, each with only
-its own facts. Browser changes it with `openField`, `closeField`, `endTabSearch`, which
-leaves the field up for the page, a step down ⌘K's list and letting go of ⌘. Everything that
-raises or closes the field uses these. `editing`, `launching`, `summoning` and the other old
+its own facts. AddressSession changes it with `open`, `close`, `endTabSearch`, which leaves
+the field up for the page, `joinGroup`, a step down ⌘K's list and letting go of ⌘. Everything
+that raises or closes the field uses these, most through Browser's `openField`, `closeField`
+and `endTabSearch`. `editing`, `launching`, `summoning` and the other old
 flags are read from it and can't be set. An empty tab, in a split too, shows its own field
 while the mode is closed: Browser works that out in `fieldShowing`.
 
-[FieldState](../Sources/Search/Features/AddressField/FieldState.swift) holds the mode, the
-site, the words, the rows and the selection of a window's field. It uses Observation, so a
-view is drawn again only for the properties it reads, through Browser or directly, and
-Browser's `objectWillChange` says nothing of them. Browser owns one per window until
-AddressSession takes it. A view that also reads which tab is in front must observe Browser,
+[AddressSession](../Sources/Search/Features/AddressField/AddressSession.swift) owns the mode,
+the site, the words, the rows and the selection of a window's field, one per window, and
+nothing outside it can set them. It knows nothing of Browser. It tells the window through one
+callback when the words or the site change, once for a mode opened with its words. Until A06
+the window then works out the rows and hands them back with `updateRows`. Browser's `typed`,
+`siteChip`, `picked`, `offers`, `ending` and `siteOffer` forward to the session until A07.
+AddressSessionTests exercise it without a window.
+
+The session uses Observation, so a view is drawn again only for the properties it reads,
+through Browser or directly, and Browser's `objectWillChange` says nothing of them. A view that also reads which tab is in front must observe Browser,
 as HomeGrid, HomeTiles and IPhoneAskNewTab do. AddressRefreshTests hold both rules.
 
 [Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
@@ -105,7 +111,7 @@ These names describe planned responsibilities. A pure function may be enough for
 | Owner | What belongs there |
 | --- | --- |
 | WindowCoordinator | Window state, lifetime, assembly, command routing, carrying out address decisions and coordination between features |
-| AddressSession | FieldState, input interpretation, completion, selection and the decision an address command leads to. The window carries it out. |
+| AddressSession | Field state, input interpretation, completion, selection and the decision an address command leads to. The window carries it out. |
 | SuggestionSession | Query eligibility, local and remote results, cancellation, ranking and deduplication. Reuse EngineSuggester for transport. |
 | TabCollection | The row's sole mutable collection. Insert, select, move, group and close through commands. Keep ordering, selection and split layout consistent. |
 | SpaceSession | Switching the window's active space and parking its rows |

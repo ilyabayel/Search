@@ -84,11 +84,11 @@ extension EngineSuggestTests {
             XCTAssertEqual(browser.picked, 1)
             XCTAssertNil(ranking.replacementWords(from: ["violet flower"], picked: browser.picked))
             XCTAssertEqual(browser.offers.dropFirst().first?.key, "violet fern")
-            let displayed = browser.typing.offers
+            let displayed = browser.addressSession.offers
             pending.signal()
             try await Task.sleep(for: .milliseconds(250))
-            XCTAssertEqual(browser.typing.offers, displayed, "a selected engine row stays in place")
-            XCTAssertEqual(browser.typing.picked, 1)
+            XCTAssertEqual(browser.addressSession.offers, displayed, "a selected engine row stays in place")
+            XCTAssertEqual(browser.addressSession.picked, 1)
             browser.submit()
             XCTAssertEqual(
                 browser.suggestionDiagnostics.cancelled,
@@ -225,7 +225,7 @@ extension EngineSuggestTests {
             browser.siteChip = site
             let requests = server.requests.count
             browser.typed = "violet"
-            let local = browser.typing.offers
+            let local = browser.addressSession.offers
             XCTAssertEqual(local.map(\.key), ["violet", "violet fern"])
             try await waitFor { server.requests.count > requests }
             browser.walk(1)
@@ -237,11 +237,11 @@ extension EngineSuggestTests {
             let ranking = SuggestionRanking(localKeys: local.map(\.key))
             XCTAssertEqual(
                 engineRows(browser),
-                ranking.replacementWords(from: ["VIOLET FERN"] + expected, picked: browser.typing.picked)
+                ranking.replacementWords(from: ["VIOLET FERN"] + expected, picked: browser.addressSession.picked)
             )
-            XCTAssertEqual(Array(browser.typing.offers.prefix(local.count)), local)
-            XCTAssertEqual(browser.typing.picked, 1)
-            XCTAssertEqual(browser.typing.offers.map(\.key), ["violet", "violet fern"] + expected)
+            XCTAssertEqual(Array(browser.addressSession.offers.prefix(local.count)), local)
+            XCTAssertEqual(browser.addressSession.picked, 1)
+            XCTAssertEqual(browser.addressSession.offers.map(\.key), ["violet", "violet fern"] + expected)
             XCTAssertEqual(browser.offers.map(\.kind), [.search, .searched] + Array(repeating: .suggested, count: 5))
             XCTAssertEqual(browser.offers.last?.url, site.url(for: "violet root"))
             browser.typed = "violet f"

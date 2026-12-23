@@ -33,7 +33,7 @@ final class AddressDeleteLineTests: XCTestCase {
     /// "goo" typed, "gle.com" offered after it and selected, as the field
     /// shows a completion.
     private func typeWithEnding() {
-        browser.typing.ending = "gle.com"
+        browser.addressSession.updateRows { $0.ending = "gle.com" }
         editor.string = "google.com"
         editor.setSelectedRange(NSRange(location: 3, length: 7))
         field.stringValue = editor.string
@@ -53,11 +53,11 @@ final class AddressDeleteLineTests: XCTestCase {
         typeWithEnding()
         press(#selector(NSResponder.deleteToBeginningOfLine(_:)))
         XCTAssertEqual(field.stringValue, "", "⌘⌫ took the line, not only the offered ending")
-        XCTAssertNil(browser.typing.ending, "Nothing offered any more")
+        XCTAssertNil(browser.addressSession.ending, "Nothing offered any more")
     }
 
     func testCommandDeleteWithNothingOffered() {
-        browser.typing.ending = nil
+        browser.addressSession.updateRows { $0.ending = nil }
         editor.string = "hello world"
         editor.setSelectedRange(NSRange(location: 11, length: 0))
         field.stringValue = editor.string
@@ -66,7 +66,7 @@ final class AddressDeleteLineTests: XCTestCase {
     }
 
     func testOptionDeleteStillTakesTheLastWord() {
-        browser.typing.ending = "ple.com"
+        browser.addressSession.updateRows { $0.ending = "ple.com" }
         editor.string = "open app"
         editor.string = "open apple.com"
         editor.setSelectedRange(NSRange(location: 8, length: 6))

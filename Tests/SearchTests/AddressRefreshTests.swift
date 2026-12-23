@@ -109,12 +109,12 @@ final class AddressRefreshTests: AddressFieldCase {
         try await field.wait("no row picked") { field.shown.map(\.stringValue) == [""] }
         browser.openField(.pageAddress(), typed: "otters.exa")
         try await field.wait("the words") { field.shown.map(\.stringValue) == ["otters.exa"] }
-        browser.typing.ending = "mple"
+        browser.addressSession.updateRows { $0.ending = "mple" }
         try await field.wait("their ending") { field.shown.map(\.stringValue) == ["otters.example"] }
         // A row picked by what was typed isn't shown in the field until it is
         // walked to, which picks the same row.
         browser.openField(.tabSearch(), typed: "")
-        browser.typing.pickedByTyping = true
+        browser.addressSession.updateRows { $0.pick($0.picked, byTyping: true) }
         try await field.wait("the row typing picked") { field.shown.map(\.stringValue) == [""] }
         browser.picked = 0
         try await field.wait("the same row walked to") { field.shown.map(\.stringValue) == [key] }
@@ -136,17 +136,18 @@ final class AddressRefreshTests: AddressFieldCase {
         browser.typed = "otters"
         try await field.wait("a row") { list.fittingSize.height > 0 }
         let first = list.fittingSize.height
-        browser.typing.offers += try [Suggestion(
+        let later = try Suggestion(
             key: "otters.example",
             title: "",
             url: XCTUnwrap(URL(string: "https://otters.example")),
             kind: .suggested
-        )]
+        )
+        browser.addressSession.updateRows { $0.offers.append(later) }
         try await field.wait("a row that came later") { list.fittingSize.height > first }
         let rows = list.fittingSize.height
-        browser.typing.siteOffer = AddressFieldWindow.site
+        browser.addressSession.updateRows { $0.siteOffer = AddressFieldWindow.site }
         try await field.wait("the site above them") { list.fittingSize.height > rows }
-        browser.typing.siteOffer = nil
+        browser.addressSession.updateRows { $0.siteOffer = nil }
         try await field.wait("the rows alone") { list.fittingSize.height == rows }
         browser.closeField()
         try await field.wait("gone with the field") { list.fittingSize.height == 0 }

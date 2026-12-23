@@ -715,35 +715,43 @@ final class Browser: NSObject, ObservableObject {
     @Published var fadeHeld = false
     var fadeTicket = 0
 
-    /// What the address field is up for. The flags below are read from it.
-    private(set) var addressMode: AddressMode {
-        get { typing.mode }
-        set { typing.mode = newValue }
-    }
+    /// This window's address field, and the only owner of what is in it. What
+    /// follows here forwards to it. Read by the field and its list alone:
+    /// published here, every key typed drew the whole window again — every
+    /// row, every pin — and the menu bar with it.
+    private(set) lazy var addressSession = AddressSession { [weak self] in self?.fieldChanged($0) }
 
-    /// The field raised, or changed from one key to another, with its words.
-    /// The mode is set first, so the rows are worked out once and are its own.
-    func openField(_ mode: AddressMode, typed words: String) {
-        addressMode = mode
-        typed = words
-    }
-
-    /// The field put away takes its site with it. What was typed is left to
-    /// the caller, as an empty tab's words may be coming in its place.
-    func closeField() {
-        addressMode = .closed
-        if siteChip != nil {
-            siteChip = nil
+    /// The list under the field and the grey ending inside it are both just
+    /// answers to its words and site, so every change re-reads the history.
+    private func fieldChanged(_ change: AddressSession.Change) {
+        switch change {
+        case .words:
+            guess()
+            warmBlank()
+        case .site:
+            // What one place was searched for is no answer for another. The
+            // suggestion session drops the last site's question and rows.
+            pastSearches = nil
+            guess()
         }
+    }
+
+    /// What the address field is up for. The flags below are read from it.
+    var addressMode: AddressMode {
+        addressSession.mode
+    }
+
+    func openField(_ mode: AddressMode, typed words: String) {
+        addressSession.open(mode, typed: words)
+    }
+
+    func closeField() {
+        addressSession.close()
         endSuggestions()
     }
 
-    /// ⌘K over and its field still up, for the page now: an empty tab keeps
-    /// its field, and what Return opens is worked out with it in place.
     func endTabSearch() {
-        if summoning {
-            addressMode = .pageAddress()
-        }
+        addressSession.endTabSearch()
     }
 
     // The old flags, read from the mode.
@@ -787,43 +795,19 @@ final class Browser: NSObject, ObservableObject {
     /// The site the list offers to search, for what has been typed so far
     /// (Settings › General › Search a site from the address field).
     private(set) var siteOffer: SearchSite? {
-        get { typing.siteOffer }
-        set {
-            if typing.siteOffer != newValue {
-                typing.siteOffer = newValue
-            }
-        }
+        get { addressSession.siteOffer }
+        set { addressSession.updateRows { $0.siteOffer = newValue } }
     }
     /// The site Tab put in the field: what is typed next searches it.
     var siteChip: SearchSite? {
-        get { typing.site }
-        set {
-            guard typing.site != newValue else {
-                return
-            }
-            typing.site = newValue
-            // What one place was searched for is no answer for another. The
-            // suggestion session drops the last site's question and rows.
-            pastSearches = nil
-            guess()
-        }
+        get { addressSession.site }
+        set { addressSession.search(on: newValue) }
     }
-    /// What is in the field. Every change re-reads the history, because the
-    /// list under the field and the grey ending inside it are both just
-    /// answers to this string.
-    ///
-    /// It and what answers it live apart, in `typing`, read by the field and
-    /// its list alone: published here, every key typed drew the whole
-    /// window again — every row, every pin — and the menu bar with it.
+    /// What is in the field.
     var typed: String {
-        get { typing.typed }
-        set {
-            typing.typed = newValue
-            guess()
-            warmBlank()
-        }
+        get { addressSession.typed }
+        set { addressSession.type(newValue) }
     }
-    let typing = FieldState()
 
     /// The space on screen's: its profile's (see Profiles.swift), or its own
     /// when it is signed out of the others (see Spaces.history).
@@ -838,37 +822,21 @@ final class Browser: NSObject, ObservableObject {
     }
     /// What the field is offering, best first.
     private(set) var offers: [Suggestion] {
-        get { typing.offers }
-        set {
-            if typing.offers != newValue {
-                typing.offers = newValue
-            }
-        }
+        get { addressSession.offers }
+        set { addressSession.updateRows { $0.offers = newValue } }
     }
     /// The rest of the best match, drawn grey after the caret. Tab takes it.
     private(set) var ending: String? {
-        get { typing.ending }
-        set {
-            if typing.ending != newValue {
-                typing.ending = newValue
-            }
-        }
+        get { addressSession.ending }
+        set { addressSession.updateRows { $0.ending = newValue } }
     }
     /// Which row the arrow keys have walked to, if any.
     var picked: Int? {
-        get { typing.picked }
-        set {
-            // Walked to, or let go of: the field shows the row again.
-            if typing.pickedByTyping {
-                typing.pickedByTyping = false
-            }
-            if typing.picked != newValue {
-                typing.picked = newValue
-            }
-        }
+        get { addressSession.picked }
+        set { addressSession.pick(newValue) }
     }
     var blankTabPickedByDefault: Bool {
-        launching && typing.pickedByTyping && picked == 0 && offers.first?.kind == .command(.openBlankTab)
+        launching && addressSession.pickedByTyping && picked == 0 && offers.first?.kind == .command(.openBlankTab)
     }
 
     /// Bumped when what was typed isn't an address and can't be searched for.
@@ -969,7 +937,7 @@ final class Browser: NSObject, ObservableObject {
 
     /// Typed plus whatever the field is quietly finishing for you.
     var completed: String {
-        if let picked, offers.indices.contains(picked), !typing.pickedByTyping {
+        if let picked, offers.indices.contains(picked), !addressSession.pickedByTyping {
             return offers[picked].key
         }
         return typed + (ending ?? "")
@@ -8854,7 +8822,7 @@ final class Browser: NSObject, ObservableObject {
                     launch(mayBePrivate: false)
                 }
                 if launching {
-                    addressMode = .newTab(group: id)
+                    addressSession.joinGroup(id)
                     return
                 }
             }
@@ -14257,14 +14225,14 @@ final class Browser: NSObject, ObservableObject {
 
     /// ⌘K again, with ⌘ still down: one step further down the list.
     func stepSummon() {
-        addressMode.walk()
+        addressSession.walkTabSearch()
         walk(1)
     }
 
     /// ⌘ let go of: take whatever the walk landed on.
     func landSummon() {
         // Called for every ⌘ let go of.
-        guard summoning, addressMode.letGoOfCommand(), picked != nil else {
+        guard summoning, addressSession.letGoOfCommand(), picked != nil else {
             return
         }
         submit()
@@ -14338,10 +14306,7 @@ final class Browser: NSObject, ObservableObject {
                 offers += recentPlaces()
             }
             ending = nil
-            picked = launching ? 0 : nil
-            if launching {
-                typing.pickedByTyping = true
-            }
+            addressSession.updateRows { $0.pick(launching ? 0 : nil, byTyping: launching) }
             siteOffer = nil
             return
         }
@@ -14386,6 +14351,11 @@ final class Browser: NSObject, ObservableObject {
         askEngine()
     }
 
+    /// The top row, picked by what is typed.
+    private func pickByTyping() {
+        addressSession.updateRows { $0.pick(0, byTyping: true) }
+    }
+
     /// A site in the field: its search, history and eligible engine suggestions.
     private func guess(on site: SearchSite) {
         siteOffer = nil
@@ -14412,8 +14382,7 @@ final class Browser: NSObject, ObservableObject {
         guard offers.first?.canBePickedWhileTyping(typed, ending: ending) == true else {
             return
         }
-        picked = 0
-        typing.pickedByTyping = true
+        pickByTyping()
     }
 
     /// ⌘T's field with Arc-style tab popup on: the open tabs, then the pins,
@@ -14436,8 +14405,7 @@ final class Browser: NSObject, ObservableObject {
         guard !command, let first = found.first else {
             return
         }
-        picked = 0
-        typing.pickedByTyping = true
+        pickByTyping()
         // Grey after the caret only what Return now goes to: the rest of the
         // tab's address, never history's.
         let words = typed.trimmingCharacters(in: .whitespaces)
@@ -14902,7 +14870,7 @@ final class Browser: NSObject, ObservableObject {
         }
         // A tab picked by what was typed, let go of: its address goes from
         // the grey ending too, so Return opens what was typed.
-        if typing.pickedByTyping, picked == 0, step < 0 {
+        if addressSession.pickedByTyping, picked == 0, step < 0 {
             ending = nil
         }
         switch picked {

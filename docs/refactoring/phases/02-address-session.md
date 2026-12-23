@@ -208,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05 is half done: [AddressSession owns the field's state](#a05a-evidence), and the new tab draft is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1398,6 +1398,50 @@ The medians differ by 0.055 ms, within the 0.501 ms tolerance.
 **Verify and accept** — Two-window and draft cases pass. Construct the session without Browser in its tests, and count calls to the injected callback to confirm that opening a mode with its text calculates rows once. Complete the first manual focus check.
 
 **Rollback** — Return FieldState and the draft to Browser. Keep the mode and decisions.
+
+#### A05a evidence
+
+Ticket 29, done on 2026-12-23 on top of `8784ec52`, with the [A00](#a00-evidence) host and toolchain. The new tab draft is ticket 30's.
+
+FieldState became AddressSession, one per window. Its state can be read anywhere and set only by its commands: `open`, `close`, `endTabSearch`, `joinGroup`, `walkTabSearch`, `letGoOfCommand`, `type`, `search(on:)` and `pick`. It hears nothing of Browser. One callback, given to it when made, says that the words or the site changed. Browser then works out the rows and, for words, warms the empty tab, as its setters did.
+
+- **Temporary until A06.** `updateRows` is the one way in for what Browser works out: the rows, the ending, the offered site and the picked row with who picked it. Browser's private setters go through it, so the calculation itself is unchanged. `walk`, `stopCompleting` and `lockSiteOffer` stay with it.
+- **Temporary until A07.** `typed`, `siteChip` and `picked` can still be set on Browser and forward to the commands. So do `openField`, `closeField` and `endTabSearch`. `closeField` also ends the suggestions, whose session is Browser's until A06.
+- **The row and who picked it are set together.** Before, picking by typing first picked the row as if walked to, then said otherwise.
+
+##### Map
+
+The writers of the mode are those of [A03c](#a03c-evidence), and the readers those of [A04](#a04-evidence). This task changes what lies between them and the state.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| ⌘T, ⌘L, ⌘K → `openField` → mode, then words → rows once | Rows of the key before | `testEachKeyRaisesTheFieldWithItsOwnRows` | `testOpeningAModeWithItsWordsAsksForRowsOnce` | Yes: order, twice |
+| Any change of words → rows and suggestions | Rows of other words, private words sent | AddressPrivacyTests, 15 cases | | Yes |
+| The same words given again → rows | Rows of the key before | `testEachKeyRaisesTheFieldWithItsOwnRows` | `testTheSameWordsAreHeardAgain` | Yes |
+| First letter on an empty tab → its page is made | Made twice, or late | `testAnEmptyTabsPageIsMadeOnceAtTheFirstLetter` | | Yes |
+| Tab, Delete, Escape → site → rows, the question dropped | One site's rows or words given to another | `testChangingTheSiteCancelsAPendingQuestionOnce` | `testASiteIsHeardWhenItChanges` | Yes |
+| Site put back → past searches read again | Old searches | None | `testASitePutBackOffersWhatWasSearchedForSince` | Yes |
+| The same site again | The picked row is lost | None | `testTheSameSiteLeavesTheRowPicked` | Yes |
+| Every way of closing → mode, site | The field stays, or its site takes the next words | `testClosingTakesTheSiteFromEveryKey` | `testClosingTakesTheSiteAndLeavesTheWords` | Yes: each |
+| Closing → the pending question ends | A request for a field that is gone | None alone | `testClosingTheFieldCancelsAPendingQuestion` | Yes |
+| Escape and Return → ⌘K ends, its field stays | The next Return replaces the page | `testDismissTakesTheSiteOutOfTabSearch` | `testTabSearchEndsForThePageAndNothingElseDoes` | Yes |
+| New Tab in Group → `joinGroup` | The tab lands in no group | `testTheGroupTheFieldWasRaisedForGetsTheTab` | `testOnlyANewTabJoinsAGroup` | Yes |
+| ⌘K held, then let go of | A walk picks nothing | `testAWalkEndsInItsOwnWindow` | | Yes |
+| Late engine rows → `updateRows` | Rows never come, or the picked one moves | EngineSuggestTests, 7 cases | | Yes |
+| Typing picks a tab, then it is walked to | The field shows the wrong text | `testTheFieldFollowsItsWordsAndRow` | `testATabPickedByTypingLeavesTheWordsInTheField`, `testARowWalkedToIsNoLongerTypings` | Yes |
+| Two windows, each with its session | Words cross windows | AddressWindowsTests, 11 cases | `testTwoSessionsShareNothing` | Yes |
+
+**Breaks.** Nineteen single faults on the old code, one at a time. Ten suites missed four of them, which led to the four window tests above. Those were committed first and pass on the old code, where every fault was then caught. The same faults were caught on the new code, where the three places that pick a row by typing share one. Three more break the session alone. Two were caught. The third writes rows that came out the same, and changes nothing: the setters Observation generates with this compiler skip equal values by themselves. The check in `updateRows` stays, so as not to depend on that.
+
+##### Results
+
+- 51 XCTest suites, those of `verify-search` with AddressSessionTests and 25 more that use the field: 569 cases passed and 13 were skipped, each suite in its own process, four at a time instead of through the script. The 17 module tests passed.
+- 22 scenarios in a hidden debug build, those of [A04](#a04-evidence) and `field_redraws.py`. The redraw counts are those of A04 in every step. Twenty passed at once. `space_switch.py` failed one check, a flick, while four scenarios and four suites ran together, and passed alone.
+- `escape_stops.py` fails its last check, "a page done loading keeps Escape", now and then: in one of ten runs of this change and two of ten of the build before it, side by side. It predates this change and is not fixed here.
+- Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed, with the baseline as it was.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Field time per key was not measured again. macOS 14 was not exercised. The first manual focus check is ticket 31's. The hosted job [has not run](#hosted-runner).
+
+**Rollback** — Revert the change. The tests of its first commit pass either way. No saved data changes.
 
 ### A06 · Move rows and completion
 
