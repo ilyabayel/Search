@@ -5192,10 +5192,7 @@ final class PageView: WKWebView, NSTextContent {
             peekSpread += amount
             let armed = peekSpread >= PageView.peekOpens
             if armed != peekArmed {
-                NSHapticFeedbackManager.defaultPerformer.perform(
-                    armed ? .levelChange : .alignment,
-                    performanceTime: .now
-                )
+                Feedback.tap(armed ? .levelChange : .alignment)
                 peekArmed = armed
             }
             browser.peekPinch = max(0, min(1, peekSpread / PageView.peekOpens))
@@ -6812,10 +6809,7 @@ final class PageView: WKWebView, NSTextContent {
             // Two different taps: one for reaching it, a lighter one for
             // stepping back from it, so you know without looking that
             // letting go now is safe.
-            NSHapticFeedbackManager.defaultPerformer.perform(
-                armed ? .levelChange : .alignment,
-                performanceTime: .now
-            )
+            Feedback.tap(armed ? .levelChange : .alignment)
         }
         armedNow = armed
         settle(Pull(
@@ -6859,7 +6853,7 @@ final class PageView: WKWebView, NSTextContent {
         picked = back ? list.count - 1 : 0
         climbed = 0
         if PageView.swipeTaps {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            Feedback.tap(.levelChange)
         }
         tell()
     }
@@ -6889,10 +6883,7 @@ final class PageView: WKWebView, NSTextContent {
         // At either end, the fingers going on further count for nothing.
         climbed = max(-PageView.step, min(PageView.step, climbed))
         if moved, PageView.swipeTaps {
-            NSHapticFeedbackManager.defaultPerformer.perform(
-                .alignment,
-                performanceTime: .now
-            )
+            Feedback.tap(.alignment)
         }
     }
 

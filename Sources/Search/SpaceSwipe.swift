@@ -895,7 +895,7 @@ final class SpaceSwipe {
         // level gives: the light one was lost under a moving stroke. It
         // taps whether the ring is up or not.
         if pull == 1, (was ?? 0) < 1 {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            Feedback.tap(.levelChange)
         }
         if pull == nil {
             headed = nil

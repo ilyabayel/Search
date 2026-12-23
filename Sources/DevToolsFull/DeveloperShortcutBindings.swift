@@ -627,7 +627,7 @@ final class DeveloperShortcutRecorder: ObservableObject {
         }
         let shortcut = DeveloperShortcut(keyCode: keyCode, key: key, flags: flags)
         guard shortcut.canBeRecorded else {
-            NSSound.beep()
+            developerBeep()
             return true
         }
         store.set([shortcut], for: action)

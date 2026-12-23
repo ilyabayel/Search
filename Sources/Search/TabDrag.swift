@@ -352,7 +352,7 @@ final class TabDrag: ObservableObject {
                 return true
             }
             merge.shown = wanted
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            Feedback.tap(.alignment)
             return true
         }
         if TabMerge.shared.shown != nil {
@@ -412,7 +412,7 @@ final class TabDrag: ObservableObject {
             return true
         }
         preview = wanted
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        Feedback.tap(.alignment)
         return true
     }
 
@@ -445,7 +445,7 @@ final class TabDrag: ObservableObject {
             return
         }
         showSeparation((half.id, place?.id))
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        Feedback.tap(.alignment)
     }
 
     private func showSeparation(_ shown: (leaving: Tab.ID, before: Tab.ID?)?) {

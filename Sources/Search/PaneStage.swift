@@ -862,7 +862,7 @@ final class PaneStage: NSView {
         } else if abs(first - even) <= Self.snap {
             snapped = true
             first = even
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            Feedback.tap(.alignment)
         }
         let a = Double(first / line.room), b = Double((line.both - first) / line.room)
         guard neighbours(seam, in: shares)?.first != a else {

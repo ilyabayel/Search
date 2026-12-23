@@ -1735,7 +1735,7 @@ final class SourceTextView: NSTextView {
     /// the bottommost, as Chrome's editor adds them.
     func addCaretVertically(by step: Int) {
         guard let index = SourceCarets.addAdjacent(allCarets, by: step, in: string as NSString) else {
-            NSSound.beep()
+            developerBeep()
             return
         }
         if !extraCarets.contains(index), !selectedRanges.contains(where: { $0.rangeValue.location == index }) {
@@ -2369,7 +2369,7 @@ final class SourceTextView: NSTextView {
     func selectNextOccurrence() {
         let current = selectedRanges.map(\.rangeValue)
         guard let next = SourceEditing.addNextOccurrence(string, selections: current), let added = next.last else {
-            NSSound.beep()
+            developerBeep()
             return
         }
         if current.count == 1 {

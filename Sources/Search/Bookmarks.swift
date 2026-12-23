@@ -1647,7 +1647,7 @@ struct BookmarkOutline: View {
                 return
             }
             guard let url = Address.url(from: typed) else {
-                NSSound.beep()
+                Feedback.beep()
                 address = current
                 return
             }
