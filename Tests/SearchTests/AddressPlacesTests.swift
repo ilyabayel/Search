@@ -373,6 +373,40 @@ final class AddressPlacesTests: AddressFieldCase {
         }
     }
 
+    /// The same when a page comes in front of the field, over a page or an
+    /// empty tab.
+    func testD06TabSearchEndsWhenAPageComesInFront() {
+        let link = AddressFieldWindow.page("link")
+        let ways: [(String, (Browser) -> Void)] = [
+            ("a link from another app", { $0.arrive(link) }),
+            ("a page opened in front", { $0.open(link, foreground: true) }),
+            ("a bookmark", { $0.openBookmark(link) }),
+            ("a page visited", { $0.visit(link) }),
+            ("a private tab", { $0.openShy(link) }),
+            ("a closed tab reopened", { $0.reopen() }),
+        ]
+        for empty in [false, true] {
+            for (name, comes) in ways {
+                let message = "\(name), over an empty tab: \(empty)"
+                browser.select(field.home)
+                browser.close(field.addPage("closed"))
+                if empty {
+                    browser.newTab()
+                }
+                field.addPage("other")
+                browser.summon()
+                browser.stepSummon()
+                comes(browser)
+                field.assertClosed(message)
+                XCTAssertFalse(browser.cycling, message)
+                XCTAssertTrue(browser.allowsTabSwitcher, message)
+                let front = browser.activeID
+                browser.landSummon()
+                XCTAssertEqual(browser.activeID, front, "\(message): ⌘ let go of goes nowhere")
+            }
+        }
+    }
+
     func testTabSearchStaysUpWhileAPageOpensBehind() {
         browser.summon()
         browser.typed = "oth"

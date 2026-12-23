@@ -290,6 +290,17 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    func testD06TabSearchEndsWhenAPageOpensAWindow() async throws {
+        for beside in [false, true] {
+            try await opening(beside: beside) { browser in
+                browser.summon()
+            } then: { browser, _ in
+                XCTAssertFalse(browser.summoning, "beside: \(beside)")
+                XCTAssertTrue(browser.allowsTabSwitcher, "beside: \(beside)")
+            }
+        }
+    }
+
     // MARK: - words waiting behind
 
     /// Whatever opens over another tab, the words waiting in this one stay.

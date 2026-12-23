@@ -99,7 +99,7 @@ Two independent reviews and a further reading of the code found these on 2026-12
 | D03, [fixed](#d03-evidence) | Over a peek, a clicked row, ⇧Return, and Return in ⌘L raised after words in ⌘K all change the page underneath | Every choice made in the peek's field changes the peek |
 | D04 | ⇧Return in ⌘K replaces the page, while Return opens a new tab | ⇧Return opens its search in the tab where Return would |
 | D05, [fixed](#d05-evidence) | Words used in ⌘K to pick a tab, and commands such as "settings" or "new tab", stay behind as a draft | Picking a tab or running a command leaves no draft |
-| D06 | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
+| D06, [fixed](#d06-evidence) | A space switch leaves ⌘T or ⌘K active, with a group from the previous space. ⌘K can also stay active while the field is closed, which disables the ⌃Tab switcher. | A space switch closes the field. A closed field is in no mode. |
 | D07, [fixed](#d07-evidence) | ⌘Return in ⌘T with a site in the field opens its tab behind, in the page's group. Without a site it opens in front, in no group. | ⌘Return in ⌘T opens in front, in no group, with a site or without. In a field raised for a group, the tab joins that group. The maintainer confirmed this on 2026-12-22. |
 | D08a | With tab groups on, the empty tab that the last closed page leaves in floating mode drops out of the row when any tab is added, taking its words. If it stays in front, Return sends the first tab, such as a pin, to the typed address. | The tab stays in the row, its words with it, and Return fills it. Not yet confirmed. |
 | D08b | Moving a tab to a window that holds nothing else but pins and empty tabs closes the empty ones, words included | An empty tab holding words stays. Not yet confirmed. A01c found the same path as D12, so one fix covers both. |
@@ -559,7 +559,7 @@ Callers found: `dismiss` from Escape in App.swift, a click outside in Omnibox.sw
 - With New tabs are private on, words left in ⌘T move to the private tab as ⌘L's and ⌘K's do. A question about them that is still waiting is dropped.
 - Spaces that share sign-ins share one history, so its rows appear in each. Only a space signed in separately has its own.
 - ⌘, pressed over words in ⌘T keeps them for the next ⌘T. The words of a command return the same way (D05), so that fix must tell the two apart.
-- A site in the field stays there through a switch between two spaces with empty tabs in front. Its past searches do not.
+- A site in the field stayed there through a switch between two spaces with empty tabs in front, though its past searches did not, until [D06](#d06-evidence) was fixed.
 - ⇧⌘B keeps the name and password of an address, whether typed in ⌘T or in the page's own address. D09 is about showing them.
 - ⌘L leaves out the name and password, so pressing Return on an unchanged address loads the page without them.
 
@@ -746,9 +746,9 @@ Callers: those in [A01b-1](#a01b-1-evidence) and, for `enter` and `show`, [A01b-
 
 ##### Left as it is
 
-- After a space switch with ⌘T or ⌘K up, an empty tab in front still shows that mode (D06), now with the tab's own words in the field. While it does, putting ⌘T away files those words as the space's new tab draft, and changes made under ⌘K are not kept. Read, not tested. The tab's words were lost on this path before too. Closing the field on a space switch (D06) ends both.
+- After a space switch with ⌘T or ⌘K up, an empty tab in front still shows that mode (D06), now with the tab's own words in the field. While it does, putting ⌘T away files those words as the space's new tab draft, and changes made under ⌘K are not kept. Read, not tested. The tab's words were lost on this path before too. The [D06 fix](#d06-evidence) ended both.
 - A bookmark still takes an empty tab with words (D08f). ⌘T's words are still lost when another tab or a link comes in front in the same space (D08e).
-- Opening a window or page over ⌘K still leaves ⌘K on (D06).
+- Opening a window or page over ⌘K left ⌘K on until [D06](#d06-evidence) was fixed.
 
 ##### Results
 
@@ -907,6 +907,54 @@ Results on the merged code:
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed. The full SearchTests run was left out at the maintainer's request.
 
 **Rollback** — D03 and D07 can each be reverted alone. Revert the merge fix, then D05, before D02.
+
+#### D06 evidence
+
+Fixed on 2026-12-23, on top of `5a886e6e`, with the [A00](#a00-evidence) host and toolchain.
+
+| | Before | After |
+| --- | --- | --- |
+| ⌘T or ⌘K up, then a space with an empty tab in front | The field is still ⌘T's or ⌘K's. Return opens a second tab. | It is the empty tab's own field, with its own words and rows. Return fills the tab. |
+| The same, then Escape or another tab | The tab's words become ⌘T's draft, or changes to them are lost | They stay the tab's |
+| New Tab in Group, then another space | The group comes along, and Open Blank Tab does nothing | It is left behind |
+| A site in the field of an empty tab, then a space with another | The site comes along | It goes with the field. The words wait in their tab. |
+| ⌘K up, then a link from another app, a page or private tab in front, a bookmark, ⇧⌘T or a window opened by a page | ⌘K stays on with no field, and ⌃Tab brings no switcher up | ⌘K ends with its field |
+| The same after a walk with ⌘ held | Letting go of ⌘ leaves the page just opened for the row picked. Found while fixing D06. | Nothing happens |
+
+`editing` ends ⌘K when it becomes false, as it did ⌘T. `showFieldOnArrival` closes the field before showing the arriving tab's.
+
+##### Map
+
+Callers of `enter`: space buttons, menus, keys, swipes and `addSpace` through `switchSpace`, a merged window, and tabs moved with their space followed. `summoning` is read by `allowsTabSwitcher`, `fieldMode`, `keepDraft`, the rows, and both `submit` functions. Every function that closes the field keeps an empty tab's words first, so ending ⌘K there keeps none of its words. APT is AddressPrivacyTests, PLT is AddressPlacesTests and TDT is TabDraftTests.
+
+| Path, from trigger to effect | Risk | Existing test | Added test | Fails when broken |
+| --- | --- | --- | --- | --- |
+| `enter` → `showFieldOnArrival` → `fieldMode`, `submit` | Return opens a tab beside the empty one | APT `testASpaceWithAnEmptyTabArrivesReadyToType`, from ⌘L | APT `testD06ASwitchOfSpaceClosesTheField` | Yes |
+| The same → `dismiss`, `keepDraft` | The tab's words are filed as ⌘T's, or lost | None | APT `testD06AnArrivingTabsWordsStayItsOwn` | Yes |
+| The same → `launchGroup` → `openBlankTabFromMenu` | A tab is made for another space's group, or none | None | APT `testD06TheGroupIsLeftBehindOnASwitchOfSpace` | Yes |
+| The same → `siteChip` | Words are searched for on a site picked elsewhere | None | APT `testD06ASwitchOfSpaceLeavesTheSiteBehind` | Yes |
+| `enter` → `keepWordsLeavingSpace`, before closing | ⌘T's words are lost, or ⌘K's kept | APT `testD02NewTabWordsWaitThroughASwitchOfSpace`, `testOnlyNewTabWordsWaitThroughASwitchOfSpace` | None needed | Yes |
+| `arrive`, `open`, `openBookmark`, `visit`, `openShy`, `reopen` → `editing` → `allowsTabSwitcher`, `landSummon` | ⌃Tab is off, or ⌘ let go of leaves the page | PLT `testTheTabSwitcherIsBackOnceTabSearchIsPutAway`, its own ways only | PLT `testD06TabSearchEndsWhenAPageComesInFront` | Yes |
+| `createWebViewWith` → the same | As above | None | TDT `testD06TabSearchEndsWhenAPageOpensAWindow` | Yes |
+| `open` behind | ⌘K ends while its field is up | None | PLT `testTabSearchStaysUpWhileAPageOpensBehind` | Yes |
+
+**Breaks.** 11 single faults were built into a disposable worktree and switched on one at a time. Each made at least one test in the three suites fail, and the build with none switched on passed.
+
+##### Left as it is
+
+- With profiles merged into one window, going to another profile's space brings that profile's own window up instead of calling `enter`. The window left keeps its field for when it comes back. Read, not tested.
+- A window's only tab moved away still leaves the field up over the empty tab in its place (D13).
+- ⌘K pressed twice on an empty tab still leaves its rows (D11).
+- ⌘T's words are still lost when a tab or link comes in front in the same space (D08e).
+
+##### Results
+
+- The guard test passed on unchanged code and was committed first. Each of the six `testD06…` tests failed before the fix.
+- Every XCTest suite of `verify-search` passed, each in its own process and five at a time instead of through the script. With PeekStackTests, AddressCommandTests, FloatingAddressCommandTests, SplitManyTests, ReopenHistoryTests, TabSwitcherTests, SnappySpacesTests, SpaceRoutesTests, MarkdownRoutingTests, OneWindowTests and MoveToSpaceFollowsTests that is 374 cases. The new cases are in suites it already runs, so `SUITES` is unchanged.
+- `engine_suggestions.py`, `new_tabs_private.py`, `field_keys.py`, `newtab_floating_group.py`, `new_tab_in_group.py`, `site_search.py`, `space_landing.py`, `space_history.py`, `site_search_suggestions.py`, `private_tab_window.py`, `new_tab_escape.py`, `command_bar.py`, `tab_switcher.py`, `peek_cmd_l.py`, `new_tab_grouped_blank.py` and `home_tiles.py` passed in a hidden debug build.
+- Dependency boundaries, SwiftFormat and strict SwiftLint passed. The full SearchTests run and the 17 module tests, whose target is unchanged, were not run.
+
+**Rollback** — Revert the fix. The guard test, in its own commit before it, passes either way. No saved data changes.
 
 ### A02 · Return a decision
 

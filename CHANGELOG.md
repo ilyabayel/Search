@@ -17,6 +17,7 @@ in [ROADMAP.md](ROADMAP.md).
 - Over a peek, a clicked suggestion, ⇧Return, and Return in ⌘L after words typed in ⌘K change the peek. They used to change the page underneath. `swift test --filter 'AddressSubmissionTests|PeekAddressTests'`
 - Picking a tab in ⌘K from an empty tab, or running a command such as "settings" or "new tab" from the address field, no longer leaves those words behind: they came back in that empty tab or in the next ⌘T. ⌘, pressed over words you were typing still keeps them. `swift test --filter 'TabDraftTests|AddressPrivacyTests'`
 - ⌘Return in ⌘T with a site in the field opens its search in front and in no group, as it does without a site: it opened behind the page, in the page's group. From New Tab in Group it joins that group. `swift test --filter AddressSubmissionTests`
+- Switching spaces closes the address field: ⌘T's or ⌘K's stayed up over an empty tab in the next space, where Return opened a second tab beside it. ⌘K also ends when a link, a bookmark or a window opened by a page comes in front of it: ⌃Tab stopped bringing the tab switcher up, and letting go of ⌘ could leave the page just opened. `swift test --filter 'AddressPrivacyTests|AddressPlacesTests|TabDraftTests'`
 
 ### Held back
 

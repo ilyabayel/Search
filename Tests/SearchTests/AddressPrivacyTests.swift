@@ -630,6 +630,97 @@ final class AddressPrivacyTests: XCTestCase {
         }
     }
 
+    /// Whichever key raised it over a page or an empty tab, the field is the
+    /// arriving empty tab's own: its mode, words and rows.
+    func testD06ASwitchOfSpaceClosesTheField() throws {
+        for raise in [World.newTab, World.tabSearch, World.pageAddress] {
+            for (empty, waiting) in [(false, ""), (false, "waiting words"), (true, ""), (true, "waiting words")] {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                browser.addSpace(named: "Second")
+                let there = browser.spaceID
+                let arriving = try XCTUnwrap(browser.active)
+                browser.typed = waiting
+                browser.switchSpace(to: world.space)
+                // ⌘T over an empty tab opens no floating field.
+                if empty {
+                    browser.newTab()
+                    browser.summon()
+                } else {
+                    raise(browser)
+                }
+                browser.switchSpace(to: there)
+
+                let message = "\(waiting), from an empty tab: \(empty)"
+                XCTAssertFalse(browser.launching, message)
+                XCTAssertFalse(browser.summoning, message)
+                XCTAssertEqual(browser.fieldMode, .blank, message)
+                XCTAssertEqual(browser.typed, waiting, message)
+                XCTAssertFalse(browser.offers.contains { $0.tab != nil }, message)
+                browser.typed = World.visited.absoluteString
+                browser.submit()
+                XCTAssertEqual(browser.activeID, arriving.id, "\(message): Return fills the empty tab")
+                XCTAssertEqual(arriving.address, World.visited, message)
+                XCTAssertEqual(browser.tabs.count, 1, message)
+            }
+        }
+    }
+
+    /// Escape and ⌘T there, then another tab: the words are still the tab's,
+    /// changes included, and not ⌘T's.
+    func testD06AnArrivingTabsWordsStayItsOwn() throws {
+        for raise in [World.newTab, World.tabSearch] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            world.addSpace(at: World.elsewhere)
+            let there = browser.spaceID
+            let page = try XCTUnwrap(browser.active)
+            let empty = browser.newTab()
+            browser.typed = "waiting"
+            browser.switchSpace(to: world.space)
+            raise(browser)
+            browser.switchSpace(to: there)
+            browser.dismiss()
+            XCTAssertEqual(browser.typed, "waiting")
+            browser.typed = "waiting words"
+            browser.select(page)
+            browser.launch()
+            XCTAssertEqual(browser.typed, "", "not ⌘T's")
+            browser.dismiss()
+            browser.select(empty)
+            XCTAssertEqual(browser.typed, "waiting words")
+        }
+    }
+
+    func testD06TheGroupIsLeftBehindOnASwitchOfSpace() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.set(\.usesTabGroups, true)
+        browser.newTab(inGroup: browser.addTabGroup(containing: world.home))
+        XCTAssertTrue(browser.launching)
+        browser.addSpace(named: "Second")
+        let asked = browser.focusRequest
+        browser.openBlankTabFromMenu()
+        XCTAssertNotEqual(browser.focusRequest, asked, "Open Blank Tab asks for the keys")
+        XCTAssertFalse(browser.launching)
+    }
+
+    func testD06ASwitchOfSpaceLeavesTheSiteBehind() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        browser.newTab()
+        browser.siteChip = World.engine
+        browser.typed = "violet fern"
+        browser.addSpace(named: "Second")
+        XCTAssertNil(browser.siteChip)
+        browser.switchSpace(to: world.space)
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
     // MARK: - Search's own pages
 
     func testOnlyAnUnusedRegularTabBecomesSettings() throws {

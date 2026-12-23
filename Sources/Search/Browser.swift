@@ -723,6 +723,13 @@ final class Browser: NSObject, ObservableObject {
             if !editing, launching {
                 launching = false
             }
+            // Nor is it tab search any longer, whatever came in front of it:
+            // left on, ⌃Tab brought no switcher up, and ⌘ let go of after a
+            // walk went to the row picked, off the page just opened.
+            if !editing, summoning {
+                summoning = false
+                cycling = false
+            }
             // The field put away is no longer the address line's: left set,
             // the next ⌘T or ⌘K came up in the line instead of over the
             // page, and with the line turned off, nowhere at all (#1374).
