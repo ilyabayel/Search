@@ -592,6 +592,19 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    /// Its row picked while ⌘K holds words: they are no draft, but the empty
+    /// tab stays, as it does today.
+    func testThePlaceholderStaysForWordsLeftInTabSearch() throws {
+        try withPlaceholder { browser, pin, left in
+            browser.summon()
+            browser.typed = "page"
+            browser.select(pin)
+            settle()
+            XCTAssertTrue(browser.tabs.contains { $0 === left })
+            XCTAssertEqual(left.draft, "")
+        }
+    }
+
     /// Its removal waits a turn, by when it may be in front again.
     func testThePlaceholderGoneBackToAtOnceStays() throws {
         try withPlaceholder { browser, pin, left in

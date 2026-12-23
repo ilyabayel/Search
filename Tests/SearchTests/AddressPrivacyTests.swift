@@ -53,6 +53,24 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(browser.typed, "violet fern")
     }
 
+    /// Words brought from ⌘L take the place of those waiting, for good.
+    func testWordsBroughtAlongReplaceThoseWaiting() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.waitingDraft(browser)
+        browser.edit()
+        browser.typed = "amber moss"
+        browser.launch()
+        XCTAssertEqual(browser.typed, "amber moss")
+        browser.typed = ""
+        browser.edit()
+        browser.edit()
+        XCTAssertFalse(browser.editing)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "")
+    }
+
     func testWordsPutAwayStayInTheirWindow() throws {
         let world = try World()
         defer { world.close() }
@@ -311,6 +329,22 @@ final class AddressPrivacyTests: XCTestCase {
         }
     }
 
+    /// They are the tab's from the start, so ⌘K over it doesn't lose them.
+    func testWordsMovedToAPrivateTabOutlastATabSearch() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.pageAddress(browser)
+        world.set(\.newTabsArePrivate, true)
+        browser.launch()
+        let tab = try XCTUnwrap(browser.active)
+        XCTAssertTrue(tab.shy)
+        browser.summon()
+        browser.select(world.home)
+        browser.select(tab)
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
     /// The page's own address, which ⌘L put there and nobody typed, stays the
     /// page's.
     func testThePagesAddressStaysOutOfAPrivateTab() throws {
@@ -352,6 +386,32 @@ final class AddressPrivacyTests: XCTestCase {
             browser.launch()
             XCTAssertEqual(browser.typed, "", "nothing is left for ⌘T here")
         }
+    }
+
+    /// Words not sent are only ever in memory, wherever they wait.
+    func testWaitingWordsAreNotSaved() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.waitingDraft(browser)
+        browser.newTab()
+        browser.typed = "violet fern"
+        _ = world.privatePage()
+        browser.launch()
+        browser.typed = "violet fern moss"
+        browser.dismiss()
+        browser.newShyTab()
+        browser.typed = "violet fern vine"
+        browser.select(world.home)
+
+        browser.writeSession(now: true)
+        Browsers.save(now: true)
+        Disk.drain()
+        let files = FileManager.default.enumerator(at: Store.folder, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL } ?? []
+        let saved = files.compactMap { try? Data(contentsOf: $0) }
+        XCTAssertTrue(saved.contains { $0.range(of: Data("127.0.0.1:9".utf8)) != nil }, "the page is saved")
+        XCTAssertFalse(saved.contains { $0.range(of: Data("violet fern".utf8)) != nil })
     }
 
     // MARK: - what a private field asks and offers
