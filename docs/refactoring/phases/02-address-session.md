@@ -208,7 +208,7 @@ Moving the tab editor or the launcher into the session, extracting `placeOffers`
 
 ## Further Notes
 
-**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05's code is done: AddressSession owns [the field's state](#a05a-evidence) and [the new tab draft](#a05b-evidence). The first manual focus check is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
+**Status** — Design agreed on 2026-12-22 and revised the same day after two independent reviews. The [starting state](#a00-evidence) is recorded and A01's tests are in place. D01–D07, D16 and D17 are fixed. A02 is done: every key and click that chooses a destination in the window's address field [goes through one decision](#a02b-evidence). A03 is done: [the mode is one value](#a03a-evidence), and [the keys](#a03b-evidence) and [every other caller](#a03c-evidence) change it through commands. A04 is done: [the field's state is observed by property](#a04-evidence). A05 is done: AddressSession owns [the field's state](#a05a-evidence) and [the new tab draft](#a05b-evidence), and the [first focus check by hand](#a05c-evidence) found no failure. A06 is next. The [hosted runner](#hosted-runner) is short of capacity. Follow the [specification](../SPEC.md) and [completion checklist](../DEFINITION-OF-DONE.md). See the [Phase 01 handoff](01-suggestions.md#phase-02-handoff).
 
 Use one branch and one reversible PR per task, from and into the development fork's `develop`. Each PR passes the [regression gate](#regression-gate), `rtk proxy python3 scripts/verify-search`, the affected suites, dependency boundaries, SwiftFormat and SwiftLint locally, and records its hosted status. Update the architecture map in every task that moves a responsibility. To revert a task after later ones have landed, revert the later ones first.
 
@@ -1497,6 +1497,18 @@ APT is AddressPrivacyTests, TDT TabDraftTests and AST AddressSessionTests. The c
 - Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. macOS 14 was not exercised. The hosted job [has not run](#hosted-runner).
 
 **Rollback** — Revert the change. The tests of its first commit pass either way. No saved data changes.
+
+#### A05c evidence
+
+Ticket 31, the first focus check by hand, done by the maintainer on 2026-12-23 on macOS 27.3 (26C62). They used a release build of `f5cc91f9` in an isolated visible world, with two windows side by side.
+
+| Part | Steps, each in both windows while the other held different words | Result |
+| --- | --- | --- |
+| ⌘T in the floating field | ⌘T, ⌘L and ⌘K, typing after a pause and straight after the key, Escape, the words back at the next ⌘T, Return | No failure reported |
+| Going back to a waiting field | Typing after a click on the other window and after ⌘\`, Escape in one window | No failure reported |
+| ⌘T on an empty tab | Typing straight after the key, leaving the tab and coming back, Escape twice, Return | No failure reported |
+
+The maintainer reported that everything asked for was checked and works, as one answer and not step by step. They did not say whether [D10](#suspected-defects) was seen, so it stays open. No new ticket was needed. macOS 14 was not exercised.
 
 ### A06 · Move rows and completion
 
