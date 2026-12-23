@@ -753,7 +753,7 @@ final class LittleWindow: NSObject, NSWindowDelegate {
             window.performClose(nil)
         case "file.print":
             guard tab.isWeb else {
-                return NSSound.beep()
+                return Feedback.beep()
             }
             // A test run has no one to cancel the sheet: which page, said.
             guard !Store.testing else {
@@ -766,7 +766,7 @@ final class LittleWindow: NSObject, NSWindowDelegate {
             browser?.exportPDF(tab)
         case "edit.copyCleanLink":
             guard let url = tab.address else {
-                return NSSound.beep()
+                return Feedback.beep()
             }
             CleanLink.copy(url)
             note.say("Clean link copied")
@@ -785,17 +785,17 @@ final class LittleWindow: NSObject, NSWindowDelegate {
             }
         case "view.dusk":
             guard let browser, browser.canDusk(tab) else {
-                return NSSound.beep()
+                return Feedback.beep()
             }
             browser.dusk(!tab.dusked, tab)
         case "bookmarks.add":
             // No card to edit it on here: said, as with the bookmarks door hidden.
             guard let said = browser?.bookmarkWithoutCard(tab) else {
-                return NSSound.beep()
+                return Feedback.beep()
             }
             note.say(said)
         default:
-            NSSound.beep()
+            Feedback.beep()
         }
     }
 
@@ -810,7 +810,7 @@ final class LittleWindow: NSObject, NSWindowDelegate {
         guard let text = NSPasteboard.general.string(forType: .string),
               let url = browser?.destination(for: text.trimmingCharacters(in: .whitespacesAndNewlines))
         else {
-            return NSSound.beep()
+            return Feedback.beep()
         }
         tab.go(to: url)
     }

@@ -846,7 +846,7 @@ final class DeveloperNetworkTools: ObservableObject {
     func exportHAR(_ requests: [DeveloperToolsSession.Request], sanitize: Bool, host: String) {
         Task {
             guard let data = await har(for: requests, sanitize: sanitize) else {
-                NSSound.beep()
+                developerBeep()
                 return
             }
             let panel = NSSavePanel()
@@ -882,7 +882,7 @@ final class DeveloperNetworkTools: ObservableObject {
     func saveResponse(_ request: DeveloperToolsSession.Request) {
         Task {
             guard let details = await session?.requestDetails(request.id), let data = details.bodyData else {
-                NSSound.beep()
+                developerBeep()
                 return
             }
             let panel = NSSavePanel()

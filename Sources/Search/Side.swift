@@ -3482,7 +3482,7 @@ struct SideBar: View {
         }
         if now != crossing {
             if crossing == nil, now != nil {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                Feedback.tap(.alignment)
             }
             withAnimation(Motion.settle) { crossing = now }
         }

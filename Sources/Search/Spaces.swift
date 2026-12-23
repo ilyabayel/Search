@@ -2231,7 +2231,7 @@ struct SpaceButtons: View {
                 travel = vertical ? value.translation.height : value.translation.width
                 let now = Self.target(from: index, travel: travel, sizes: sizes)
                 if now != target {
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    Feedback.tap(.alignment)
                     withAnimation(Motion.settle) { target = now }
                 }
             }

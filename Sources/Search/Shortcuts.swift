@@ -797,7 +797,7 @@ final class ShortcutStore: ObservableObject {
     /// KeyCombo.suitsExtensions).
     func assign(_ combo: KeyCombo, to id: String) {
         if id.hasPrefix("ext:") && !combo.suitsExtensions {
-            NSSound.beep()
+            Feedback.beep()
             return
         }
         if let other = owner(of: combo, except: id) {

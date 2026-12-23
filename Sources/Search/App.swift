@@ -13,6 +13,7 @@ enum Start {
         if #available(macOS 15.4, *) {
             AppleKeeper.runIfAsked()
         }
+        Feedback.silenceTestRun()
         SearchApp.main()
     }
 }

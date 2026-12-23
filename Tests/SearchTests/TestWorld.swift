@@ -50,6 +50,8 @@ enum TestWorld {
                 .hasPrefix(home.resolvingSymlinksInPath().path + "/"),
             "the unit tests' world must be in \(home.path), not \(Store.folder.path)"
         )
+        // No beep for the keys the tests press and nothing takes.
+        Feedback.silenceTestRun()
         MainActor.assumeIsolated {
             // A clean windows.json, and last launch's windows brought back —
             // none — so saving writes the windows open and nothing more.

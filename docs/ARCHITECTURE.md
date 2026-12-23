@@ -51,6 +51,11 @@ per window until AddressSession takes it, and tells it the space and whether the
 is private. Browser also clears the field when a private tab leaves a window that has
 no other tab.
 
+[Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
+taps and system sounds, and makes none on a test run, where it also stops AppKit's
+beep for a key nothing took. New taps and beeps go through it. DevToolsFull, a
+separate package, has its own `developerBeep`.
+
 ## Migration
 
 Use the [specification](refactoring/SPEC.md), [roadmap](refactoring/ROADMAP.md), [baseline](refactoring/BASELINE.md) and [completion checklist](refactoring/DEFINITION-OF-DONE.md) to plan and review each extraction.

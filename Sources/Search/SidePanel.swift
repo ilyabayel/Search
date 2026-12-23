@@ -1651,7 +1651,7 @@ struct SidePanelToolbar: View {
     /// What was typed, if it is a website: the panel's page goes there.
     private func go() {
         guard let url = SidePanelToolbar.target(typed) else {
-            NSSound.beep()
+            Feedback.beep()
             return
         }
         nav.web?.load(URLRequest(url: url))
