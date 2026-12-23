@@ -279,6 +279,25 @@ final class AddressPlacesTests: AddressFieldCase {
         field.assertClosed()
     }
 
+    /// ⌘K's site goes first too. The field stays, for the page now.
+    func testDismissTakesTheSiteOutOfTabSearch() {
+        for empty in [false, true] {
+            if empty {
+                browser.newTab()
+            }
+            browser.summon()
+            browser.siteChip = AddressFieldWindow.site
+            browser.typed = "otters"
+            browser.dismiss()
+            XCTAssertNil(browser.siteChip)
+            XCTAssertFalse(browser.summoning)
+            XCTAssertEqual(browser.fieldMode, empty ? .blank : .thisTab)
+            XCTAssertEqual(browser.typed, "otters")
+            browser.typed = ""
+            browser.dismiss()
+        }
+    }
+
     /// The address bar's field over an empty tab goes, and the tab's own field
     /// comes back, empty, asking for the keys.
     func testDismissInTheBarGivesTheEmptyTabItsFieldBack() {

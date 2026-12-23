@@ -311,6 +311,23 @@ final class AddressPrivacyTests: XCTestCase {
         }
     }
 
+    /// The page's own address, which ⌘L put there and nobody typed, stays the
+    /// page's.
+    func testThePagesAddressStaysOutOfAPrivateTab() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        browser.edit()
+        XCTAssertNotEqual(browser.typed, "")
+        world.set(\.newTabsArePrivate, true)
+        browser.launch()
+
+        let tab = try XCTUnwrap(browser.active)
+        XCTAssertTrue(tab.shy)
+        XCTAssertEqual(browser.typed, "")
+        XCTAssertEqual(tab.draft, "")
+    }
+
     /// Deliberate, and the one way words cross into another window.
     func testWordsMoveToThePrivateWindow() async throws {
         for raise in [World.pageAddress, World.tabSearch, World.waitingDraft] {
