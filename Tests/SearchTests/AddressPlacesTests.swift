@@ -372,4 +372,14 @@ final class AddressPlacesTests: AddressFieldCase {
             XCTAssertTrue(browser.allowsTabSwitcher, name)
         }
     }
+
+    func testTabSearchStaysUpWhileAPageOpensBehind() {
+        browser.summon()
+        browser.typed = "oth"
+        browser.open(AddressFieldWindow.page("other"), foreground: false)
+        XCTAssertTrue(browser.editing)
+        XCTAssertTrue(browser.summoning)
+        XCTAssertEqual(browser.typed, "oth")
+        XCTAssertFalse(browser.allowsTabSwitcher)
+    }
 }
