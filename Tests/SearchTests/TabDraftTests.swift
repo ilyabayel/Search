@@ -157,6 +157,45 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    func testD05ATabPickedInTabSearchLeavesNoDraft() throws {
+        for (name, pick) in picks {
+            for older in ["", "older words"] {
+                try withWindow { browser, home in
+                    let blank = browser.newTab()
+                    browser.typed = older
+                    browser.select(home)
+                    browser.select(blank)
+                    browser.summon()
+                    browser.typed = "page"
+                    pick(browser)
+                    XCTAssertEqual(browser.activeID, home.id, name)
+                    XCTAssertEqual(blank.draft, "", "\(name), over: \(older)")
+                    browser.select(blank)
+                    XCTAssertEqual(browser.typed, "", "\(name), over: \(older)")
+                    // What is typed there next is a draft again.
+                    browser.typed = "unfinished"
+                    browser.select(home)
+                    browser.select(blank)
+                    XCTAssertEqual(browser.typed, "unfinished", name)
+                }
+            }
+        }
+    }
+
+    /// The last tab's placeholder has no row to go back by: with no words of
+    /// its own to keep, it goes.
+    func testD05ThePlaceholderDoesNotStayForWordsUsedInTabSearch() throws {
+        try withPlaceholder { browser, pin, left in
+            browser.summon()
+            browser.typed = "page"
+            XCTAssertEqual(browser.offers.first?.tab, pin.id)
+            browser.submit()
+            settle()
+            XCTAssertEqual(browser.activeID, pin.id)
+            XCTAssertFalse(browser.tabs.contains { $0 === left })
+        }
+    }
+
     // MARK: - words waiting behind
 
     /// Whatever opens over another tab, the words waiting in this one stay.

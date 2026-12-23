@@ -707,6 +707,92 @@ final class AddressPrivacyTests: XCTestCase {
         }
     }
 
+    func testD05ACommandIsNoNewTabDraft() throws {
+        for (words, _) in World.commands {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                browser.launch()
+                browser.typed = words
+                guard way.run(browser) else {
+                    continue
+                }
+                browser.select(world.home)
+                browser.launch()
+                XCTAssertTrue(browser.launching)
+                XCTAssertEqual(browser.typed, "", "\(words), \(way)")
+            }
+        }
+    }
+
+    func testD05ACommandIsNoTabDraft() throws {
+        for (words, _) in World.commands {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                let empty = browser.newTab()
+                browser.typed = "older words"
+                browser.select(world.home)
+                browser.select(empty)
+                browser.typed = words
+                guard way.run(browser) else {
+                    continue
+                }
+                let message = "\(words), \(way)"
+                XCTAssertNotEqual(browser.activeID, empty.id, message)
+                XCTAssertEqual(empty.draft, "", message)
+                browser.select(empty)
+                XCTAssertEqual(browser.typed, "", message)
+            }
+        }
+    }
+
+    /// Settings opens in a regular window, and the address is used up here.
+    func testD05APagesAddressDoesNotStayInThePrivateWindow() throws {
+        for blank in [true, false] {
+            for aside in [false, true] {
+                let world = try World()
+                defer { world.close() }
+                let secret = world.openPrivateWindow()
+                let tab = try XCTUnwrap(secret.active)
+                if !blank {
+                    tab.restore(url: World.page, title: "Private")
+                    secret.launch()
+                    XCTAssertTrue(secret.launching)
+                }
+                secret.typed = "search://settings"
+                secret.submit(aside: aside)
+                let message = "empty \(blank), ⌘ \(aside)"
+                XCTAssertTrue(Browsers.all.contains { $0.pageTab(.settings) != nil }, message)
+                XCTAssertEqual(secret.typed, "", message)
+                XCTAssertFalse(secret.launching, message)
+                secret.launch()
+                XCTAssertEqual(secret.typed, "", message)
+            }
+        }
+    }
+
+    /// The menu's New Tab, run from the list: ⌘T carries typed words along,
+    /// but these were the command's.
+    func testD05TheMenusNewTabCarriesNoCommandAlong() throws {
+        for separate in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            world.set(\.newTabsArePrivate, true)
+            world.set(\.privateTabsInSeparateWindow, separate)
+            browser.newTab()
+            browser.typed = "new tab"
+            browser.take(.command(.menu("file.newTab")))
+            let made = try XCTUnwrap((separate ? world.privateWindow : browser)?.active)
+            XCTAssertTrue(made.shy)
+            XCTAssertEqual(made.draft, "", "separate \(separate)")
+            XCTAssertEqual(world.privateWindow?.typed ?? "", "", "separate \(separate)")
+        }
+    }
+
     // MARK: - ⇧⌘B
 
     func testOnlyAWebAddressInTheNewTabFieldIsBookmarked() throws {
