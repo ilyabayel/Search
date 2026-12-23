@@ -191,6 +191,76 @@ final class AddressSubmissionTests: XCTestCase {
         }
     }
 
+    /// The pointer answers for itself: not the row walked to, nor the ending.
+    func testAClickPassesOverTheRowWalkedTo() throws {
+        let field = try RaisedField(.pageAddress)
+        defer { field.close() }
+        field.browser.typed = "kettlebell"
+        let row = try XCTUnwrap(field.browser.offers.firstIndex { $0.url == RaisedField.visited })
+        let walkedTo = try XCTUnwrap(field.browser.offers.indices.first { $0 != row })
+        field.browser.picked = walkedTo
+        field.browser.take(field.browser.offers[row])
+        field.assertWent(.here, to: RaisedField.visited.absoluteString)
+    }
+
+    func testAPlaceClickedFillsTheEmptyHalf() throws {
+        let field = try RaisedField(.pageAddress)
+        defer { field.close() }
+        field.browser.dismiss()
+        field.browser.startSplit()
+        let blank = try XCTUnwrap(field.browser.active)
+        field.browser.typed = "kettlebell"
+        field.browser.take(try XCTUnwrap(field.browser.offers.first { $0.url == RaisedField.visited }))
+        XCTAssertEqual(blank.address, RaisedField.visited)
+        XCTAssertEqual(field.browser.activeSplit?.tabs, [field.home.id, blank.id])
+        XCTAssertEqual(field.home.address, RaisedField.page)
+        field.assertFieldGone()
+    }
+
+    /// The list isn't worked out again as a tab closes. Its row still names a
+    /// page, which a click opens again.
+    func testARowWhoseTabHasClosedOpensItsPageAgain() throws {
+        for words in ["", "other"] {
+            let field = try RaisedField(.tabSearch)
+            defer { field.close() }
+            field.browser.typed = words
+            let row = try XCTUnwrap(field.browser.offers.first { $0.tab == field.other.id })
+            field.browser.close(field.other)
+            field.browser.take(row)
+            field.assertWent(.newTab(front: true, grouped: false), to: "http://127.0.0.1:9/other", "\"\(words)\"")
+        }
+    }
+
+    /// Return with nothing typed puts ⌘K away instead.
+    func testReturnOnARowWhoseTabHasClosedPutsTabSearchAway() throws {
+        let field = try RaisedField(.tabSearch)
+        defer { field.close() }
+        XCTAssertEqual(field.browser.offers.first?.tab, field.other.id)
+        field.browser.close(field.other)
+        field.browser.submit()
+        XCTAssertTrue(field.newTabs.isEmpty)
+        field.assertFieldGone()
+    }
+
+    /// Words that opened something are used up: the next ⌘T starts empty.
+    func testAClickAndShiftReturnLeaveNoNewTabDraft() throws {
+        let ways: [(String, (Browser) throws -> Void)] = [
+            ("⇧Return", { XCTAssertTrue($0.submitToShiftEngine()) }),
+            ("click", { browser in
+                browser.take(try XCTUnwrap(browser.offers.first { $0.url == RaisedField.visited }))
+            }),
+        ]
+        for (name, go) in ways {
+            let field = try RaisedField(.newTab)
+            defer { field.close() }
+            field.browser.typed = "kettlebell"
+            try go(field.browser)
+            field.assertFieldGone(name)
+            field.browser.launch()
+            XCTAssertEqual(field.browser.typed, "", name)
+        }
+    }
+
     /// ⌘K's last row, the words themselves, in a new tab by either hand.
     func testTabSearchsOwnWordsClickedOrReturned() throws {
         for (mode, landing) in [
