@@ -65,6 +65,63 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(second.typed, "")
     }
 
+    /// Typed over a regular page, they are nothing a private one must not show.
+    func testRegularWordsPutAwayComeBackOverAPrivatePage() async throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        World.waitingDraft(browser)
+        let page = world.privatePage()
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern")
+        try await world.assertSent([])
+        // Put away as they were, they still wait over the page they came from.
+        browser.dismiss()
+        browser.select(world.home)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern")
+        try await world.assertSent(["/violet fern"])
+        browser.dismiss()
+
+        // Used in private, they are gone everywhere.
+        browser.select(page)
+        browser.launch()
+        browser.submit()
+        browser.select(world.home)
+        browser.launch()
+        XCTAssertEqual(browser.typed, "")
+    }
+
+    func testPrivateWordsPutAwayMoveToAPrivateTab() async throws {
+        for apart in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            _ = world.privatePage()
+            World.waitingDraft(browser)
+            browser.select(world.home)
+            world.set(\.newTabsArePrivate, true)
+            world.set(\.privateTabsInSeparateWindow, apart)
+            browser.launch()
+            let holder = apart ? try XCTUnwrap(world.privateWindow) : browser
+            XCTAssertEqual(holder.active?.shy, true)
+            XCTAssertEqual(holder.typed, "violet fern")
+            try await world.assertSent([])
+        }
+    }
+
+    func testWordsPutAwayComeBackInThePrivateWindow() async throws {
+        let world = try World()
+        defer { world.close() }
+        let secret = world.openPrivateWindow()
+        secret.active?.restore(url: World.page, title: "Private")
+        secret.editing = false
+        World.waitingDraft(secret)
+        secret.launch()
+        XCTAssertEqual(secret.typed, "violet fern")
+        try await world.assertSent([])
+    }
+
     // MARK: - words moved to a private tab
 
     func testWordsMoveToAPrivateTabWithoutBeingSent() async throws {
