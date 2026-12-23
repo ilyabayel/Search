@@ -801,7 +801,7 @@ final class Browser: NSObject, ObservableObject {
     /// The site Tab put in the field: what is typed next searches it.
     var siteChip: SearchSite? {
         get { addressSession.site }
-        set { addressSession.search(on: newValue) }
+        set { addressSession.setSite(newValue) }
     }
     /// What is in the field.
     var typed: String {

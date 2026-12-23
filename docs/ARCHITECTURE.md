@@ -72,16 +72,17 @@ flags are read from it and can't be set. An empty tab, in a split too, shows its
 while the mode is closed: Browser works that out in `fieldShowing`.
 
 [AddressSession](../Sources/Search/Features/AddressField/AddressSession.swift) owns the mode,
-the site, the words, the rows and the selection of a window's field, one per window, and
-nothing outside it can set them. It knows nothing of Browser. It tells the window through one
+the site, the words, the rows and the selection of a window's field, one per window. They
+change only through its commands and, until A06, `updateRows`. It knows nothing of Browser. It tells the window through one
 callback when the words or the site change, once for a mode opened with its words. Until A06
 the window then works out the rows and hands them back with `updateRows`. Browser's `typed`,
 `siteChip`, `picked`, `offers`, `ending` and `siteOffer` forward to the session until A07.
 AddressSessionTests exercise it without a window.
 
 The session uses Observation, so a view is drawn again only for the properties it reads,
-through Browser or directly, and Browser's `objectWillChange` says nothing of them. A view that also reads which tab is in front must observe Browser,
-as HomeGrid, HomeTiles and IPhoneAskNewTab do. AddressRefreshTests hold both rules.
+through Browser or directly, and Browser's `objectWillChange` says nothing of them. A view
+that also reads which tab is in front must observe Browser, as HomeGrid, HomeTiles and
+IPhoneAskNewTab do. AddressRefreshTests hold both rules.
 
 [Feedback](../Sources/Search/Platform/AppKit/Feedback.swift) makes Search's trackpad
 taps and system sounds, and makes none on a test run, where it also stops AppKit's

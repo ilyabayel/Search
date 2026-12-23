@@ -465,8 +465,6 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertFalse(there.contains { $0.hasSuffix("/visited") }, "\(there)")
     }
 
-    /// The engine's site stays in the field when both spaces have an empty
-    /// tab in front. What it was searched for in the first must not.
     /// Words in the field all along, so only the site's change reads them again.
     func testASitePutBackOffersWhatWasSearchedForSince() throws {
         let world = try World()
@@ -485,6 +483,8 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(searched(), ["violet fern"])
     }
 
+    /// The engine's site stays in the field when both spaces have an empty
+    /// tab in front. What it was searched for in the first must not.
     func testPastSearchesDoNotFollowTheFieldToASeparateSpace() throws {
         let world = try World()
         defer { world.close() }

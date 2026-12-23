@@ -79,7 +79,7 @@ final class AddressSession {
     /// the caller, as an empty tab's words may be coming in its place.
     func close() {
         mode = .closed
-        search(on: nil)
+        setSite(nil)
     }
 
     /// ⌘K over and its field still up, for the page now: an empty tab keeps
@@ -115,7 +115,7 @@ final class AddressSession {
         changed(.words)
     }
 
-    func search(on site: SearchSite?) {
+    func setSite(_ site: SearchSite?) {
         guard site != self.site else {
             return
         }

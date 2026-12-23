@@ -50,10 +50,10 @@ final class AddressSessionTests: XCTestCase {
 
     func testASiteIsHeardWhenItChanges() {
         let session = makeSession()
-        session.search(on: site)
-        session.search(on: site)
-        session.search(on: nil)
-        session.search(on: nil)
+        session.setSite(site)
+        session.setSite(site)
+        session.setSite(nil)
+        session.setSite(nil)
         XCTAssertEqual(heard, [.site, .site])
         XCTAssertEqual(held, ["false  Site", "false  -"])
     }
@@ -62,7 +62,7 @@ final class AddressSessionTests: XCTestCase {
     func testClosingTakesTheSiteAndLeavesTheWords() {
         let session = makeSession()
         session.open(.pageAddress(), typed: "otters")
-        session.search(on: site)
+        session.setSite(site)
         (heard, held) = ([], [])
         session.close()
         XCTAssertEqual(session.mode, .closed)
@@ -117,7 +117,7 @@ final class AddressSessionTests: XCTestCase {
     // MARK: - the rows
 
     /// The row and who picked it go together: walked to, it is the field's.
-    func testARowWalkedToIsNoLongerTypings() throws {
+    func testWalkingToARowEndsThePickByTyping() throws {
         let session = makeSession()
         let rows = try [row("otters"), row("others")]
         session.updateRows {
@@ -171,7 +171,7 @@ final class AddressSessionTests: XCTestCase {
         others = 0
         let rows = try [row("otters")]
         one.open(.tabSearch(), typed: "mine")
-        one.search(on: site)
+        one.setSite(site)
         one.updateRows {
             $0.offers = rows
             $0.ending = ".example"

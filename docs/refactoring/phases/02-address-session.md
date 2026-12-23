@@ -1403,7 +1403,7 @@ The medians differ by 0.055 ms, within the 0.501 ms tolerance.
 
 Ticket 29, done on 2026-12-23 on top of `8784ec52`, with the [A00](#a00-evidence) host and toolchain. The new tab draft is ticket 30's.
 
-FieldState became AddressSession, one per window. Its state can be read anywhere and set only by its commands: `open`, `close`, `endTabSearch`, `joinGroup`, `walkTabSearch`, `letGoOfCommand`, `type`, `search(on:)` and `pick`. It hears nothing of Browser. One callback, given to it when made, says that the words or the site changed. Browser then works out the rows and, for words, warms the empty tab, as its setters did.
+FieldState became AddressSession, one per window. Its state can be read anywhere and set only by its commands: `open`, `close`, `endTabSearch`, `joinGroup`, `walkTabSearch`, `letGoOfCommand`, `type`, `setSite` and `pick`. It hears nothing of Browser. One callback, given to it when made, says that the words or the site changed. Browser then works out the rows and, for words, warms the empty tab, as its setters did.
 
 - **Temporary until A06.** `updateRows` is the one way in for what Browser works out: the rows, the ending, the offered site and the picked row with who picked it. Browser's private setters go through it, so the calculation itself is unchanged. `walk`, `stopCompleting` and `lockSiteOffer` stay with it.
 - **Temporary until A07.** `typed`, `siteChip` and `picked` can still be set on Browser and forward to the commands. So do `openField`, `closeField` and `endTabSearch`. `closeField` also ends the suggestions, whose session is Browser's until A06.
@@ -1428,18 +1428,22 @@ The writers of the mode are those of [A03c](#a03c-evidence), and the readers tho
 | New Tab in Group → `joinGroup` | The tab lands in no group | `testTheGroupTheFieldWasRaisedForGetsTheTab` | `testOnlyANewTabJoinsAGroup` | Yes |
 | ⌘K held, then let go of | A walk picks nothing | `testAWalkEndsInItsOwnWindow` | | Yes |
 | Late engine rows → `updateRows` | Rows never come, or the picked one moves | EngineSuggestTests, 7 cases | | Yes |
-| Typing picks a tab, then it is walked to | The field shows the wrong text | `testTheFieldFollowsItsWordsAndRow` | `testATabPickedByTypingLeavesTheWordsInTheField`, `testARowWalkedToIsNoLongerTypings` | Yes |
+| Typing picks a tab, then it is walked to | The field shows the wrong text | `testTheFieldFollowsItsWordsAndRow` | `testATabPickedByTypingLeavesTheWordsInTheField`, `testWalkingToARowEndsThePickByTyping` | Yes |
+| Rows, the picked row or the mode change alone | The window works the rows out again, and loses the pick | None | `testRowsAndTheModeAloneAreNotHeard` | Yes |
+| `updateRows` → only the parts that changed are told | A key draws more than the field and its list | `testTypingDrawsTheFieldAlone` | `testOnlyWhatChangedIsTold` | Yes |
 | Two windows, each with its session | Words cross windows | AddressWindowsTests, 11 cases | `testTwoSessionsShareNothing` | Yes |
 
-**Breaks.** Nineteen single faults on the old code, one at a time. Ten suites missed four of them, which led to the four window tests above. Those were committed first and pass on the old code, where every fault was then caught. The same faults were caught on the new code, where the three places that pick a row by typing share one. Three more break the session alone. Two were caught. The third writes rows that came out the same, and changes nothing: the setters Observation generates with this compiler skip equal values by themselves. The check in `updateRows` stays, so as not to depend on that.
+**Breaks.** Nineteen single faults on the old code, one at a time. Ten suites missed four of them, which led to the four window tests above. Those were committed first and pass on the old code, where every fault was then caught. The same faults were caught on the new code, where two of the three places that pick a row by typing share a function and so a fault. Six more break the session alone, and AddressSessionTests caught five. The sixth writes rows that came out the same, and changes nothing: the setters Observation generates with this compiler skip equal values by themselves. The check in `updateRows` stays, so as not to depend on that.
 
 ##### Results
 
 - 51 XCTest suites, those of `verify-search` with AddressSessionTests and 25 more that use the field: 569 cases passed and 13 were skipped, each suite in its own process, four at a time instead of through the script. The 17 module tests passed.
 - 22 scenarios in a hidden debug build, those of [A04](#a04-evidence) and `field_redraws.py`. The redraw counts are those of A04 in every step. Twenty passed at once. `space_switch.py` failed one check, a flick, while four scenarios and four suites ran together, and passed alone.
-- `escape_stops.py` fails its last check, "a page done loading keeps Escape", now and then: in one of ten runs of this change and two of ten of the build before it, side by side. It predates this change and is not fixed here.
+- `escape_stops.py` fails its last check, "a page done loading keeps Escape", now and then: in 2 of 13 runs of this change and 2 of 13 of the build before it, side by side. It predates this change and is not fixed here.
+- Field time per key by A00's procedure, in debug builds, old and new in turn: 1.871–3.539 ms before, median 2.423, and 1.762–2.029 ms after, median 1.968. The old build's last three launches were slow for a reason not found, so this shows no slowdown and proves no gain.
 - Dependency boundaries, 18 script tests, SwiftFormat and strict SwiftLint passed, with the baseline as it was.
-- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. Field time per key was not measured again. macOS 14 was not exercised. The first manual focus check is ticket 31's. The hosted job [has not run](#hosted-runner).
+- Two reviews of the change, one against the standards and one against this plan, found no change of behavior. They led to four of the breaks, the field time, a clearer name for `setSite` and corrections here. The XCTest suites ran again after that, the scenarios did not.
+- Not run, as the maintainer asked: the full SearchTests, so failures were not compared with A00's list. macOS 14 was not exercised. The first manual focus check is ticket 31's. The hosted job [has not run](#hosted-runner).
 
 **Rollback** — Revert the change. The tests of its first commit pass either way. No saved data changes.
 
