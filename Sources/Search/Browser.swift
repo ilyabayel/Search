@@ -160,7 +160,7 @@ final class Browser: NSObject, ObservableObject {
             left?.touch()
             // Let the caller finish using its tab indexes before removing
             // the field. A draft, a split or a page now owns a real tab.
-            if let left, left.isFloatingPlaceholder, activeID != nil, typed.isEmpty {
+            if let left, left.isFloatingPlaceholder, activeID != nil, wordsToKeep.isEmpty {
                 DispatchQueue.main.async { [weak self, weak left] in
                     guard let self,
                           let left,
@@ -8473,6 +8473,23 @@ final class Browser: NSObject, ObservableObject {
 
     private var newTabDrafts = NewTabDrafts()
 
+    /// The words in the field, for whatever keeps them as a draft: none once
+    /// they have picked a tab or named a command.
+    private var wordsToKeep: String {
+        wordsSpent ? "" : typed
+    }
+
+    private var wordsSpent = false
+
+    /// Does what the words in the field asked for. They stay in the field
+    /// meanwhile, as where a tab or page opens goes by whether the one in
+    /// front holds any, but no draft is made of them.
+    private func spendingWords(_ act: () -> Void) {
+        wordsSpent = true
+        defer { wordsSpent = false }
+        act()
+    }
+
     /// A private tab moved away as the window's only one: a regular tab takes
     /// its place, and what was typed must not be left up over that. An empty
     /// tab's words go along with it. Going to another tab clears the field in
@@ -8501,6 +8518,7 @@ final class Browser: NSObject, ObservableObject {
     /// Never the page's own address, which ⌘L put there and nobody typed.
     private var wordsToCarry: String? {
         guard fieldShowing,
+              !wordsSpent,
               !typed.trimmingCharacters(in: .whitespaces).isEmpty,
               summoning || launching || typed != shownAddress(inPeek: editingPeek)
         else {
@@ -8635,7 +8653,7 @@ final class Browser: NSObject, ObservableObject {
     /// back to, as select() keeps it.
     private func keepDraft() {
         if !summoning, let here = active, here.isBlank {
-            here.draft = typed
+            here.draft = wordsToKeep
         }
     }
 
@@ -8919,7 +8937,7 @@ final class Browser: NSObject, ObservableObject {
         // Before ⌘K is put away below: its words were for finding a tab, not
         // a draft for the blank one it was pressed on.
         if tab.id != activeID, !summoning, let here = active, here.isBlank {
-            here.draft = typed
+            here.draft = wordsToKeep
         }
         cancelTabEdit()
         summoning = false
@@ -14833,7 +14851,7 @@ final class Browser: NSObject, ObservableObject {
         let aside = summoning && active?.isBlank == false
         summoning = false
         if case .command(let command) = offer.kind {
-            command.run(on: self)
+            spendingWords { command.run(on: self) }
         } else if let id = offer.tab, let tab = tabs.first(where: { $0.id == id }) {
             // From the empty page of a pair, as Return takes it (submit):
             // that tab comes into the pair.
@@ -14844,7 +14862,7 @@ final class Browser: NSObject, ObservableObject {
                split(for: tab)?.contains(blank.id) != true {
                 fill(blank, with: tab)
             } else {
-                select(tab, taking: true)
+                spendingWords { select(tab, taking: true) }
             }
         } else if launching || aside {
             open(offer.url, foreground: true, from: active, loose: true)
@@ -14958,7 +14976,7 @@ final class Browser: NSObject, ObservableObject {
         // The floating new tab was never a tab: nothing is left behind but
         // what was typed, for the next ⌘T to carry on with.
         if launching {
-            newTabDrafts.leave(typed, at: draftPlace(isPrivate: fieldIsPrivate))
+            newTabDrafts.leave(wordsToKeep, at: draftPlace(isPrivate: fieldIsPrivate))
             launching = false
             siteChip = nil
             editing = false
@@ -15044,7 +15062,7 @@ final class Browser: NSObject, ObservableObject {
             }
             picked = nil
             if let page = InternalPage(url: url) {
-                show(page)
+                showTyped(page)
                 return
             }
             // After a site, an address too is only words to search it for.
@@ -15077,7 +15095,7 @@ final class Browser: NSObject, ObservableObject {
                 fill(blank, with: tab)
                 return
             }
-            select(tab, taking: true)
+            spendingWords { select(tab, taking: true) }
             editing = false
             typed = ""
             return
@@ -15103,7 +15121,7 @@ final class Browser: NSObject, ObservableObject {
             if command == .openBlankTab, aside {
                 return
             }
-            command.run(on: self)
+            spendingWords { command.run(on: self) }
             editing = false
             typed = ""
             picked = nil
@@ -15138,7 +15156,7 @@ final class Browser: NSObject, ObservableObject {
         }
         // search://settings and the rest: the page's own tab, one of each.
         if let page = InternalPage(url: url) {
-            show(page)
+            showTyped(page)
             picked = nil
             return
         }
@@ -15159,6 +15177,14 @@ final class Browser: NSObject, ObservableObject {
             typedAddress: typedAddress,
             guessed: guessed
         )
+    }
+
+    /// One of Search's own pages, by its address in the field. The page may
+    /// open in another window, so the field here is put away by hand.
+    private func showTyped(_ page: InternalPage) {
+        spendingWords { show(page) }
+        editing = false
+        typed = ""
     }
 
     /// An explicit address skips draft completion, commands and site searches,

@@ -128,6 +128,74 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    /// ⌘K's ways of picking a tab, each from an empty one.
+    private let picks: [(String, (Browser) -> Void)] = [
+        ("Return", { $0.submit() }),
+        ("⌘Return", { $0.submit(aside: true) }),
+        ("click", { $0.take($0.offers[0]) }),
+        ("⌘ let go of", {
+            $0.picked = nil
+            $0.stepSummon()
+            $0.landSummon()
+        }),
+    ]
+
+    func testATabPickedFromAnEmptyTabLeavesItEmpty() throws {
+        for (name, pick) in picks {
+            try withWindow { browser, home in
+                let blank = browser.newTab()
+                browser.summon()
+                browser.typed = "page"
+                XCTAssertEqual(browser.offers.first?.tab, home.id, name)
+                pick(browser)
+                XCTAssertEqual(browser.activeID, home.id, name)
+                XCTAssertEqual(browser.typed, "", name)
+                XCTAssertFalse(browser.fieldShowing, name)
+                XCTAssertTrue(blank.isBlank, name)
+                XCTAssertTrue(browser.tabs.contains { $0 === blank }, name)
+            }
+        }
+    }
+
+    func testD05ATabPickedInTabSearchLeavesNoDraft() throws {
+        for (name, pick) in picks {
+            for older in ["", "older words"] {
+                try withWindow { browser, home in
+                    let blank = browser.newTab()
+                    browser.typed = older
+                    browser.select(home)
+                    browser.select(blank)
+                    browser.summon()
+                    browser.typed = "page"
+                    pick(browser)
+                    XCTAssertEqual(browser.activeID, home.id, name)
+                    XCTAssertEqual(blank.draft, "", "\(name), over: \(older)")
+                    browser.select(blank)
+                    XCTAssertEqual(browser.typed, "", "\(name), over: \(older)")
+                    // What is typed there next is a draft again.
+                    browser.typed = "unfinished"
+                    browser.select(home)
+                    browser.select(blank)
+                    XCTAssertEqual(browser.typed, "unfinished", name)
+                }
+            }
+        }
+    }
+
+    /// The last tab's placeholder has no row to go back by: with no words of
+    /// its own to keep, it goes.
+    func testD05ThePlaceholderDoesNotStayForWordsUsedInTabSearch() throws {
+        try withPlaceholder { browser, pin, left in
+            browser.summon()
+            browser.typed = "page"
+            XCTAssertEqual(browser.offers.first?.tab, pin.id)
+            browser.submit()
+            settle()
+            XCTAssertEqual(browser.activeID, pin.id)
+            XCTAssertFalse(browser.tabs.contains { $0 === left })
+        }
+    }
+
     // MARK: - words waiting behind
 
     /// Whatever opens over another tab, the words waiting in this one stay.

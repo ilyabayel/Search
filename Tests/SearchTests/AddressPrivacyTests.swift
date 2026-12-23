@@ -665,6 +665,134 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(browser.typed, "")
     }
 
+    /// What the command opens goes beside the empty tab it was typed on.
+    func testACommandTypedOnAnEmptyTabLeavesTheTab() throws {
+        for (words, kind) in World.commands {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                let empty = browser.newTab()
+                browser.typed = words
+                guard way.run(browser) else {
+                    continue
+                }
+                let message = "\(words), \(way)"
+                XCTAssertNotEqual(browser.activeID, empty.id, message)
+                XCTAssertEqual(browser.active?.page?.kind, kind, message)
+                XCTAssertEqual(browser.tabs.count, 3, message)
+                XCTAssertTrue(empty.isBlank, message)
+                world.assertFieldAway(message, blank: kind == nil)
+            }
+        }
+    }
+
+    func testACommandTypedInTheNewTabFieldLeavesThePage() throws {
+        for (words, kind) in World.commands {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                browser.launch()
+                browser.typed = words
+                guard way.run(browser) else {
+                    continue
+                }
+                let message = "\(words), \(way)"
+                XCTAssertEqual(browser.active?.page?.kind, kind, message)
+                XCTAssertEqual(browser.tabs.count, 2, message)
+                XCTAssertEqual(world.home.address, World.page, message)
+                world.assertFieldAway(message, blank: kind == nil)
+            }
+        }
+    }
+
+    func testD05ACommandIsNoNewTabDraft() throws {
+        for (words, _) in World.commands {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                browser.launch()
+                browser.typed = words
+                guard way.run(browser) else {
+                    continue
+                }
+                browser.select(world.home)
+                browser.launch()
+                XCTAssertTrue(browser.launching)
+                XCTAssertEqual(browser.typed, "", "\(words), \(way)")
+            }
+        }
+    }
+
+    func testD05ACommandIsNoTabDraft() throws {
+        for (words, _) in World.commands {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                let empty = browser.newTab()
+                browser.typed = "older words"
+                browser.select(world.home)
+                browser.select(empty)
+                browser.typed = words
+                guard way.run(browser) else {
+                    continue
+                }
+                let message = "\(words), \(way)"
+                XCTAssertNotEqual(browser.activeID, empty.id, message)
+                XCTAssertEqual(empty.draft, "", message)
+                browser.select(empty)
+                XCTAssertEqual(browser.typed, "", message)
+            }
+        }
+    }
+
+    /// Settings opens in a regular window, and the address is used up here.
+    func testD05APagesAddressDoesNotStayInThePrivateWindow() throws {
+        for blank in [true, false] {
+            for aside in [false, true] {
+                let world = try World()
+                defer { world.close() }
+                let secret = world.openPrivateWindow()
+                let tab = try XCTUnwrap(secret.active)
+                if !blank {
+                    tab.restore(url: World.page, title: "Private")
+                    secret.launch()
+                    XCTAssertTrue(secret.launching)
+                }
+                secret.typed = "search://settings"
+                secret.submit(aside: aside)
+                let message = "empty \(blank), ⌘ \(aside)"
+                XCTAssertTrue(Browsers.all.contains { $0.pageTab(.settings) != nil }, message)
+                XCTAssertEqual(secret.typed, "", message)
+                XCTAssertFalse(secret.launching, message)
+                secret.launch()
+                XCTAssertEqual(secret.typed, "", message)
+            }
+        }
+    }
+
+    /// The menu's New Tab, run from the list: ⌘T carries typed words along,
+    /// but these were the command's.
+    func testD05TheMenusNewTabCarriesNoCommandAlong() throws {
+        for separate in [false, true] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            world.set(\.newTabsArePrivate, true)
+            world.set(\.privateTabsInSeparateWindow, separate)
+            browser.newTab()
+            browser.typed = "new tab"
+            browser.take(.command(.menu("file.newTab")))
+            let made = try XCTUnwrap((separate ? world.privateWindow : browser)?.active)
+            XCTAssertTrue(made.shy)
+            XCTAssertEqual(made.draft, "", "separate \(separate)")
+            XCTAssertEqual(world.privateWindow?.typed ?? "", "", "separate \(separate)")
+        }
+    }
+
     // MARK: - ⇧⌘B
 
     func testOnlyAWebAddressInTheNewTabFieldIsBookmarked() throws {
@@ -897,6 +1025,44 @@ private final class World {
         browser.typed = "violet fern"
     }
 
+    /// Commands, and Search's own pages by address, with the page each opens.
+    static let commands: [(words: String, kind: InternalPage.Kind?)] = [
+        ("settings", .settings),
+        ("history", .history),
+        ("bookmarks", .bookmarks),
+        ("passwords", .passwords),
+        ("new tab", nil),
+        ("new private tab", nil),
+        ("search://settings", .settings),
+        ("search://history", .history),
+    ]
+
+    enum Way: CaseIterable {
+        case plain, command, click
+
+        /// False where the way isn't one: a click needs a command's row, and
+        /// ⌘Return in ⌘T passes over the rows to search for the word.
+        @MainActor
+        func run(_ browser: Browser) -> Bool {
+            let row = browser.offers.first { $0.kind.isCommand }
+            switch self {
+            case .plain:
+                browser.submit()
+            case .command:
+                guard row == nil || !browser.launching else {
+                    return false
+                }
+                browser.submit(aside: true)
+            case .click:
+                guard let row else {
+                    return false
+                }
+                browser.take(row)
+            }
+            return true
+        }
+    }
+
     static func waitingDraft(_ browser: Browser) {
         newTab(browser)
         browser.dismiss()
@@ -982,10 +1148,16 @@ private final class World {
         heard = server.requests.count
     }
 
-    func assertFieldAway(_ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    /// An empty tab in front always shows its own field.
+    func assertFieldAway(
+        _ message: String = "",
+        blank: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         XCTAssertFalse(browser.editing, message, file: file, line: line)
         XCTAssertFalse(browser.launching, message, file: file, line: line)
-        XCTAssertFalse(browser.fieldShowing, message, file: file, line: line)
+        XCTAssertEqual(browser.fieldShowing, blank, message, file: file, line: line)
         XCTAssertEqual(browser.typed, "", message, file: file, line: line)
     }
 
