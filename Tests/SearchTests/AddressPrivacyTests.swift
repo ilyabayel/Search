@@ -845,6 +845,56 @@ final class AddressPrivacyTests: XCTestCase {
         }
     }
 
+    /// "next tab" uses up its own words, not those waiting where it goes.
+    func testACommandLeavesTheWordsWaitingInTheTabItGoesTo() throws {
+        for fromAnEmptyTab in [false, true] {
+            for way in World.Way.allCases {
+                let world = try World()
+                defer { world.close() }
+                let browser = world.browser
+                world.set(\.newTabEveryTime, true)
+                if fromAnEmptyTab {
+                    browser.newTab()
+                }
+                let from = try XCTUnwrap(browser.active)
+                let waiting = browser.newTab()
+                browser.typed = "waiting words"
+                browser.select(from)
+                if !fromAnEmptyTab {
+                    browser.launch()
+                }
+                browser.typed = "next tab"
+                browser.picked = browser.offers.firstIndex { $0.kind == .command(.menu("tabs.next")) }
+                XCTAssertNotNil(browser.picked)
+                guard way.run(browser) else {
+                    continue
+                }
+                XCTAssertEqual(browser.activeID, waiting.id, "\(way)")
+                XCTAssertEqual(browser.typed, "waiting words", "\(way)")
+                browser.select(from)
+                XCTAssertEqual(from.draft, "", "\(way)")
+                browser.select(waiting)
+                XCTAssertEqual(browser.typed, "waiting words", "\(way)")
+            }
+        }
+    }
+
+    /// A command that goes nowhere empties the field, older words included.
+    func testACommandOnAnEmptyTabBringsBackNoOlderWords() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        let empty = browser.newTab()
+        browser.typed = "older words"
+        browser.select(world.home)
+        browser.select(empty)
+        browser.typed = "toggle sidebar"
+        browser.submit()
+        browser.toggleSidebar()
+        XCTAssertEqual(browser.activeID, empty.id)
+        XCTAssertEqual(browser.typed, "")
+    }
+
     /// Settings opens in a regular window, and the address is used up here.
     func testD05APagesAddressDoesNotStayInThePrivateWindow() throws {
         for blank in [true, false] {

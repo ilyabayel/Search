@@ -8484,11 +8484,18 @@ final class Browser: NSObject, ObservableObject {
 
     /// Does what the words in the field asked for. They stay in the field
     /// meanwhile, as where a tab or page opens goes by whether the one in
-    /// front holds any, but no draft is made of them.
-    private func spendingWords(_ act: () -> Void) {
+    /// front holds any, but no draft is made of them. Returns what the field
+    /// holds next: the words waiting in an empty tab gone to, or none.
+    @discardableResult
+    private func spendingWords(_ act: () -> Void) -> String {
+        let front = activeID
         wordsSpent = true
         defer { wordsSpent = false }
         act()
+        guard activeID != front, let here = active, here.isBlank else {
+            return ""
+        }
+        return here.draft
     }
 
     /// A private tab moved away as the window's only one: a regular tab takes
@@ -14871,9 +14878,10 @@ final class Browser: NSObject, ObservableObject {
     func take(_ offer: Suggestion) {
         // ⌘K's own last row, chosen with the pointer: a new tab, as Return.
         let aside = summoning && active?.isBlank == false
+        var words = ""
         summoning = false
         if case .command(let command) = offer.kind {
-            spendingWords { command.run(on: self) }
+            words = spendingWords { command.run(on: self) }
         } else if let id = offer.tab, let tab = tabs.first(where: { $0.id == id }) {
             // From the empty page of a pair, as Return takes it (submit):
             // that tab comes into the pair.
@@ -14892,7 +14900,7 @@ final class Browser: NSObject, ObservableObject {
             pageOfField?.go(to: offer.url)
         }
         editing = false
-        typed = ""
+        typed = words
         picked = nil
     }
 
@@ -15143,9 +15151,9 @@ final class Browser: NSObject, ObservableObject {
             if command == .openBlankTab, aside {
                 return
             }
-            spendingWords { command.run(on: self) }
+            let words = spendingWords { command.run(on: self) }
             editing = false
-            typed = ""
+            typed = words
             picked = nil
             return
         }
