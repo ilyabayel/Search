@@ -128,6 +128,39 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    /// ⌘K's words, whatever comes in front of the empty tab it was pressed on.
+    func testTabSearchsWordsAreNotKeptWhateverOpens() throws {
+        for (name, open) in opensInFront {
+            try withWindow { browser, home in
+                browser.prefs.usesTabGroups = true
+                browser.addTabGroup(containing: home)
+                browser.close(browser.open(next, foreground: false))
+                let blank = browser.newTab()
+                browser.summon()
+                browser.typed = "page"
+                open(browser)
+                XCTAssertNotEqual(browser.activeID, blank.id, name)
+                XCTAssertEqual(browser.typed, "", name)
+                browser.select(blank)
+                XCTAssertEqual(browser.typed, "", name)
+            }
+        }
+    }
+
+    /// ⇧⌘Return: the words went to the page they opened.
+    func testWordsThatOpenedAPageAreNotKept() throws {
+        try withWindow { browser, _ in
+            let blank = browser.newTab()
+            browser.typed = next.absoluteString
+            browser.submit(aside: true, front: true)
+            XCTAssertEqual(browser.active?.address, next)
+            XCTAssertEqual(browser.typed, "")
+            browser.select(blank)
+            XCTAssertTrue(blank.isBlank)
+            XCTAssertEqual(browser.typed, "")
+        }
+    }
+
     // MARK: - words waiting behind
 
     /// Whatever opens over another tab, the words waiting in this one stay.
@@ -459,6 +492,18 @@ final class TabDraftTests: XCTestCase {
         }
     }
 
+    func testTabSearchsWordsAreNotKeptInAnEmptyHalf() throws {
+        try withWindow { browser, home in
+            browser.startSplit()
+            let half = try XCTUnwrap(browser.active)
+            browser.summon()
+            browser.typed = "page"
+            browser.focusPane(home)
+            browser.focusPane(half)
+            XCTAssertEqual(browser.typed, "")
+        }
+    }
+
     func testAnEmptyHalfIsNeitherUsedAgainNorClosed() throws {
         try withWindow { browser, home in
             browser.startSplit()
@@ -539,6 +584,19 @@ final class TabDraftTests: XCTestCase {
     }
 
     // MARK: - a window
+
+    /// Every way a tab comes in front of an empty one through `open` and its
+    /// like. New Tab in Group needs a group in the window.
+    private var opensInFront: [(String, (Browser) -> Void)] {
+        [
+            ("a page", { $0.open(self.next, foreground: true) }),
+            ("another app's link", { $0.arrive(self.next) }),
+            ("a private page", { $0.openShy(self.next) }),
+            ("a closed tab", { $0.reopen() }),
+            ("New Tab in Group", { $0.newTab(inGroup: $0.tabGroups[0].id) }),
+            ("Settings", { $0.tuning = true }),
+        ]
+    }
 
     private func withWindow(floating: Bool = false, _ body: (Browser, Search.Tab) throws -> Void) rethrows {
         let (browser, home, restore) = window(floating: floating)

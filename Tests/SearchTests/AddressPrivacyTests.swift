@@ -534,6 +534,48 @@ final class AddressPrivacyTests: XCTestCase {
         XCTAssertEqual(world.home.address, World.page)
     }
 
+    /// Only ⌘T's words wait for it: ⌘L's were for the page, ⌘K's for finding
+    /// a tab, in a space with a page or an empty tab in front.
+    func testOnlyNewTabWordsWaitThroughASwitchOfSpace() throws {
+        for (raise, empty) in [(World.pageAddress, false), (World.tabSearch, false), (World.tabSearch, true)] {
+            let world = try World()
+            defer { world.close() }
+            let browser = world.browser
+            let front = empty ? browser.newTab() : world.home
+            raise(browser)
+            browser.addSpace(named: "Second")
+            XCTAssertEqual(browser.typed, "")
+            browser.switchSpace(to: world.space)
+            XCTAssertEqual(browser.activeID, front.id)
+            XCTAssertEqual(browser.typed, "", "an empty tab in front: \(empty)")
+            browser.dismiss()
+            browser.select(world.home)
+            browser.launch()
+            XCTAssertTrue(browser.launching)
+            XCTAssertEqual(browser.typed, "", "an empty tab in front: \(empty)")
+        }
+    }
+
+    /// Passing through a space with an empty tab in front.
+    func testASpacesNewTabWordsOutlastAVisitWithTheFieldUp() throws {
+        let world = try World()
+        defer { world.close() }
+        let browser = world.browser
+        world.addSpace(at: World.elsewhere)
+        let there = browser.spaceID
+        World.waitingDraft(browser)
+        browser.newTab()
+        browser.switchSpace(to: world.space)
+        browser.launch()
+        browser.switchSpace(to: there)
+        browser.switchSpace(to: world.space)
+        browser.switchSpace(to: there)
+        browser.dismiss()
+        browser.select(try XCTUnwrap(browser.tabs.first { $0.address == World.elsewhere }))
+        browser.launch()
+        XCTAssertEqual(browser.typed, "violet fern")
+    }
+
     // MARK: - Search's own pages
 
     func testOnlyAnUnusedRegularTabBecomesSettings() throws {
